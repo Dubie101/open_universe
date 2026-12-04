@@ -1,0 +1,39 @@
+#include "LidarDataSource.h"
+#include "VoxelDataPacket.h"
+#include "VoxelDataSourceUtils.h"
+
+ULidarDataSource::ULidarDataSource()
+{
+    SensorType = EVoxelSensorType::LiDAR;
+    DisplayName = NSLOCTEXT("Voxel", "LidarSource", "LiDAR");
+}
+
+TFuture<UVoxelDataPacket*> ULidarDataSource::LoadRegionAsync(const FVoxelLoadRequest& Request)
+{
+    return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
+    {
+        return LoadPointCloudRegion(Request.WorldBounds, Request.TargetResolution);
+    });
+}
+
+bool ULidarDataSource::CanProvideData(const FBox& WorldBounds) const
+{
+    return !DataPath.IsEmpty();
+}
+
+UVoxelDataPacket* ULidarDataSource::LoadPointCloudRegion(const FBox& Bounds, float Resolution) const
+{
+    // TODO: PDAL pipeline
+    // 1. Read LAS/LAZ/E57
+    // 2. Crop to Bounds
+    // 3. Optional classification filter
+    // 4. Optional density thinning
+    // 5. Voxelize into density + intensity (+ color) grid
+
+    UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
+    Packet->Bounds = Bounds;
+    Packet->Resolution = Resolution;
+    Packet->SourceType = EVoxelSensorType::LiDAR;
+
+    return Packet;
+}
