@@ -1,0 +1,50 @@
+UE5 Project
+├── Source/
+│   ├── VoxelWorldCore/               ← Main runtime module
+│   │   ├── Public/
+│   │   └── Private/
+│   ├── VoxelDataIngest/              ← Sensor ingestion + fusion
+│   └── VoxelMeshing/                 ← Mesh extraction + texturing
+└── Plugins/ (optional)
+    └── VoxelWorldPlugin/
+
+
+
+
+UObject
+├── UVoxelWorldSubsystem                 (Game Instance Subsystem – singleton access)
+│
+├── AVoxelWorldActor                     (World actor that owns the volume)
+│   └── UVoxelVolumeComponent            (Core sparse voxel storage + streaming)
+│
+├── UVoxelDataSource                     (Abstract base for all sensors)
+│   ├── USatelliteDataSource
+│   ├── URadarDataSource
+│   ├── ULidarDataSource
+│   └── UInfraredDataSource
+│
+├── UVoxelFusionProcessor                (Aligns + fuses multi-sensor data)
+│
+├── UVoxelChunk                          (Single spatial chunk of the volume)
+│
+├── UVoxelMeshGenerator                  (Abstract)
+│   ├── UDualContouringGenerator
+│   └── USurfaceNetsGenerator
+│
+└── UVoxelTextureAssembler               (Builds multi-spectral material layers)
+
+
+
+
+1. Data Sources load / stream → produce UVoxelDataPacket
+2. UVoxelFusionProcessor merges packets → UFusedVoxelGrid
+3. UVoxelVolumeComponent inserts fused data into sparse structure
+4. Dirty chunks trigger UVoxelMeshGenerator
+5. Generated meshes + textures are handed to Nanite / RVT
+6. World Partition + Hierarchical LOD manage visibility & streaming
+
+AVoxelWorldActor
+├── UVoxelVolumeComponent          (core volume)
+├── UVoxelStreamingComponent       (handles World Partition integration)
+├── UVoxelDebugComponent           (optional visualization)
+└── Array of UVoxelDataSource*     (registered sensors)
