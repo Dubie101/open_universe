@@ -1,21 +1,10 @@
 file,line,comment
-Source/VoxelDataIngest/BathymetryDataSource.cpp,19,TODO: Load BAG / GeoTIFF / NetCDF
-Source/VoxelDataIngest/BathymetryDataSource.cpp,20,Convert positive depths to negative Z if bConvertToNegativeDepth
-Source/VoxelDataIngest/ElevationDataSource.cpp,26,TODO: GDAL open + read
-Source/VoxelDataIngest/ElevationDataSource.cpp,27,1. GDALOpen(DataPath)
-Source/VoxelDataIngest/ElevationDataSource.cpp,28,2. Reproject / warp to TargetCRS if needed
-Source/VoxelDataIngest/ElevationDataSource.cpp,29,3. Read window that covers Bounds at desired Resolution
-Source/VoxelDataIngest/ElevationDataSource.cpp,30,4. Apply NoData handling + VerticalScale
-Source/VoxelDataIngest/ElevationDataSource.cpp,31,5. Pack into UVoxelDataPacket
-Source/VoxelDataIngest/ElevationDataSource.cpp,38,Packet->HeightData = ...
-Source/VoxelDataIngest/ElevationDataSource.cpp,39,Packet->bIsElevation = true;
-Source/VoxelDataIngest/GeophysicalDataSource.cpp,19,TODO: Load magnetic / gravity grids
-Source/VoxelDataIngest/GeophysicalDataSource.cpp,20,Optional Reduction-to-Pole processing
-Source/VoxelDataIngest/HyperspectralDataSource.cpp,19,TODO: GDAL / ENVI driver
-Source/VoxelDataIngest/HyperspectralDataSource.cpp,20,Load selected bands (or all)
-Source/VoxelDataIngest/HyperspectralDataSource.cpp,21,Optional normalization + false-color composite generation
-Source/VoxelDataIngest/OceanDataSource.cpp,19,TODO: NetCDF / GRIB ocean products
-Source/VoxelDataIngest/OceanDataSource.cpp,20,"SST, currents, waves, chlorophyll, etc."
+Source/VoxelDataIngest/BathymetryDataSource.cpp,14,TODO: Replace procedural fallback with BAG/GeoTIFF/NetCDF ingestion.
+Source/VoxelDataIngest/BathymetryDataSource.cpp,15,Convert positive depths to negative Z if bConvertToNegativeDepth.
+Source/VoxelDataIngest/ElevationDataSource.cpp,26,TODO: Replace procedural fallback with GDAL open/read + reprojection pipeline.
+Source/VoxelDataIngest/GeophysicalDataSource.cpp,14,TODO: Replace procedural fallback with magnetic/gravity raster ingestion.
+Source/VoxelDataIngest/HyperspectralDataSource.cpp,14,TODO: Replace procedural fallback with GDAL/ENVI band loading.
+Source/VoxelDataIngest/OceanDataSource.cpp,14,TODO: Replace procedural fallback with NetCDF/GRIB ocean products.
 Source/VoxelDataIngest/Public/BathymetryDataSource.h,1,BathymetryDataSource.h
 Source/VoxelDataIngest/Public/ElevationDataSource.h,1,ElevationDataSource.h
 Source/VoxelDataIngest/Public/GeophysicalDataSource.h,1,GeophysicalDataSource.h
@@ -24,12 +13,10 @@ Source/VoxelDataIngest/Public/OceanDataSource.h,1,OceanDataSource.h
 Source/VoxelDataIngest/Public/SatelliteDataSource.h,1,SatelliteDataSource.h
 Source/VoxelDataIngest/Public/SoilDataSource.h,1,SoilDataSource.h
 Source/VoxelDataIngest/Public/WeatherDataSource.h,1,WeatherDataSource.h
-Source/VoxelDataIngest/SatelliteDataSource.cpp,21,TODO: Decode selected satellite bands and fuse with optional elevation source.
-Source/VoxelDataIngest/SoilDataSource.cpp,19,TODO: Multi-layer GeoTIFF or NetCDF
-Source/VoxelDataIngest/SoilDataSource.cpp,20,Each DepthLayer becomes a separate vertical slice or channel
+Source/VoxelDataIngest/SatelliteDataSource.cpp,16,TODO: Replace procedural fallback with real satellite band decoding.
+Source/VoxelDataIngest/SoilDataSource.cpp,14,TODO: Replace procedural fallback with multi-layer GeoTIFF/NetCDF ingestion.
 Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,1,VoxelDataSourceUtils.cpp
-Source/VoxelDataIngest/WeatherDataSource.cpp,21,TODO: Decode GRIB2/NetCDF fields into voxel channels.
-Source/VoxelDataIngest/WeatherDataSource.cpp,39,TODO: Trigger refresh of realtime weather dataset.
+Source/VoxelDataIngest/WeatherDataSource.cpp,16,TODO: Replace procedural fallback with GRIB2/NetCDF/HDF5 decoding.
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,1,VoxelVolumeComponent.h
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,36,"Core component that owns the sparse hierarchical voxel volume. Handles streaming, LODs, dirty tracking and mesh generation triggers."
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,48,---------------------------------------------------------------------
