@@ -11,3 +11,5 @@ services:
         UE_CONFIG: Development
     volumes:
       - ${UE_ROOT_HOST:?set UE_ROOT_HOST}:/opt/unreal-engine:ro
+- name: Docker Setup Buildx
+  uses: docker/setup-buildx-action@v4.4.1
