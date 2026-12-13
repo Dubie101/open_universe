@@ -1,0 +1,70 @@
+file,line,comment
+Source/VoxelDataIngest/BathymetryDataSource.cpp,19,TODO: Load BAG / GeoTIFF / NetCDF
+Source/VoxelDataIngest/BathymetryDataSource.cpp,20,Convert positive depths to negative Z if bConvertToNegativeDepth
+Source/VoxelDataIngest/ElevationDataSource.cpp,26,TODO: GDAL open + read
+Source/VoxelDataIngest/ElevationDataSource.cpp,27,1. GDALOpen(DataPath)
+Source/VoxelDataIngest/ElevationDataSource.cpp,28,2. Reproject / warp to TargetCRS if needed
+Source/VoxelDataIngest/ElevationDataSource.cpp,29,3. Read window that covers Bounds at desired Resolution
+Source/VoxelDataIngest/ElevationDataSource.cpp,30,4. Apply NoData handling + VerticalScale
+Source/VoxelDataIngest/ElevationDataSource.cpp,31,5. Pack into UVoxelDataPacket
+Source/VoxelDataIngest/ElevationDataSource.cpp,38,Packet->HeightData = ...
+Source/VoxelDataIngest/ElevationDataSource.cpp,39,Packet->bIsElevation = true;
+Source/VoxelDataIngest/GeophysicalDataSource.cpp,19,TODO: Load magnetic / gravity grids
+Source/VoxelDataIngest/GeophysicalDataSource.cpp,20,Optional Reduction-to-Pole processing
+Source/VoxelDataIngest/HyperspectralDataSource.cpp,19,TODO: GDAL / ENVI driver
+Source/VoxelDataIngest/HyperspectralDataSource.cpp,20,Load selected bands (or all)
+Source/VoxelDataIngest/HyperspectralDataSource.cpp,21,Optional normalization + false-color composite generation
+Source/VoxelDataIngest/OceanDataSource.cpp,19,TODO: NetCDF / GRIB ocean products
+Source/VoxelDataIngest/OceanDataSource.cpp,20,"SST, currents, waves, chlorophyll, etc."
+Source/VoxelDataIngest/Public/BathymetryDataSource.h,1,BathymetryDataSource.h
+Source/VoxelDataIngest/Public/ElevationDataSource.h,1,ElevationDataSource.h
+Source/VoxelDataIngest/Public/GeophysicalDataSource.h,1,GeophysicalDataSource.h
+Source/VoxelDataIngest/Public/HyperspectralDataSource.h,1,HyperspectralDataSource.h
+Source/VoxelDataIngest/Public/OceanDataSource.h,1,OceanDataSource.h
+Source/VoxelDataIngest/Public/SatelliteDataSource.h,1,SatelliteDataSource.h
+Source/VoxelDataIngest/Public/SoilDataSource.h,1,SoilDataSource.h
+Source/VoxelDataIngest/Public/WeatherDataSource.h,1,WeatherDataSource.h
+Source/VoxelDataIngest/SatelliteDataSource.cpp,21,TODO: Decode selected satellite bands and fuse with optional elevation source.
+Source/VoxelDataIngest/SoilDataSource.cpp,19,TODO: Multi-layer GeoTIFF or NetCDF
+Source/VoxelDataIngest/SoilDataSource.cpp,20,Each DepthLayer becomes a separate vertical slice or channel
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,1,VoxelDataSourceUtils.cpp
+Source/VoxelDataIngest/WeatherDataSource.cpp,21,TODO: Decode GRIB2/NetCDF fields into voxel channels.
+Source/VoxelDataIngest/WeatherDataSource.cpp,39,TODO: Trigger refresh of realtime weather dataset.
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,1,VoxelVolumeComponent.h
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,36,"Core component that owns the sparse hierarchical voxel volume. Handles streaming, LODs, dirty tracking and mesh generation triggers."
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,48,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,49,Configuration
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,50,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,52,"* Size of one chunk edge in voxels (power of two recommended: 64, 128, 256)"
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,56,* World size of one voxel at LOD 0 (meters)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,60,* Maximum LOD depth (0 = highest detail)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,64,* Mesh generator used for surface extraction
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,68,"* Optional fusion processor (if null, a default one is created)"
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,72,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,73,Runtime API
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,74,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,76,* Register a data source (sensor)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,80,* Unregister a data source
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,84,* Request loading / updating of a world region
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,88,* Force rebuild of all currently loaded chunks
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,92,* Returns the voxel size at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,96,* Convert world position to chunk key at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,100,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,101,Internal access (C++ only)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,102,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,113,* All registered sensor sources
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,117,* Currently loaded chunks
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,121,* Chunks waiting for mesh generation
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,124,* Active async load futures
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,130,Internal helpers
+Source/VoxelWorldCore/Public/VoxelDataSource.h,1,VoxelDataSource.h
+Source/VoxelWorldCore/Public/VoxelDataSource.h,9,Forward
+Source/VoxelWorldCore/Public/VoxelDataSource.h,31,meters per voxel
+Source/VoxelWorldCore/Public/VoxelDataSource.h,40,Interface that every sensor data source must implement.
+Source/VoxelWorldCore/Public/VoxelDataSource.h,54,* Async load of a spatial region. Returns a future to a data packet.
+Source/VoxelWorldCore/Public/VoxelDataSource.h,57,* Sensor type identifier
+Source/VoxelWorldCore/Public/VoxelDataSource.h,60,* Human readable name
+Source/VoxelWorldCore/Public/VoxelDataSource.h,63,* Whether this source can provide data for the given bounds
+Source/VoxelWorldCore/Public/VoxelDataSource.h,67,Abstract base class that most concrete sources will inherit from. Gives common Blueprint/Editor functionality.
+Source/VoxelWorldCore/Public/VoxelDataSource.h,83,IVoxelDataSource
+Source/VoxelWorldCore/Public/VoxelDataSource.h,88,Must be implemented by children

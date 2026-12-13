@@ -4,11 +4,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "VoxelDataSource.h"
-#include "VoxelVolumeComponent.generated.h"
+#include "VoxelChunk.h"
+#include "VoxelFusionProcessor.h"
+#include "VoxelMeshGenerator.h"
+#include "UVoxelVolumeComponent.generated.h"
 
-class UVoxelChunk;
-class UVoxelMeshGenerator;
-class UVoxelFusionProcessor;
 class UVoxelDataPacket;
 
 USTRUCT()

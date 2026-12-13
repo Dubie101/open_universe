@@ -1,0 +1,19 @@
+name: ci-smoke
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  project-smoke:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Unreal baseline structure
+        run: python3 tools/check_unreal_baseline.py
+
+      - name: Ensure comment map is in sync
+        run: python3 tools/check_comment_map_sync.py
