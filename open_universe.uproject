@@ -1,0 +1,23 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.4",
+  "Category": "Simulation",
+  "Description": "Open Universe voxel ingestion and tiled mesh generation project.",
+  "Modules": [
+    {
+      "Name": "open_universe",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    },
+    {
+      "Name": "VoxelWorldCore",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    },
+    {
+      "Name": "VoxelDataIngest",
+      "Type": "Runtime",
+      "LoadingPhase": "PostDefault"
+    }
+  ]
+}
