@@ -11,14 +11,15 @@ TFuture<UVoxelDataPacket*> UBathymetryDataSource::LoadRegionAsync(const FVoxelLo
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: Load BAG / GeoTIFF / NetCDF
-        // Convert positive depths to negative Z if bConvertToNegativeDepth
-
+        // TODO: Replace procedural fallback with BAG/GeoTIFF/NetCDF ingestion.
+        // Convert positive depths to negative Z if bConvertToNegativeDepth.
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath,
+            350.0f,
+            bConvertToNegativeDepth);
         return Packet;
     });
 }

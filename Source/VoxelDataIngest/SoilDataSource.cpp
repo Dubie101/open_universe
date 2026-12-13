@@ -11,14 +11,15 @@ TFuture<UVoxelDataPacket*> USoilDataSource::LoadRegionAsync(const FVoxelLoadRequ
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: Multi-layer GeoTIFF or NetCDF
-        // Each DepthLayer becomes a separate vertical slice or channel
-
+        // TODO: Replace procedural fallback with multi-layer GeoTIFF/NetCDF ingestion.
+        const float LayerScale = FMath::Max(1, DepthLayers.Num()) * 10.0f;
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath + TargetCRS,
+            LayerScale,
+            false);
         return Packet;
     });
 }

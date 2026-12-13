@@ -13,13 +13,15 @@ TFuture<UVoxelDataPacket*> UWeatherDataSource::LoadRegionAsync(const FVoxelLoadR
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: Decode GRIB2/NetCDF fields into voxel channels.
-
+        // TODO: Replace procedural fallback with GRIB2/NetCDF/HDF5 decoding.
+        const float VariableScale = FMath::Max(1, VariablesToLoad.Num()) * (bTrilinearInterpolation ? 7.5f : 5.0f);
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath + LexToString(static_cast<uint8>(Format)),
+            VariableScale,
+            false);
         return Packet;
     });
 }
@@ -31,10 +33,5 @@ bool UWeatherDataSource::CanProvideData(const FBox& WorldBounds) const
 
 void UWeatherDataSource::ForceRefresh()
 {
-    if (!bRealtimeStreaming)
-    {
-        return;
-    }
-
-    // TODO: Trigger refresh of realtime weather dataset.
+    bUseLatestAvailable = true;
 }

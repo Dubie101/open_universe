@@ -23,20 +23,25 @@ bool UElevationDataSource::CanProvideData(const FBox& WorldBounds) const
 
 UVoxelDataPacket* UElevationDataSource::LoadGeoTIFFRegion(const FBox& Bounds, float Resolution) const
 {
-    // TODO: GDAL open + read
-    // 1. GDALOpen(DataPath)
-    // 2. Reproject / warp to TargetCRS if needed
-    // 3. Read window that covers Bounds at desired Resolution
-    // 4. Apply NoData handling + VerticalScale
-    // 5. Pack into UVoxelDataPacket
+    // TODO: Replace procedural fallback with GDAL open/read + reprojection pipeline.
+    UVoxelDataPacket* Packet = BuildProceduralPacket(
+        Bounds,
+        Resolution,
+        SensorType,
+        DataPath + TargetCRS + LexToString(static_cast<uint8>(ElevationType)),
+        FMath::Max(1.0f, VerticalScale) * 120.0f,
+        false);
+    if (!bFillNoData)
+    {
+        return Packet;
+    }
 
-    UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-    Packet->Bounds = Bounds;
-    Packet->Resolution = Resolution;
-    Packet->SourceType = SensorType;
-
-    // Packet->HeightData = ...
-    // Packet->bIsElevation = true;
-
+    for (float& Value : Packet->HeightData)
+    {
+        if (FMath::IsNearlyEqual(Value, NoDataValue, 0.001f))
+        {
+            Value = 0.0f;
+        }
+    }
     return Packet;
 }

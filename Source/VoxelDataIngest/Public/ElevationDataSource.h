@@ -42,4 +42,7 @@ public:
 
     virtual TFuture<UVoxelDataPacket*> LoadRegionAsync(const FVoxelLoadRequest& Request) override;
     virtual bool CanProvideData(const FBox& WorldBounds) const override;
+
+protected:
+    UVoxelDataPacket* LoadGeoTIFFRegion(const FBox& Bounds, float Resolution) const;
 };
