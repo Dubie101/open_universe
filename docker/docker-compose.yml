@@ -4,10 +4,10 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: ue-build
-      args:
-        UE_ROOT: /opt/unreal-engine
-        UE_TARGET: open_universeEditor
-        UE_PLATFORM: Linux
-        UE_CONFIG: Development
+    environment:
+      UE_ROOT: /opt/unreal-engine
+      UE_TARGET: open_universeEditor
+      UE_PLATFORM: Linux
+      UE_CONFIG: Development
     volumes:
-      - ${UE_ROOT_HOST:?set UE_ROOT_HOST}:/opt/unreal-engine:ro
+      - ${UE_ROOT_HOST:?set UE_ROOT_HOST to your local UE 5.4 install/source build}:/opt/unreal-engine:ro
