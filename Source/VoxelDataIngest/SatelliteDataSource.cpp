@@ -13,13 +13,14 @@ TFuture<UVoxelDataPacket*> USatelliteDataSource::LoadRegionAsync(const FVoxelLoa
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = FMath::Max(Request.TargetResolution, MaxNativeResolution);
-        Packet->SourceType = SensorType;
-
-        // TODO: Decode selected satellite bands and fuse with optional elevation source.
-
+        // TODO: Replace procedural fallback with real satellite band decoding.
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            FMath::Max(Request.TargetResolution, MaxNativeResolution),
+            SensorType,
+            DataPath + BandMapping + ElevationPath + TargetCRS,
+            55.0f,
+            false);
         return Packet;
     });
 }
