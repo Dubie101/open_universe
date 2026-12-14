@@ -4,7 +4,7 @@ UE5 Project
 │   │   ├── Public/
 │   │   └── Private/
 │   ├── VoxelDataIngest/              ← Sensor ingestion + fusion
-│   └── VoxelMeshing/                 ← Mesh extraction + texturing
+│   └── VoxelMeshing/                 ← Mesh extraction + texturing (dual contouring, surface nets, layer assembly)
 └── Plugins/ (optional)
     └── VoxelWorldPlugin/
 
