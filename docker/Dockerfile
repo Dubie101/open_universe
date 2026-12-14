@@ -24,10 +24,10 @@ COPY . /workspace
 RUN python3 -m pip install --no-cache-dir --upgrade pip==24.3.1
 
 FROM project-deps AS ue-build
-ARG UE_ROOT=/opt/unreal-engine
-ARG UE_TARGET=open_universeEditor
-ARG UE_PLATFORM=Linux
-ARG UE_CONFIG=Development
-RUN test -x "${UE_ROOT}/Engine/Build/BatchFiles/Linux/Build.sh"
-RUN "${UE_ROOT}/Engine/Build/BatchFiles/Linux/Build.sh" "${UE_TARGET}" "${UE_PLATFORM}" "${UE_CONFIG}" \
-    -Project="/workspace/open_universe.uproject" -WaitMutex -NoHotReloadFromIDE
+# The engine is NOT baked into the image (Epic's licence forbids redistribution).
+# Mount a locally installed/built UE 5.4 at UE_ROOT and run the container.
+ENV UE_ROOT=/opt/unreal-engine \
+    UE_TARGET=open_universeEditor \
+    UE_PLATFORM=Linux \
+    UE_CONFIG=Development
+CMD ["bash", "-c", "test -x \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" && \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" \"$UE_TARGET\" \"$UE_PLATFORM\" \"$UE_CONFIG\" -Project=/workspace/open_universe.uproject -WaitMutex -NoHotReloadFromIDE"]
