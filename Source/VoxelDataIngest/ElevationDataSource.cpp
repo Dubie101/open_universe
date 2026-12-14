@@ -29,7 +29,7 @@ UVoxelDataPacket* UElevationDataSource::LoadGeoTIFFRegion(const FBox& Bounds, fl
         Resolution,
         SensorType,
         DataPath + TargetCRS + LexToString(static_cast<uint8>(ElevationType)),
-        FMath::Max(1.0f, VerticalScale) * 120.0f,
+        VerticalScale * 120.0f,
         false);
     if (!bFillNoData)
     {
