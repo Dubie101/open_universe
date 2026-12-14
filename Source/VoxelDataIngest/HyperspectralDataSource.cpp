@@ -11,15 +11,15 @@ TFuture<UVoxelDataPacket*> UHyperspectralDataSource::LoadRegionAsync(const FVoxe
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: GDAL / ENVI driver
-        // Load selected bands (or all)
-        // Optional normalization + false-color composite generation
-
+        // TODO: Replace procedural fallback with GDAL/ENVI band loading.
+        const float BandScale = FMath::Max(1, BandsToLoad.Num()) * (bNormalizeBands ? 12.0f : 20.0f);
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath + TargetCRS,
+            BandScale,
+            false);
         return Packet;
     });
 }

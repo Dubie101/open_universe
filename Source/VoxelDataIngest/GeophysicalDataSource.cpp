@@ -11,14 +11,14 @@ TFuture<UVoxelDataPacket*> UGeophysicalDataSource::LoadRegionAsync(const FVoxelL
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: Load magnetic / gravity grids
-        // Optional Reduction-to-Pole processing
-
+        // TODO: Replace procedural fallback with magnetic/gravity raster ingestion.
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath + TargetCRS,
+            bApplyReductionToPole ? 80.0f : 45.0f,
+            false);
         return Packet;
     });
 }

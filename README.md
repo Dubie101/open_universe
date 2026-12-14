@@ -91,4 +91,31 @@ Every major proposal should answer:
 
 If a proposal conflicts with these principles, that conflict must be addressed openly before adoption.
 
-Our founding commitment: Make the work inspectable. Make participation voluntary. Make credit traceable. Keep claims proportional to evidence.# open_universe
+Our founding commitment: Make the work inspectable. Make participation voluntary. Make credit traceable. Keep claims proportional to evidence.
+
+## open_universe Unreal baseline
+
+- Unreal project descriptor: `/home/runner/work/open_universe/open_universe/open_universe.uproject`
+- Runtime modules:
+  - `open_universe`
+  - `VoxelWorldCore`
+  - `VoxelDataIngest`
+  - `VoxelMeshing`
+- Tile generation + mesh export scaffolding:
+  - `Source/VoxelWorldCore/Public/TileMapGenerator.h`
+  - `Source/VoxelWorldCore/Public/RealityScanMeshExporter.h`
+- Mesh extraction:
+  - `Source/VoxelMeshing/Public/DualContouringGenerator.h`
+  - `Source/VoxelMeshing/Public/SurfaceNetsGenerator.h`
+  - `Source/VoxelMeshing/Public/VoxelTextureAssembler.h`
+- Dockerized build scaffolding:
+  - `docker/Dockerfile`
+  - `docker/docker-compose.yml`
+- Comment line-map tooling:
+  - `tools/generate_comment_map.py`
+  - `docs/comment_line_map.csv`
+
+## Validation scripts
+
+- `python3 tools/check_unreal_baseline.py`
+- `python3 tools/check_comment_map_sync.py`

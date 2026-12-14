@@ -11,14 +11,15 @@ TFuture<UVoxelDataPacket*> UOceanDataSource::LoadRegionAsync(const FVoxelLoadReq
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>();
-        Packet->Bounds = Request.WorldBounds;
-        Packet->Resolution = Request.TargetResolution;
-        Packet->SourceType = SensorType;
-
-        // TODO: NetCDF / GRIB ocean products
-        // SST, currents, waves, chlorophyll, etc.
-
+        // TODO: Replace procedural fallback with NetCDF/GRIB ocean products.
+        const float VariableScale = FMath::Max(1, VariablesToLoad.Num()) * (bRealtimeStreaming ? 8.0f : 5.0f);
+        UVoxelDataPacket* Packet = BuildProceduralPacket(
+            Request.WorldBounds,
+            Request.TargetResolution,
+            SensorType,
+            DataPath + TargetCRS,
+            VariableScale,
+            false);
         return Packet;
     });
 }
