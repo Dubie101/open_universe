@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "VoxelDataPacket.h"
+#include "VoxelExtractedMesh.h"
 #include "VoxelChunk.generated.h"
 
 UCLASS(BlueprintType)
@@ -15,4 +17,13 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Voxel")
     int32 LOD = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Voxel")
+    TObjectPtr<UVoxelDataPacket> LastPacket;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UVoxelDataPacket>> SourcePackets;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Voxel")
+    FVoxelExtractedMesh ExtractedMesh;
 };

@@ -13,7 +13,8 @@ public class open_universe : ModuleRules
                 "CoreUObject",
                 "Engine",
                 "VoxelWorldCore",
-                "VoxelDataIngest"
+                "VoxelDataIngest",
+                "VoxelMeshing"
             }
         );
     }

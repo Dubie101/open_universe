@@ -100,9 +100,14 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
   - `open_universe`
   - `VoxelWorldCore`
   - `VoxelDataIngest`
+  - `VoxelMeshing`
 - Tile generation + mesh export scaffolding:
   - `Source/VoxelWorldCore/Public/TileMapGenerator.h`
   - `Source/VoxelWorldCore/Public/RealityScanMeshExporter.h`
+- Mesh extraction:
+  - `Source/VoxelMeshing/Public/DualContouringGenerator.h`
+  - `Source/VoxelMeshing/Public/SurfaceNetsGenerator.h`
+  - `Source/VoxelMeshing/Public/VoxelTextureAssembler.h`
 - Dockerized build scaffolding:
   - `docker/Dockerfile`
   - `docker/docker-compose.yml`
