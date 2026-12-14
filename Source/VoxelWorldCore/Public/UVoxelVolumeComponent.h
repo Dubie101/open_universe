@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Async/Future.h"
 #include "VoxelDataSource.h"
 #include "VoxelChunk.h"
 #include "VoxelFusionProcessor.h"
@@ -121,13 +122,18 @@ private:
     /** Chunks waiting for mesh generation */
     TSet<FVoxelChunkKey> DirtyChunks;
 
-    /** Active async load futures */
-    TMap<FVoxelChunkKey, TFuture<UVoxelDataPacket*>> ActiveLoads;
+    /** Active async load futures, kept parallel because TFuture is move-only. */
+    TArray<FVoxelChunkKey> PendingLoadKeys;
+    TArray<TFuture<UVoxelDataPacket*>> PendingLoadFutures;
+
+    bool bHasStreamedView = false;
+    FVoxelChunkKey LastStreamedKey;
 
     UPROPERTY()
     TObjectPtr<UVoxelMeshGenerator> MeshGenerator;
 
     // Internal helpers
+    void EnsureRuntimeObjects();
     void ProcessDirtyChunks();
     void OnDataPacketReceived(const FVoxelChunkKey& Key, UVoxelDataPacket* Packet);
     void StreamChunksAroundView();

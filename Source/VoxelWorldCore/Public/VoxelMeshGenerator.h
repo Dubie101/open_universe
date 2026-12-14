@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "VoxelExtractedMesh.h"
 #include "VoxelMeshGenerator.generated.h"
 
 class UVoxelDataPacket;
@@ -13,5 +14,5 @@ class VOXELWORLDCORE_API UVoxelMeshGenerator : public UObject
 
 public:
     UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Voxel|Meshing")
-    void BuildMeshFromPacket(const UVoxelDataPacket* Packet);
+    FVoxelExtractedMesh BuildMeshFromPacket(const UVoxelDataPacket* Packet);
 };

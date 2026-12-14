@@ -1,9 +1,10 @@
 # Required Module Scope
 
-The project baseline intentionally keeps only the runtime modules required for:
+The runtime graph covers:
 
 1. Tile map generation orchestration
 2. Importable mesh export with RealityScan metadata
 3. Voxel/sensor ingestion interfaces and async loading paths
+4. Mesh extraction and multi-spectral layer assembly
 
-Excluded modules and duplicate class headers were removed from the runtime graph to reduce UHT parsing overhead and avoid duplicate symbol/class declarations.
+`VoxelWorldPlugin` stays out of the runtime graph until packaging is required. Concrete mesh generators live in `VoxelMeshing` so `VoxelWorldCore` does not depend on a specific extraction algorithm.

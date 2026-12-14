@@ -18,6 +18,11 @@
       "Name": "VoxelDataIngest",
       "Type": "Runtime",
       "LoadingPhase": "PostDefault"
+    },
+    {
+      "Name": "VoxelMeshing",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
     }
   ]
 }

@@ -17,33 +17,37 @@ Source/VoxelDataIngest/SatelliteDataSource.cpp,16,TODO: Replace procedural fallb
 Source/VoxelDataIngest/SoilDataSource.cpp,14,TODO: Replace procedural fallback with multi-layer GeoTIFF/NetCDF ingestion.
 Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,1,VoxelDataSourceUtils.cpp
 Source/VoxelDataIngest/WeatherDataSource.cpp,16,TODO: Replace procedural fallback with GRIB2/NetCDF/HDF5 decoding.
+Source/VoxelMeshing/Public/DualContouringGenerator.h,7,"* Hermite dual contouring. Cell vertices minimize a small QEF, then crossing edges emit triangles."
+Source/VoxelMeshing/Public/SurfaceNetsGenerator.h,7,"* Naive surface nets. One vertex per boundary cell, placed at the average edge intersection."
+Source/VoxelMeshing/Public/VoxelTextureAssembler.h,30,* Builds inspectable multi-spectral layer descriptors from a packet value distribution.
+Source/VoxelWorldCore/Public/HeightfieldMeshGenerator.h,7,* Default extractor. Triangulates a packet height grid in world space.
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,1,VoxelVolumeComponent.h
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,36,"Core component that owns the sparse hierarchical voxel volume. Handles streaming, LODs, dirty tracking and mesh generation triggers."
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,48,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,49,Configuration
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,50,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,52,"* Size of one chunk edge in voxels (power of two recommended: 64, 128, 256)"
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,56,* World size of one voxel at LOD 0 (meters)
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,60,* Maximum LOD depth (0 = highest detail)
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,64,* Mesh generator used for surface extraction
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,68,"* Optional fusion processor (if null, a default one is created)"
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,72,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,73,Runtime API
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,74,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,76,* Register a data source (sensor)
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,80,* Unregister a data source
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,84,* Request loading / updating of a world region
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,88,* Force rebuild of all currently loaded chunks
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,92,* Returns the voxel size at a given LOD
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,96,* Convert world position to chunk key at a given LOD
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,100,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,101,Internal access (C++ only)
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,102,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,113,* All registered sensor sources
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,117,* Currently loaded chunks
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,121,* Chunks waiting for mesh generation
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,124,* Active async load futures
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,130,Internal helpers
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,37,"Core component that owns the sparse hierarchical voxel volume. Handles streaming, LODs, dirty tracking and mesh generation triggers."
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,49,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,50,Configuration
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,51,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,53,"* Size of one chunk edge in voxels (power of two recommended: 64, 128, 256)"
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,57,* World size of one voxel at LOD 0 (meters)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,61,* Maximum LOD depth (0 = highest detail)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,65,* Mesh generator used for surface extraction
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,69,"* Optional fusion processor (if null, a default one is created)"
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,73,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,74,Runtime API
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,75,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,77,* Register a data source (sensor)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,81,* Unregister a data source
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,85,* Request loading / updating of a world region
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,89,* Force rebuild of all currently loaded chunks
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,93,* Returns the voxel size at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,97,* Convert world position to chunk key at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,101,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,102,Internal access (C++ only)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,103,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,114,* All registered sensor sources
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,118,* Currently loaded chunks
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,122,* Chunks waiting for mesh generation
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,125,"* Active async load futures, kept parallel because TFuture is move-only."
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,135,Internal helpers
 Source/VoxelWorldCore/Public/VoxelDataSource.h,1,VoxelDataSource.h
 Source/VoxelWorldCore/Public/VoxelDataSource.h,9,Forward
 Source/VoxelWorldCore/Public/VoxelDataSource.h,31,meters per voxel
