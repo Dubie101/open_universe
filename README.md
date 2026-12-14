@@ -115,7 +115,18 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
   - `tools/generate_comment_map.py`
   - `docs/comment_line_map.csv`
 
+## Field survey
+
+The default game is a single-player survey with Iona, a local rules assistant. She can observe and propose. Consequential actions run only after the player authorizes them. See `docs/game_avatar_assistant.md`.
+
+Play from `/Engine/Maps/Entry` in Unreal Engine 5.4. WASD moves, mouse looks, Shift flies, E authorizes, and X denies. The portable rules can be checked without the engine:
+
+```bash
+python3 tools/check_game_build.py
+```
+
 ## Validation scripts
 
 - `python3 tools/check_unreal_baseline.py`
 - `python3 tools/check_comment_map_sync.py`
+- `python3 tools/check_game_build.py`

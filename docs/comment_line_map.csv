@@ -16,6 +16,8 @@ Source/VoxelDataIngest/Public/WeatherDataSource.h,1,WeatherDataSource.h
 Source/VoxelDataIngest/SatelliteDataSource.cpp,16,TODO: Replace procedural fallback with real satellite band decoding.
 Source/VoxelDataIngest/SoilDataSource.cpp,14,TODO: Replace procedural fallback with multi-layer GeoTIFF/NetCDF ingestion.
 Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,1,VoxelDataSourceUtils.cpp
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,10,Procedural packets allocate UObjects. Keep that allocation on the game thread.
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,11,"A game-thread caller must run inline: GenerateTile blocks on this future, so a hop back to the game thread would deadlock."
 Source/VoxelDataIngest/WeatherDataSource.cpp,16,TODO: Replace procedural fallback with GRIB2/NetCDF/HDF5 decoding.
 Source/VoxelMeshing/Public/DualContouringGenerator.h,7,"* Hermite dual contouring. Cell vertices minimize a small QEF, then crossing edges emit triangles."
 Source/VoxelMeshing/Public/SurfaceNetsGenerator.h,7,"* Naive surface nets. One vertex per boundary cell, placed at the average edge intersection."
@@ -59,3 +61,18 @@ Source/VoxelWorldCore/Public/VoxelDataSource.h,63,* Whether this source can prov
 Source/VoxelWorldCore/Public/VoxelDataSource.h,67,Abstract base class that most concrete sources will inherit from. Gives common Blueprint/Editor functionality.
 Source/VoxelWorldCore/Public/VoxelDataSource.h,83,IVoxelDataSource
 Source/VoxelWorldCore/Public/VoxelDataSource.h,88,Must be implemented by children
+Source/open_universe/Logic/OULogic.cpp,104,namespace
+Source/open_universe/Logic/OULogic.cpp,1422,namespace OULogic
+Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
+Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
+Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
+Source/open_universe/Logic/OULogic.h,59,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,283,namespace OULogic
+Source/open_universe/OUAvatarAssistant.cpp,53,namespace
+Source/open_universe/OUSurveyBridge.cpp,20,namespace
+Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
+Source/open_universe/OUSurveyConsole.cpp,81,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyGameMode.cpp,53,namespace
+Source/open_universe/OUSurveyWorld.cpp,39,namespace
+Source/open_universe/OUSurveyWorld.cpp,76,"survey/elevation"");"
+Source/open_universe/OUSurveyWorld.cpp,81,"survey/satellite"");"

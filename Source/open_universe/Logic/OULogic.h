@@ -1,0 +1,283 @@
+#pragma once
+
+// Portable survey rules for Iona, the local field assistant.
+// Observations stay separate from interpretations. Consequential actions require authorization.
+// This header is Unreal-free so the same rules can be tested without the engine.
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace OULogic
+{
+
+enum class LineKind
+{
+    Observation,
+    Interpretation,
+    Uncertainty,
+    Proposal,
+    Limit,
+    Acknowledgement,
+    System
+};
+
+enum class ProposalKind
+{
+    None,
+    LoadRegion,
+    PreserveAnomaly,
+    ExportMesh,
+    RebuildVolume,
+    FileFieldReport
+};
+
+const char* ToString(LineKind Kind);
+const char* ToString(ProposalKind Kind);
+const char* AssistantName();
+const char* AuthorizationPhrase();
+bool IsConsequential(ProposalKind Kind);
+
+struct Line
+{
+    LineKind Kind = LineKind::System;
+    std::string Text;
+};
+
+struct Observation
+{
+    int TileX = 0;
+    int TileY = 0;
+    int Zoom = 0;
+    std::string Crs = "EPSG:3857";
+    std::vector<std::string> SourceLabels;
+    int SampleCount = 0;
+    float MinHeight = 0.f;
+    float MaxHeight = 0.f;
+    float MeanHeight = 0.f;
+    float StdDev = 0.f;
+    // Negative means the comparison was not computed. Zero is real agreement.
+    float SourceDisagreement = -1.f;
+    bool bValidatedSensor = false;
+    bool bHarnessArtifact = false;
+    double LoadSeconds = 0.0;
+    std::string MeasurementNotes;
+};
+
+struct HeightStats
+{
+    int Count = 0;
+    int NonFinite = 0;
+    float MinHeight = 0.f;
+    float MaxHeight = 0.f;
+    float MeanHeight = 0.f;
+    float StdDev = 0.f;
+    bool bValid = false;
+};
+
+struct Interpretation
+{
+    std::string TerrainClass;
+    float Confidence = 0.f;
+    bool bAnomalyCandidate = false;
+    std::string Text;
+    std::string Uncertainty;
+};
+
+struct Proposal
+{
+    int Id = 0;
+    ProposalKind Kind = ProposalKind::None;
+    int TileX = 0;
+    int TileY = 0;
+    int Zoom = 0;
+    std::string Summary;
+    std::string Consequence;
+};
+
+struct ActionToken
+{
+    bool bValid = false;
+    int Nonce = 0;
+    int ProposalId = 0;
+    ProposalKind Kind = ProposalKind::None;
+    int TileX = 0;
+    int TileY = 0;
+    int Zoom = 0;
+    std::string Payload;
+};
+
+struct Dissent
+{
+    std::string Reason;
+    float ConfidenceBefore = 0.f;
+    float ConfidenceAfter = 0.f;
+    std::string OriginalInterpretation;
+};
+
+struct TileRecord
+{
+    Observation ObservationData;
+    Interpretation InterpretationData;
+    std::vector<Dissent> Dissents;
+    bool bLoadDecided = false;
+    bool bLoadAuthorized = false;
+    bool bLoadExecuted = false;
+    bool bPreserveDecided = false;
+    bool bPreserveAuthorized = false;
+    bool bPreserveExecuted = false;
+    float DisplayConfidence = 0.f;
+};
+
+struct AuditRecord
+{
+    int Sequence = 0;
+    std::string TimeUtc;
+    std::string SessionId;
+    std::string Actor;
+    std::string Action;
+    std::string Subject;
+    std::string Detail;
+    bool bConsequential = false;
+    bool bAuthorized = false;
+    std::string Fingerprint;
+    std::string ToJson() const;
+};
+
+struct Progress
+{
+    int TilesObserved = 0;
+    int TilesMeasured = 0;
+    int AnomalyCandidates = 0;
+    int AnomaliesPreserved = 0;
+    int AnomaliesDenied = 0;
+    int UndecidedAnomalies = 0;
+    int Challenges = 0;
+    int LoadsAuthorized = 0;
+    int LoadsDenied = 0;
+    bool bExportDecided = false;
+    bool bExportAuthorized = false;
+    bool bExportWriteSucceeded = false;
+    bool bRebuildDecided = false;
+    bool bRebuildAuthorized = false;
+    bool bReportFiled = false;
+    bool bAvatarPresent = true;
+    int TargetMeasuredTiles = 6;
+    int ExportThreshold = 4;
+    bool bAnomalyGoalMet = false;
+    bool bSurveyCountMet = false;
+    bool bReadyForReport = false;
+};
+
+struct DecisionResult
+{
+    ActionToken Token;
+    std::vector<Line> Lines;
+};
+
+struct DemoResult
+{
+    bool bPassed = false;
+    std::string Failure;
+    std::string Transcript;
+};
+
+class IClock
+{
+public:
+    virtual ~IClock() = default;
+    virtual std::string Now() = 0;
+};
+
+HeightStats ComputeHeightStats(const std::vector<float>& Values);
+float NormalizedMeanAbsoluteDifference(const std::vector<float>& Left, const std::vector<float>& Right);
+Interpretation Interpret(const Observation& Obs);
+std::string DescribeObservation(const Observation& Obs);
+std::string FingerprintOf(const std::string& Text);
+std::string CanonicalObservation(const Observation& Obs);
+std::vector<Observation> BuildScriptedSurveyTiles();
+
+class SurveySession
+{
+public:
+    static constexpr int TargetMeasuredTiles = 6;
+    static constexpr int ExportThreshold = 4;
+    static constexpr float ConfidenceCapUnvalidated = 0.74f;
+    static constexpr float DisagreementAnomaly = 0.45f;
+    static constexpr float StdDevAnomaly = 8.f;
+    static constexpr float RangeAnomaly = 20.f;
+
+    explicit SurveySession(IClock* InClock = nullptr, std::string InSessionId = "survey");
+
+    SurveySession(const SurveySession&) = delete;
+    SurveySession& operator=(const SurveySession&) = delete;
+    SurveySession(SurveySession&&) = default;
+    SurveySession& operator=(SurveySession&&) = default;
+
+    std::vector<Line> Start();
+    std::vector<Line> Observe(const Observation& Obs);
+    std::vector<Line> Ask();
+    std::vector<Line> RequestReport();
+    DecisionResult Authorize();
+    std::vector<Line> Deny();
+    std::vector<Line> Challenge(const std::string& Reason);
+    std::vector<Line> Dismiss();
+    std::vector<Line> Recall();
+    std::vector<Line> NoteExecuted(const ActionToken& Token, const std::string& Outcome, bool bSucceeded);
+    std::vector<Line> RefuseUnauthenticated(ProposalKind Kind);
+    std::vector<Line> NoteSystem(const std::string& Text);
+
+    const Proposal* Pending() const;
+    bool HasOpenToken() const;
+    Progress GetProgress() const;
+    std::string ProgressText() const;
+    std::string BuildReport() const;
+    const std::vector<AuditRecord>& Audit() const;
+    std::vector<std::string> AuditJsonLines() const;
+    bool IsPresent() const;
+    const TileRecord* FindTile(int X, int Y, int Zoom = 0) const;
+    const std::string& GetSessionId() const;
+    int MissedWhileDismissed() const;
+
+private:
+    IClock* Clock = nullptr;
+    std::string SessionId;
+    std::vector<TileRecord> Tiles;
+    std::vector<AuditRecord> Records;
+    Proposal PendingProposal;
+    ActionToken OpenToken;
+    bool bPresent = true;
+    bool bStarted = false;
+    bool bExportDecided = false;
+    bool bExportAuthorized = false;
+    bool bExportWriteSucceeded = false;
+    bool bRebuildDecided = false;
+    bool bRebuildAuthorized = false;
+    bool bReportFiled = false;
+    int NextProposalId = 1;
+    int NextNonce = 1;
+    int NextSequence = 1;
+    int LastX = 0;
+    int LastY = 0;
+    int LastZoom = 0;
+    bool bHasLastTile = false;
+    int MissedObservations = 0;
+
+    std::string Now() const;
+    TileRecord* FindMutable(int X, int Y, int Zoom);
+    const TileRecord* FindLast() const;
+    TileRecord* FindLastMutable();
+    void Audit(const std::string& Actor, const std::string& Action, const std::string& Subject, const std::string& Detail, bool bConsequential, bool bAuthorized, const std::string& Fingerprint);
+    Line Speak(LineKind Kind, const std::string& Text) const;
+    std::vector<Line> Feedback(LineKind Kind, const std::string& Text) const;
+    void ConsiderProposal(std::vector<Line>& Lines);
+    Proposal MakeProposal(ProposalKind Kind, const TileRecord* Tile) const;
+    Proposal NextProposal() const;
+    void MarkAuthorized(const Proposal& Item);
+    void MarkDenied(const Proposal& Item);
+    std::string MissingGoalsText() const;
+};
+
+DemoResult RunScriptedDemo();
+
+} // namespace OULogic

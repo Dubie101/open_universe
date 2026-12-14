@@ -1,0 +1,466 @@
+#include "OUSurveyGameMode.h"
+
+#include "OUAvatarAssistant.h"
+#include "OUExplorerPawn.h"
+#include "OUExplorerPlayerController.h"
+#include "OUSurveyBridge.h"
+#include "OUSurveyHUD.h"
+#include "OUSurveyWorld.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformFile.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+#include "TimerManager.h"
+
+namespace
+{
+
+FString Utf8ToFString(const std::string& Text)
+{
+    return FString(UTF8_TO_TCHAR(Text.c_str()));
+}
+
+std::string FStringToUtf8(const FString& Text)
+{
+    return std::string(TCHAR_TO_UTF8(*Text));
+}
+
+class FUEClock final : public OULogic::IClock
+{
+public:
+    std::string Now() override
+    {
+        return FStringToUtf8(FDateTime::UtcNow().ToIso8601());
+    }
+};
+
+TArray<FOUSpeechLine> ToSpeech(const std::vector<OULogic::Line>& Lines)
+{
+    TArray<FOUSpeechLine> Out;
+    Out.Reserve(static_cast<int32>(Lines.size()));
+    for (const OULogic::Line& Line : Lines)
+    {
+        FOUSpeechLine Item;
+        Item.Kind = UTF8_TO_TCHAR(OULogic::ToString(Line.Kind));
+        Item.Text = Utf8ToFString(Line.Text);
+        Out.Add(Item);
+    }
+    return Out;
+}
+
+} // namespace
+
+struct FOUSurveySessionState
+{
+    explicit FOUSurveySessionState(const std::string& InSessionId)
+        : Session(&Clock, InSessionId)
+    {
+    }
+
+    FUEClock Clock;
+    OULogic::SurveySession Session;
+    int32 FlushedAudit = 0;
+    FString AuditPath;
+};
+
+AOUSurveyGameMode::AOUSurveyGameMode()
+{
+    DefaultPawnClass = AOUExplorerPawn::StaticClass();
+    PlayerControllerClass = AOUExplorerPlayerController::StaticClass();
+    HUDClass = AOUSurveyHUD::StaticClass();
+}
+
+void AOUSurveyGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+    Super::InitGame(MapName, Options, ErrorMessage);
+    EnsureSession();
+    if (!SurveyWorld && GetWorld())
+    {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        SurveyWorld = GetWorld()->SpawnActor<AOUSurveyWorld>(AOUSurveyWorld::StaticClass(), FTransform::Identity, Params);
+    }
+    if (SurveyWorld)
+    {
+        SurveyWorld->EnsureBuilt();
+    }
+}
+
+void AOUSurveyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(SpeechTimer);
+        World->GetTimerManager().ClearTimer(ObserveTimer);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
+void AOUSurveyGameMode::BeginDestroy()
+{
+    delete SessionState;
+    SessionState = nullptr;
+    Super::BeginDestroy();
+}
+
+void AOUSurveyGameMode::EnsureSession()
+{
+    if (SessionState == nullptr)
+    {
+        const std::string SessionId = FStringToUtf8(FGuid::NewGuid().ToString(EGuidFormats::Digits));
+        SessionState = new FOUSurveySessionState(SessionId);
+    }
+}
+
+void AOUSurveyGameMode::StartPlay()
+{
+    EnsureSession();
+    EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
+    IntroSpeechCount = Speech.Num();
+    SpeechIndex = 0;
+    Super::StartPlay();
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(SpeechTimer, this, &AOUSurveyGameMode::AdvanceSpeech, 5.5f, true);
+        World->GetTimerManager().SetTimer(ObserveTimer, this, &AOUSurveyGameMode::ObserveCurrentTile, 0.6f, false);
+    }
+}
+
+AActor* AOUSurveyGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+    if (SurveyWorld)
+    {
+        SurveyWorld->EnsureBuilt();
+        if (SurveyWorld->GetPlayerStartAnchor())
+        {
+            return SurveyWorld->GetPlayerStartAnchor();
+        }
+    }
+    return Super::ChoosePlayerStart_Implementation(Player);
+}
+
+void AOUSurveyGameMode::EnqueueSpeech(const TArray<FOUSpeechLine>& Lines, bool bJumpToNew)
+{
+    if (SessionState != nullptr)
+    {
+        const std::vector<std::string> AuditLines = SessionState->Session.AuditJsonLines();
+        if (SessionState->FlushedAudit < static_cast<int32>(AuditLines.size()))
+        {
+            FString Chunk;
+            for (int32 Index = SessionState->FlushedAudit; Index < static_cast<int32>(AuditLines.size()); ++Index)
+            {
+                Chunk += Utf8ToFString(AuditLines[static_cast<std::size_t>(Index)]);
+                Chunk += TEXT("\n");
+            }
+            SessionState->FlushedAudit = static_cast<int32>(AuditLines.size());
+            const FString Directory = FPaths::ProjectSavedDir() / TEXT("Audit");
+            IFileManager::Get().MakeDirectory(*Directory, true);
+            if (SessionState->AuditPath.IsEmpty())
+            {
+                SessionState->AuditPath = Directory / FString::Printf(TEXT("iona_%s.jsonl"), *Utf8ToFString(SessionState->Session.GetSessionId()));
+            }
+            FFileHelper::SaveStringToFile(Chunk, *SessionState->AuditPath, FFileHelper::EEncodingOptions::AutoDetect, &IFileManager::Get(), FILEWRITE_Append);
+        }
+    }
+    if (Lines.Num() == 0)
+    {
+        return;
+    }
+    const int32 FirstNew = Speech.Num();
+    Speech.Append(Lines);
+    if (bJumpToNew && IntroSpeechCount > 0 && SpeechIndex >= IntroSpeechCount && FirstNew > SpeechIndex)
+    {
+        SpeechIndex = FirstNew;
+    }
+}
+
+void AOUSurveyGameMode::AdvanceSpeech()
+{
+    if (SpeechIndex < Speech.Num() - 1)
+    {
+        ++SpeechIndex;
+    }
+}
+
+void AOUSurveyGameMode::NotifyExplorerReady(APawn* InExplorer)
+{
+    Explorer = InExplorer;
+    if (InExplorer && SurveyWorld)
+    {
+        const FVector Spawn = SurveyWorld->GetSpawnLocationCm();
+        if (InExplorer->GetActorLocation().Z < 100.f && FVector::DistSquared(InExplorer->GetActorLocation(), Spawn) > FMath::Square(300.f))
+        {
+            InExplorer->SetActorLocation(Spawn);
+        }
+    }
+    if (!Avatar && InExplorer && GetWorld())
+    {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        Avatar = GetWorld()->SpawnActor<AOUAvatarAssistant>(AOUAvatarAssistant::StaticClass(), InExplorer->GetActorLocation() + FVector(90.f, 70.f, 20.f), FRotator::ZeroRotator, Params);
+        if (Avatar)
+        {
+            Avatar->SetLeader(InExplorer);
+        }
+    }
+}
+
+void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
+{
+    if (!SurveyWorld || !SessionState)
+    {
+        return;
+    }
+    int32 X = 0;
+    int32 Y = 0;
+    if (!SurveyWorld->GetTileIndex(WorldCm, X, Y))
+    {
+        if (!bOutsideNoted)
+        {
+            bOutsideNoted = true;
+            bHasCurrentTile = false;
+            EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("You are outside the surveyed grid. I have no samples here. This is a boundary, not a measurement.")), true);
+        }
+        return;
+    }
+    bOutsideNoted = false;
+    if (bHasCurrentTile && X == CurrentTileX && Y == CurrentTileY)
+    {
+        return;
+    }
+    bHasCurrentTile = true;
+    CurrentTileX = X;
+    CurrentTileY = Y;
+    SurveyWorld->SetCurrentTile(X, Y);
+    FGeneratedTile Elevation;
+    FGeneratedTile Satellite;
+    bool bHasSatellite = false;
+    if (!SurveyWorld->GetTilePair(X, Y, Elevation, bHasSatellite, Satellite))
+    {
+        return;
+    }
+    const bool bCalibration = SurveyWorld->IsCalibrationTile(X, Y);
+    const OULogic::Observation Obs = OUSurveyBridge::BuildObservationFromTiles(Elevation, bHasSatellite ? &Satellite : nullptr, bCalibration);
+    EnqueueSpeech(ToSpeech(SessionState->Session.Observe(Obs)), true);
+    const OULogic::TileRecord* Record = SessionState->Session.FindTile(X, Y, 0);
+    const bool bAnomaly = Record && Record->InterpretationData.bAnomalyCandidate;
+    SurveyWorld->NotifyTileObserved(X, Y, Obs.SampleCount > 0, bAnomaly, bCalibration);
+}
+
+void AOUSurveyGameMode::ObserveCurrentTile()
+{
+    if (!Explorer)
+    {
+        if (ObserveAttempts < 20 && GetWorld())
+        {
+            ++ObserveAttempts;
+            GetWorld()->GetTimerManager().SetTimer(ObserveTimer, this, &AOUSurveyGameMode::ObserveCurrentTile, 0.4f, false);
+        }
+        return;
+    }
+    NotifyExplorerMoved(Explorer->GetActorLocation());
+}
+
+void AOUSurveyGameMode::AuthorizePending()
+{
+    EnsureSession();
+    const OULogic::DecisionResult Decision = SessionState->Session.Authorize();
+    EnqueueSpeech(ToSpeech(Decision.Lines), true);
+    if (!Decision.Token.bValid)
+    {
+        return;
+    }
+
+    FString Outcome = TEXT("No survey world is available.");
+    bool bSucceeded = false;
+    if (SurveyWorld)
+    {
+        switch (Decision.Token.Kind)
+        {
+        case OULogic::ProposalKind::LoadRegion:
+            bSucceeded = SurveyWorld->LoadTileIntoVolume(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
+        case OULogic::ProposalKind::PreserveAnomaly:
+            SurveyWorld->NotifyAnomalyPreserved(Decision.Token.TileX, Decision.Token.TileY);
+            Outcome = TEXT("Unresolved anomaly preserved in the session record and marked in the world. This is not a discovery.");
+            bSucceeded = true;
+            break;
+        case OULogic::ProposalKind::ExportMesh:
+        {
+            FString MeshPath;
+            bSucceeded = SurveyWorld->ExportTile(Decision.Token.TileX, Decision.Token.TileY, MeshPath, Outcome);
+            break;
+        }
+        case OULogic::ProposalKind::RebuildVolume:
+            Outcome = SurveyWorld->RebuildVolume();
+            bSucceeded = Outcome.StartsWith(TEXT("ForceRebuildAll was called."));
+            break;
+        case OULogic::ProposalKind::FileFieldReport:
+        {
+            const FString Directory = FPaths::ProjectSavedDir() / TEXT("Reports");
+            IFileManager::Get().MakeDirectory(*Directory, true);
+            const FString Path = Directory / FString::Printf(TEXT("field_report_%s.txt"), *Utf8ToFString(SessionState->Session.GetSessionId()));
+            bSucceeded = FFileHelper::SaveStringToFile(Utf8ToFString(Decision.Token.Payload), *Path);
+            Outcome = bSucceeded ? FString::Printf(TEXT("Field report written to %s"), *Path) : TEXT("Field report write failed.");
+            break;
+        }
+        case OULogic::ProposalKind::None:
+            Outcome = TEXT("No executable action for this token.");
+            break;
+        }
+    }
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteExecuted(Decision.Token, FStringToUtf8(Outcome), bSucceeded)), true);
+}
+
+void AOUSurveyGameMode::DenyPending()
+{
+    EnsureSession();
+    EnqueueSpeech(ToSpeech(SessionState->Session.Deny()), true);
+}
+
+void AOUSurveyGameMode::ChallengeCurrent(const FString& Reason)
+{
+    EnsureSession();
+    EnqueueSpeech(ToSpeech(SessionState->Session.Challenge(FStringToUtf8(Reason))), true);
+}
+
+void AOUSurveyGameMode::ToggleAvatar()
+{
+    EnsureSession();
+    if (SessionState->Session.IsPresent())
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.Dismiss()), true);
+    }
+    else
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.Recall()), true);
+    }
+}
+
+void AOUSurveyGameMode::ToggleAudit()
+{
+    bAuditVisible = !bAuditVisible;
+}
+
+void AOUSurveyGameMode::AskAssistant()
+{
+    EnsureSession();
+    EnqueueSpeech(ToSpeech(SessionState->Session.Ask()), true);
+}
+
+void AOUSurveyGameMode::RequestFieldReport()
+{
+    EnsureSession();
+    EnqueueSpeech(ToSpeech(SessionState->Session.RequestReport()), true);
+}
+
+bool AOUSurveyGameMode::IsAuditVisible() const
+{
+    return bAuditVisible;
+}
+
+bool AOUSurveyGameMode::IsAssistantPresent() const
+{
+    return SessionState == nullptr || SessionState->Session.IsPresent();
+}
+
+FString AOUSurveyGameMode::GetCurrentSpeechKind() const
+{
+    return Speech.IsValidIndex(SpeechIndex) ? Speech[SpeechIndex].Kind : FString();
+}
+
+FString AOUSurveyGameMode::GetCurrentSpeechText() const
+{
+    return Speech.IsValidIndex(SpeechIndex) ? Speech[SpeechIndex].Text : FString();
+}
+
+FString AOUSurveyGameMode::GetSpeechProgress() const
+{
+    if (Speech.Num() == 0)
+    {
+        return FString();
+    }
+    return FString::Printf(TEXT("%d/%d"), SpeechIndex + 1, Speech.Num());
+}
+
+FString AOUSurveyGameMode::GetProposalPrompt() const
+{
+    if (SessionState == nullptr || SessionState->Session.Pending() == nullptr)
+    {
+        return TEXT("No proposal waiting.");
+    }
+    const OULogic::Proposal* Pending = SessionState->Session.Pending();
+    return FString::Printf(TEXT("%s  E authorize    X deny"), *Utf8ToFString(Pending->Summary));
+}
+
+FString AOUSurveyGameMode::GetStatusText() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.ProgressText());
+}
+
+EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const
+{
+    if (!IsAssistantPresent())
+    {
+        return EOUAssistantVisual::Dismissed;
+    }
+    if (SessionState && SessionState->Session.Pending() != nullptr)
+    {
+        return EOUAssistantVisual::Proposal;
+    }
+    const FString Kind = GetCurrentSpeechKind();
+    if (Kind == TEXT("Observation"))
+    {
+        return EOUAssistantVisual::Observation;
+    }
+    if (Kind == TEXT("Interpretation"))
+    {
+        return EOUAssistantVisual::Interpretation;
+    }
+    if (Kind == TEXT("Uncertainty"))
+    {
+        return EOUAssistantVisual::Uncertainty;
+    }
+    if (Kind == TEXT("Limit"))
+    {
+        return EOUAssistantVisual::Limit;
+    }
+    return EOUAssistantVisual::Idle;
+}
+
+FVector AOUSurveyGameMode::GetRescueLocation() const
+{
+    return SurveyWorld ? SurveyWorld->GetSpawnLocationCm() : FVector(0.f, 0.f, 400.f);
+}
+
+void AOUSurveyGameMode::GetMinimapTiles(TArray<FOUMinimapTile>& OutTiles) const
+{
+    OutTiles.Reset();
+    if (SurveyWorld)
+    {
+        SurveyWorld->GetMinimapTiles(OutTiles);
+    }
+}
+
+void AOUSurveyGameMode::GetAuditTail(TArray<FString>& OutLines) const
+{
+    OutLines.Reset();
+    if (SessionState == nullptr)
+    {
+        return;
+    }
+    const std::vector<OULogic::AuditRecord>& Records = SessionState->Session.Audit();
+    const int32 Start = FMath::Max(0, static_cast<int32>(Records.size()) - 8);
+    for (int32 Index = Start; Index < static_cast<int32>(Records.size()); ++Index)
+    {
+        const OULogic::AuditRecord& Record = Records[static_cast<std::size_t>(Index)];
+        OutLines.Add(FString::Printf(TEXT("%d %s %s %s"), Record.Sequence, *Utf8ToFString(Record.Action), *Utf8ToFString(Record.Subject), Record.bAuthorized ? TEXT("authorized") : TEXT("not-authorized")));
+    }
+}

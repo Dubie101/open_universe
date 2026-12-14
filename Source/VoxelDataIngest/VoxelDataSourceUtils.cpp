@@ -2,13 +2,24 @@
 #include "VoxelDataSourceUtils.h"
 
 #include "Async/Async.h"
+#include "Async/Future.h"
 #include "VoxelDataPacket.h"
 
 TFuture<UVoxelDataPacket*> RunLoadAsync(TFunction<UVoxelDataPacket*()> LoadFunc)
 {
-    return Async(EAsyncExecution::ThreadPool, [LoadFunc]() -> UVoxelDataPacket*
+    // Procedural packets allocate UObjects. Keep that allocation on the game thread.
+    // A game-thread caller must run inline: GenerateTile blocks on this future, so a hop back to the game thread would deadlock.
+    if (IsInGameThread())
     {
-        return LoadFunc();
+        TPromise<UVoxelDataPacket*> Promise;
+        TFuture<UVoxelDataPacket*> Future = Promise.GetFuture();
+        Promise.SetValue(LoadFunc ? LoadFunc() : nullptr);
+        return Future;
+    }
+
+    return Async(EAsyncExecution::TaskGraphMainThread, [LoadFunc]() -> UVoxelDataPacket*
+    {
+        return LoadFunc ? LoadFunc() : nullptr;
     });
 }
 

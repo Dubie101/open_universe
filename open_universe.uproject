@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.4",
   "Category": "Simulation",
-  "Description": "Open Universe voxel ingestion and tiled mesh generation project.",
+  "Description": "Open Universe field survey. Iona observes and proposes. Consequential actions require the player.",
   "Modules": [
     {
       "Name": "open_universe",
@@ -23,6 +23,12 @@
       "Name": "VoxelMeshing",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
     }
   ]
 }

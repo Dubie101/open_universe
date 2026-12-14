@@ -1,0 +1,117 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "OUSurveyTypes.h"
+#include "OUSurveyGameMode.generated.h"
+
+class AOUSurveyWorld;
+class AOUAvatarAssistant;
+class APawn;
+struct FOUSurveySessionState;
+
+UCLASS()
+class OPEN_UNIVERSE_API AOUSurveyGameMode : public AGameModeBase
+{
+    GENERATED_BODY()
+
+public:
+    AOUSurveyGameMode();
+
+    virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+    virtual void StartPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void BeginDestroy() override;
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void NotifyExplorerReady(APawn* InExplorer);
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void NotifyExplorerMoved(const FVector& WorldCm);
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void AuthorizePending();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void DenyPending();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ChallengeCurrent(const FString& Reason);
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ToggleAvatar();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ToggleAudit();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void AskAssistant();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void RequestFieldReport();
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsAuditVisible() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsAssistantPresent() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetCurrentSpeechKind() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetCurrentSpeechText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetSpeechProgress() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetProposalPrompt() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetStatusText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    EOUAssistantVisual GetAssistantVisual() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FVector GetRescueLocation() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetMinimapTiles(TArray<FOUMinimapTile>& OutTiles) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetAuditTail(TArray<FString>& OutLines) const;
+
+protected:
+    void EnsureSession();
+    void EnqueueSpeech(const TArray<FOUSpeechLine>& Lines, bool bJumpToNew);
+    void AdvanceSpeech();
+    void ObserveCurrentTile();
+
+    UPROPERTY()
+    TObjectPtr<AOUSurveyWorld> SurveyWorld;
+
+    UPROPERTY()
+    TObjectPtr<AOUAvatarAssistant> Avatar;
+
+    UPROPERTY()
+    TObjectPtr<APawn> Explorer;
+
+    UPROPERTY()
+    TArray<FOUSpeechLine> Speech;
+
+    int32 SpeechIndex = 0;
+    int32 IntroSpeechCount = 0;
+    int32 ObserveAttempts = 0;
+    bool bAuditVisible = false;
+    bool bHasCurrentTile = false;
+    bool bOutsideNoted = false;
+    int32 CurrentTileX = 0;
+    int32 CurrentTileY = 0;
+    FTimerHandle SpeechTimer;
+    FTimerHandle ObserveTimer;
+
+    FOUSurveySessionState* SessionState = nullptr;
+};
