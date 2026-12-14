@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Check the survey game build without requiring Unreal Engine."""
+
+from __future__ import annotations
+
+import pathlib
+import subprocess
+import sys
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+REQUIRED = [
+    "Source/open_universe/Logic/OULogic.h",
+    "Source/open_universe/Logic/OULogic.cpp",
+    "Source/open_universe/OUSurveyGameMode.h",
+    "Source/open_universe/OUSurveyGameMode.cpp",
+    "Source/open_universe/OUSurveyWorld.h",
+    "Source/open_universe/OUSurveyWorld.cpp",
+    "Source/open_universe/OUExplorerPawn.h",
+    "Source/open_universe/OUExplorerPawn.cpp",
+    "Source/open_universe/OUExplorerPlayerController.h",
+    "Source/open_universe/OUExplorerPlayerController.cpp",
+    "Source/open_universe/OUSurveyHUD.h",
+    "Source/open_universe/OUSurveyHUD.cpp",
+    "Source/open_universe/OUAvatarAssistant.h",
+    "Source/open_universe/OUAvatarAssistant.cpp",
+    "Source/open_universe/OUSurveyConsole.cpp",
+    "Source/open_universe/OUSurveyBridge.h",
+    "Source/open_universe/OUSurveyBridge.cpp",
+    "tools/test_survey_session.cpp",
+    "Config/DefaultEngine.ini",
+    "Config/DefaultInput.ini",
+    "Config/DefaultGame.ini",
+    "docs/game_avatar_assistant.md",
+]
+
+
+def fail(message: str) -> int:
+    print(message)
+    return 1
+
+
+def require_text(path: pathlib.Path, needles: list[str]) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    return [needle for needle in needles if needle not in text]
+
+
+def compile_rules() -> int:
+    binary = pathlib.Path("/tmp/ou_survey_session_test")
+    command = [
+        "g++",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I",
+        str(REPO_ROOT / "Source" / "open_universe"),
+        str(REPO_ROOT / "tools" / "test_survey_session.cpp"),
+        str(REPO_ROOT / "Source" / "open_universe" / "Logic" / "OULogic.cpp"),
+        "-o",
+        str(binary),
+    ]
+    compiled = subprocess.run(command, capture_output=True, text=True)
+    if compiled.returncode != 0:
+        print(compiled.stdout)
+        print(compiled.stderr)
+        return fail("portable rules tests failed to compile")
+    ran = subprocess.run([str(binary)], capture_output=True, text=True)
+    if ran.returncode != 0:
+        print(ran.stdout)
+        print(ran.stderr)
+        return fail("portable rules tests failed")
+    demo = subprocess.run([str(binary), "--demo"], capture_output=True, text=True)
+    if demo.returncode != 0:
+        print(demo.stdout)
+        print(demo.stderr)
+        return fail("scripted rules demo failed")
+    print(ran.stdout.strip() or "survey session tests passed")
+    print("scripted demo passed")
+    return 0
+
+
+def main() -> int:
+    missing = [path for path in REQUIRED if not (REPO_ROOT / path).exists()]
+    if missing:
+        print("Missing survey game files:")
+        for path in missing:
+            print(f" - {path}")
+        return 1
+
+    checks = {
+        "open_universe.uproject": ["ProceduralMeshComponent", "\"Enabled\": true"],
+        "Source/open_universe/open_universe.Build.cs": ["ProceduralMeshComponent", "InputCore"],
+        "Config/DefaultEngine.ini": ["/Engine/Maps/Entry", "/Script/open_universe.OUSurveyGameMode", "r.DefaultFeature.AutoExposure=0"],
+        "Config/DefaultInput.ini": ["DefaultPlayerInputClass=/Script/Engine.PlayerInput", "Authorize", "MoveForward", "Boost"],
+        "Source/open_universe/Logic/OULogic.h": ["AssistantName", "AuthorizationPhrase"],
+        "Source/open_universe/Logic/OULogic.cpp": ["I am Iona", "This will not run unless you authorize it."],
+        "Source/open_universe/OUSurveyGameMode.cpp": ["NoteExecuted", "iona_"],
+        "Source/open_universe/OUSurveyWorld.cpp": ["ForceRebuildAll was called.", "labeled calibration spike"],
+        "Source/open_universe/OUSurveyConsole.cpp": ["ou.RunRulesDemo", "ou.Challenge"],
+    }
+
+    for relative, needles in checks.items():
+        absent = require_text(REPO_ROOT / relative, needles)
+        if absent:
+            print(f"{relative} is missing: {', '.join(absent)}")
+            return 1
+
+    logic = (REPO_ROOT / "Source" / "open_universe" / "Logic" / "OULogic.cpp").read_text(encoding="utf-8")
+    if 'Audit("lumen"' in logic:
+        return fail("survey audit actor must be Iona, not lumen")
+
+    result = compile_rules()
+    if result != 0:
+        return result
+    print("Survey game structure is present. No Unreal cook was run.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

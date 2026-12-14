@@ -1,0 +1,385 @@
+#include "Logic/OULogic.h"
+
+#include <cmath>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+namespace
+{
+
+int Failures = 0;
+
+void Expect(bool bCondition, const std::string& Message)
+{
+    if (!bCondition)
+    {
+        std::cerr << "FAIL: " << Message << "\n";
+        ++Failures;
+    }
+}
+
+class FixedClock final : public OULogic::IClock
+{
+public:
+    std::string Now() override
+    {
+        return "2026-01-01T00:00:00Z";
+    }
+};
+
+OULogic::Observation Measured(int X, int Y, float MinHeight, float MaxHeight, float Mean, float StdDev, float Disagreement)
+{
+    OULogic::Observation Obs;
+    Obs.TileX = X;
+    Obs.TileY = Y;
+    Obs.SampleCount = 4;
+    Obs.MinHeight = MinHeight;
+    Obs.MaxHeight = MaxHeight;
+    Obs.MeanHeight = Mean;
+    Obs.StdDev = StdDev;
+    Obs.SourceDisagreement = Disagreement;
+    Obs.SourceLabels.push_back("Elevation fixture");
+    Obs.MeasurementNotes = "unit fixture";
+    return Obs;
+}
+
+void TestStats()
+{
+    const OULogic::HeightStats Stats = OULogic::ComputeHeightStats({1.f, 3.f});
+    Expect(Stats.bValid && Stats.Count == 2, "stats count");
+    Expect(std::fabs(Stats.MeanHeight - 2.f) < 0.001f, "stats mean");
+    Expect(std::fabs(Stats.StdDev - 1.f) < 0.001f, "population stddev");
+
+    const OULogic::HeightStats Empty = OULogic::ComputeHeightStats({});
+    Expect(!Empty.bValid && Empty.Count == 0, "empty stats are not a fake zero measurement");
+
+    const OULogic::HeightStats NonFinite = OULogic::ComputeHeightStats({1.f, std::nanf("")});
+    Expect(NonFinite.Count == 1 && NonFinite.NonFinite == 1, "non-finite samples are excluded");
+
+    Expect(OULogic::NormalizedMeanAbsoluteDifference({0.f, 1.f, 0.f, 1.f}, {0.f, 1.f, 0.f, 1.f}) == 0.f, "identical series agree");
+    const float Opposite = OULogic::NormalizedMeanAbsoluteDifference({0.f, 1.f, 0.f, 1.f}, {1.f, 0.f, 1.f, 0.f});
+    Expect(std::fabs(Opposite - 1.f) < 0.001f, "opposite series fully disagree");
+    Expect(OULogic::NormalizedMeanAbsoluteDifference({1.f}, {1.f, 2.f}) < 0.f, "mismatched series are not computed");
+}
+
+void TestSeparationAndCaps()
+{
+    OULogic::Observation Missing;
+    Missing.TileX = 3;
+    Missing.TileY = 1;
+    Missing.MeasurementNotes = "source returned no samples";
+    const OULogic::Interpretation MissingRead = OULogic::Interpret(Missing);
+    Expect(!MissingRead.bAnomalyCandidate, "missing data is not an anomaly");
+    Expect(MissingRead.Text.find("No interpretation") != std::string::npos, "missing data has no interpretation");
+    Expect(OULogic::DescribeObservation(Missing).find("No height samples") != std::string::npos, "missing data does not invent heights");
+    Expect(OULogic::DescribeObservation(Missing).find("height samples. Min") == std::string::npos, "missing data does not print a range");
+
+    OULogic::Observation Plain = Measured(0, 0, 10.f, 11.f, 10.4f, 0.2f, 0.05f);
+    const OULogic::Interpretation PlainRead = OULogic::Interpret(Plain);
+    Expect(!PlainRead.bAnomalyCandidate, "plain tile is not an anomaly");
+    Expect(PlainRead.Confidence <= OULogic::SurveySession::ConfidenceCapUnvalidated, "unvalidated confidence is capped");
+    Expect(PlainRead.Text.find("not a measurement") != std::string::npos, "interpretation is labeled");
+    Expect(PlainRead.Uncertainty.find("not a validated result") != std::string::npos, "uncertainty is visible");
+
+    OULogic::Observation Anomaly = Measured(1, 1, 4.f, 40.f, 16.f, 11.f, 0.62f);
+    const OULogic::Interpretation AnomalyRead = OULogic::Interpret(Anomaly);
+    Expect(AnomalyRead.bAnomalyCandidate, "disagreement is an anomaly candidate");
+    Expect(AnomalyRead.Text.find("not a discovery") != std::string::npos, "anomaly is not called a discovery");
+    Expect(AnomalyRead.Text.find("Unresolved anomaly candidate") != std::string::npos, "anomaly stays unresolved");
+
+    OULogic::Observation Harness = Measured(2, 2, 12.f, 48.f, 20.f, 9.f, 0.2f);
+    Harness.bHarnessArtifact = true;
+    const OULogic::Interpretation HarnessRead = OULogic::Interpret(Harness);
+    Expect(!HarnessRead.bAnomalyCandidate, "labeled harness spike is not an unresolved anomaly");
+    Expect(HarnessRead.Text.find("Unresolved anomaly candidate") == std::string::npos, "harness text does not use the anomaly claim");
+    Expect(HarnessRead.Text.find("not a discovery") != std::string::npos, "harness spike is not a discovery");
+}
+
+void TestAuthorizationGates()
+{
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "unit");
+    Expect(Session.Authorize().Token.bValid == false, "authorize with nothing pending does not invent a token");
+    Expect(Session.Challenge("too early")[0].Text.find("no interpretation") != std::string::npos, "challenge before observation is refused");
+
+    const std::vector<OULogic::Line> Spoken = Session.Observe(Measured(0, 0, 10.f, 11.f, 10.4f, 0.2f, 0.04f));
+    bool bSawObservation = false;
+    bool bSawInterpretation = false;
+    bool bSawProposal = false;
+    for (const OULogic::Line& Line : Spoken)
+    {
+        bSawObservation = bSawObservation || Line.Kind == OULogic::LineKind::Observation;
+        bSawInterpretation = bSawInterpretation || Line.Kind == OULogic::LineKind::Interpretation;
+        bSawProposal = bSawProposal || (Line.Kind == OULogic::LineKind::Proposal && Line.Text.find(OULogic::AuthorizationPhrase()) != std::string::npos);
+    }
+    Expect(bSawObservation && bSawInterpretation && bSawProposal, "first tile separates observation, interpretation, and proposal");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "first proposal loads the region");
+
+    OULogic::ActionToken Bogus;
+    Bogus.bValid = true;
+    Bogus.Nonce = 99;
+    Bogus.Kind = OULogic::ProposalKind::ExportMesh;
+    Expect(Session.NoteExecuted(Bogus, "nope", true)[0].Text.find("does not match") != std::string::npos, "mismatched token is refused");
+
+    const OULogic::DecisionResult Decision = Session.Authorize();
+    Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
+    Expect(Session.HasOpenToken(), "token stays open until execution");
+    Expect(!Session.Authorize().Token.bValid, "second authorize does not stack tokens");
+    Expect(Session.Deny()[0].Text.find("already open") != std::string::npos, "deny cannot cancel an open authorization");
+    Expect(Session.GetProgress().LoadsAuthorized == 1, "authorization is recorded before execution");
+    Expect(!Session.FindTile(0, 0)->bLoadExecuted, "authorization alone does not execute the load");
+
+    Session.NoteExecuted(Decision.Token, "volume request accepted", true);
+    Expect(!Session.HasOpenToken(), "execution consumes the token");
+    Expect(Session.FindTile(0, 0)->bLoadExecuted, "execution marks the load");
+    Expect(Session.NoteExecuted(Decision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
+
+    const OULogic::Observation Anomaly = Measured(4, 4, 0.f, 30.f, 10.f, 12.f, 0.8f);
+    Session.Observe(Anomaly);
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::PreserveAnomaly, "anomaly preservation outranks the next load");
+    Session.Deny();
+    Expect(Session.FindTile(4, 4)->bPreserveDecided && !Session.FindTile(4, 4)->bPreserveAuthorized, "denial is recorded and not executed");
+    Expect(Session.GetProgress().bAnomalyGoalMet, "an explicit denial closes the anomaly goal");
+    Expect(Session.GetProgress().AnomaliesPreserved == 0, "a denial does not count as preservation");
+
+    const std::string Before = Session.FindTile(0, 0)->InterpretationData.Text;
+    const float SamplesBefore = Session.FindTile(0, 0)->ObservationData.MeanHeight;
+    Session.Observe(Measured(0, 0, 10.f, 11.f, 10.4f, 0.2f, 0.04f));
+    const std::vector<OULogic::Line> Challenge = Session.Challenge("I disagree with the plain reading");
+    Expect(Challenge[0].Text.find("original interpretation remains on record") != std::string::npos, "challenge keeps the original");
+    Expect(Session.FindTile(0, 0)->InterpretationData.Text == Before, "challenge does not rewrite the interpretation");
+    Expect(Session.FindTile(0, 0)->ObservationData.MeanHeight == SamplesBefore, "challenge does not rewrite the observation");
+    Expect(Session.FindTile(0, 0)->DisplayConfidence < Session.FindTile(0, 0)->InterpretationData.Confidence, "challenge lowers display confidence only");
+
+    OULogic::Observation First = Measured(0, 0, 10.f, 11.f, 10.4f, 0.2f, 0.04f);
+    OULogic::Observation Second = First;
+    Second.MeasurementNotes = "different notes";
+    Expect(OULogic::FingerprintOf(OULogic::CanonicalObservation(First)) != OULogic::FingerprintOf(OULogic::CanonicalObservation(Second)), "fingerprint tracks note changes");
+
+    bool bSawJson = false;
+    for (const std::string& Line : Session.AuditJsonLines())
+    {
+        if (Line.find("\"action\":\"authorize\"") != std::string::npos && Line.find("\"authorized\":true") != std::string::npos)
+        {
+            bSawJson = true;
+        }
+        Expect(Line.find('\n') == std::string::npos, "audit json stays on one line");
+    }
+    Expect(bSawJson, "audit json records authorization");
+}
+
+void TestDismissAndReportGate()
+{
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "dismiss");
+    Session.Start();
+    Session.Dismiss();
+    const std::vector<OULogic::Line> Silent = Session.Observe(Measured(1, 0, 8.f, 18.f, 13.f, 3.f, 0.1f));
+    Expect(Silent.empty(), "dismissed assistant does not speak or propose");
+    Expect(Session.FindTile(1, 0) != nullptr, "observations still record while dismissed");
+    Expect(Session.Pending() == nullptr, "dismissed assistant does not queue a proposal");
+    const std::vector<OULogic::Line> Recalled = Session.Recall();
+    Expect(!Recalled.empty() && Recalled[0].Text.find("You recalled me") != std::string::npos, "recall is explicit");
+    Expect(Session.Pending() != nullptr, "recall can surface a proposal that was held");
+
+    const std::vector<OULogic::Line> EarlyReport = Session.RequestReport();
+    Expect(EarlyReport[0].Text.find("not ready") != std::string::npos || EarlyReport[0].Text.find("Finish the open decision") != std::string::npos, "report cannot skip open goals");
+}
+
+void TestScriptedDemo()
+{
+    const OULogic::DemoResult Demo = OULogic::RunScriptedDemo();
+    if (!Demo.bPassed)
+    {
+        std::cerr << Demo.Transcript << "\n";
+        Expect(false, Demo.Failure.empty() ? "scripted demo failed" : Demo.Failure);
+        return;
+    }
+    Expect(Demo.Transcript.find("OBSERVATIONS") == std::string::npos || Demo.Transcript.find("not an independently replicated result") != std::string::npos, "demo transcript stays bounded");
+    Expect(Demo.Transcript.find("Iona") != std::string::npos, "demo names Iona");
+}
+
+int RunUnitTests()
+{
+    TestStats();
+    TestSeparationAndCaps();
+    TestAuthorizationGates();
+    TestDismissAndReportGate();
+    TestScriptedDemo();
+    if (Failures == 0)
+    {
+        std::cout << "survey session tests passed\n";
+        return 0;
+    }
+    std::cerr << Failures << " failure(s)\n";
+    return 1;
+}
+
+void PrintLines(const std::vector<OULogic::Line>& Lines)
+{
+    for (const OULogic::Line& Line : Lines)
+    {
+        std::cout << "[" << OULogic::ToString(Line.Kind) << "] " << Line.Text << "\n";
+    }
+}
+
+int Play()
+{
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "terminal-survey");
+    const std::vector<OULogic::Observation> Tiles = OULogic::BuildScriptedSurveyTiles();
+    int CurrentX = 0;
+    int CurrentY = 0;
+    std::cout << "Open Universe field survey (terminal). Iona cannot act unless you authorize.\n";
+    std::cout << "Commands: help, tiles, look, move X Y, ask, yes, no, challenge REASON, dismiss, recall, audit, progress, report, refuse, quit\n";
+    PrintLines(Session.Start());
+    std::string Line;
+    while (std::cout << "> " && std::getline(std::cin, Line))
+    {
+        if (Line == "quit" || Line == "q")
+        {
+            break;
+        }
+        if (Line == "help")
+        {
+            std::cout << "look observes the current tile. yes authorizes the pending proposal. no denies it.\n";
+            std::cout << "challenge records dissent without deleting the observation. dismiss makes Iona stop.\n";
+            continue;
+        }
+        if (Line == "tiles")
+        {
+            for (const OULogic::Observation& Tile : Tiles)
+            {
+                std::cout << Tile.TileX << " " << Tile.TileY << " samples=" << Tile.SampleCount
+                          << (Tile.bHarnessArtifact ? " harness" : "") << "\n";
+            }
+            continue;
+        }
+        if (Line == "look")
+        {
+            bool bFound = false;
+            for (const OULogic::Observation& Tile : Tiles)
+            {
+                if (Tile.TileX == CurrentX && Tile.TileY == CurrentY)
+                {
+                    PrintLines(Session.Observe(Tile));
+                    bFound = true;
+                }
+            }
+            if (!bFound)
+            {
+                std::cout << "No fixture tile at " << CurrentX << "," << CurrentY << ".\n";
+            }
+            continue;
+        }
+        if (Line.rfind("move ", 0) == 0)
+        {
+            std::istringstream Parser(Line.substr(5));
+            int X = 0;
+            int Y = 0;
+            if (!(Parser >> X >> Y))
+            {
+                std::cout << "Usage: move X Y\n";
+                continue;
+            }
+            CurrentX = X;
+            CurrentY = Y;
+            std::cout << "Moved to " << CurrentX << "," << CurrentY << ". Use look to observe.\n";
+            continue;
+        }
+        if (Line == "ask")
+        {
+            PrintLines(Session.Ask());
+            continue;
+        }
+        if (Line == "yes" || Line == "authorize")
+        {
+            const OULogic::DecisionResult Decision = Session.Authorize();
+            PrintLines(Decision.Lines);
+            if (Decision.Token.bValid)
+            {
+                if (Decision.Token.Kind == OULogic::ProposalKind::FileFieldReport)
+                {
+                    std::cout << Decision.Token.Payload << "\n";
+                }
+                PrintLines(Session.NoteExecuted(Decision.Token, "terminal session recorded the decision", true));
+            }
+            continue;
+        }
+        if (Line == "no" || Line == "deny")
+        {
+            PrintLines(Session.Deny());
+            continue;
+        }
+        if (Line.rfind("challenge", 0) == 0)
+        {
+            std::string Reason = "No reason given.";
+            if (Line.size() > 10)
+            {
+                Reason = Line.substr(10);
+            }
+            PrintLines(Session.Challenge(Reason));
+            continue;
+        }
+        if (Line == "dismiss")
+        {
+            PrintLines(Session.Dismiss());
+            continue;
+        }
+        if (Line == "recall")
+        {
+            PrintLines(Session.Recall());
+            continue;
+        }
+        if (Line == "audit")
+        {
+            for (const std::string& Json : Session.AuditJsonLines())
+            {
+                std::cout << Json << "\n";
+            }
+            continue;
+        }
+        if (Line == "progress")
+        {
+            std::cout << Session.ProgressText() << "\n";
+            continue;
+        }
+        if (Line == "report")
+        {
+            PrintLines(Session.RequestReport());
+            continue;
+        }
+        if (Line == "refuse")
+        {
+            const OULogic::ProposalKind Kind = Session.Pending() != nullptr ? Session.Pending()->Kind : OULogic::ProposalKind::ExportMesh;
+            PrintLines(Session.RefuseUnauthenticated(Kind));
+            continue;
+        }
+        std::cout << "Unknown command. Type help.\n";
+    }
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    if (argc > 1 && std::string(argv[1]) == "--play")
+    {
+        return Play();
+    }
+    if (argc > 1 && std::string(argv[1]) == "--demo")
+    {
+        const OULogic::DemoResult Demo = OULogic::RunScriptedDemo();
+        std::cout << Demo.Transcript;
+        if (!Demo.bPassed)
+        {
+            std::cerr << Demo.Failure << "\n";
+            return 1;
+        }
+        std::cout << "scripted demo passed\n";
+        return 0;
+    }
+    return RunUnitTests();
+}

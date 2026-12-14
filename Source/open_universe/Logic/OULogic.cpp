@@ -1,0 +1,1422 @@
+#include "OULogic.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+namespace OULogic
+{
+namespace
+{
+
+std::string JsonEscape(const std::string& Value)
+{
+    std::string Out;
+    Out.reserve(Value.size() + 8);
+    for (const char Char : Value)
+    {
+        switch (Char)
+        {
+        case '\\':
+            Out += "\\\\";
+            break;
+        case '"':
+            Out += "\\\"";
+            break;
+        case '\n':
+            Out += "\\n";
+            break;
+        case '\r':
+            Out += "\\r";
+            break;
+        case '\t':
+            Out += "\\t";
+            break;
+        default:
+            Out += Char;
+            break;
+        }
+    }
+    return Out;
+}
+
+std::string JoinLabels(const std::vector<std::string>& Labels)
+{
+    if (Labels.empty())
+    {
+        return "none recorded";
+    }
+    std::ostringstream Stream;
+    for (std::size_t Index = 0; Index < Labels.size(); ++Index)
+    {
+        if (Index > 0)
+        {
+            Stream << ", ";
+        }
+        Stream << (Labels[Index].empty() ? "unnamed source" : Labels[Index]);
+    }
+    return Stream.str();
+}
+
+std::string FormatFixed(double Value, int Precision)
+{
+    std::ostringstream Stream;
+    Stream << std::fixed << std::setprecision(Precision) << Value;
+    return Stream.str();
+}
+
+std::string TileLabel(int X, int Y, int Zoom)
+{
+    std::ostringstream Stream;
+    Stream << "z" << Zoom << "/x" << X << "/y" << Y;
+    return Stream.str();
+}
+
+bool SameTile(const TileRecord& Tile, int X, int Y, int Zoom)
+{
+    return Tile.ObservationData.TileX == X && Tile.ObservationData.TileY == Y && Tile.ObservationData.Zoom == Zoom;
+}
+
+std::string TranscriptOf(const std::vector<Line>& Lines)
+{
+    std::ostringstream Stream;
+    for (const Line& Item : Lines)
+    {
+        Stream << "[" << ToString(Item.Kind) << "] " << Item.Text << "\n";
+    }
+    return Stream.str();
+}
+
+class StepClock final : public IClock
+{
+public:
+    std::string Now() override
+    {
+        ++Step;
+        return "sim-" + std::to_string(Step);
+    }
+
+private:
+    int Step = 0;
+};
+
+} // namespace
+
+const char* ToString(LineKind Kind)
+{
+    switch (Kind)
+    {
+    case LineKind::Observation:
+        return "Observation";
+    case LineKind::Interpretation:
+        return "Interpretation";
+    case LineKind::Uncertainty:
+        return "Uncertainty";
+    case LineKind::Proposal:
+        return "Proposal";
+    case LineKind::Limit:
+        return "Limit";
+    case LineKind::Acknowledgement:
+        return "Acknowledgement";
+    case LineKind::System:
+        return "System";
+    }
+    return "System";
+}
+
+const char* ToString(ProposalKind Kind)
+{
+    switch (Kind)
+    {
+    case ProposalKind::None:
+        return "None";
+    case ProposalKind::LoadRegion:
+        return "LoadRegion";
+    case ProposalKind::PreserveAnomaly:
+        return "PreserveAnomaly";
+    case ProposalKind::ExportMesh:
+        return "ExportMesh";
+    case ProposalKind::RebuildVolume:
+        return "RebuildVolume";
+    case ProposalKind::FileFieldReport:
+        return "FileFieldReport";
+    }
+    return "None";
+}
+
+const char* AssistantName()
+{
+    return "Iona";
+}
+
+const char* AuthorizationPhrase()
+{
+    return "This will not run unless you authorize it.";
+}
+
+bool IsConsequential(ProposalKind Kind)
+{
+    return Kind != ProposalKind::None;
+}
+
+std::string AuditRecord::ToJson() const
+{
+    std::ostringstream Stream;
+    Stream << "{\"sequence\":" << Sequence
+           << ",\"time\":\"" << JsonEscape(TimeUtc) << "\""
+           << ",\"session\":\"" << JsonEscape(SessionId) << "\""
+           << ",\"actor\":\"" << JsonEscape(Actor) << "\""
+           << ",\"action\":\"" << JsonEscape(Action) << "\""
+           << ",\"subject\":\"" << JsonEscape(Subject) << "\""
+           << ",\"detail\":\"" << JsonEscape(Detail) << "\""
+           << ",\"consequential\":" << (bConsequential ? "true" : "false")
+           << ",\"authorized\":" << (bAuthorized ? "true" : "false")
+           << ",\"fingerprint\":\"" << JsonEscape(Fingerprint) << "\"}";
+    return Stream.str();
+}
+
+HeightStats ComputeHeightStats(const std::vector<float>& Values)
+{
+    HeightStats Stats;
+    double Sum = 0.0;
+    for (const float Value : Values)
+    {
+        if (!std::isfinite(Value))
+        {
+            ++Stats.NonFinite;
+            continue;
+        }
+        if (Stats.Count == 0)
+        {
+            Stats.MinHeight = Value;
+            Stats.MaxHeight = Value;
+        }
+        else
+        {
+            Stats.MinHeight = Value < Stats.MinHeight ? Value : Stats.MinHeight;
+            Stats.MaxHeight = Value > Stats.MaxHeight ? Value : Stats.MaxHeight;
+        }
+        Sum += static_cast<double>(Value);
+        ++Stats.Count;
+    }
+    if (Stats.Count <= 0)
+    {
+        return Stats;
+    }
+    const double Mean = Sum / static_cast<double>(Stats.Count);
+    double SquareSum = 0.0;
+    for (const float Value : Values)
+    {
+        if (!std::isfinite(Value))
+        {
+            continue;
+        }
+        const double Delta = static_cast<double>(Value) - Mean;
+        SquareSum += Delta * Delta;
+    }
+    Stats.MeanHeight = static_cast<float>(Mean);
+    Stats.StdDev = static_cast<float>(std::sqrt(SquareSum / static_cast<double>(Stats.Count)));
+    Stats.bValid = true;
+    return Stats;
+}
+
+float NormalizedMeanAbsoluteDifference(const std::vector<float>& Left, const std::vector<float>& Right)
+{
+    if (Left.empty() || Left.size() != Right.size())
+    {
+        return -1.f;
+    }
+    const HeightStats LeftStats = ComputeHeightStats(Left);
+    const HeightStats RightStats = ComputeHeightStats(Right);
+    if (!LeftStats.bValid || !RightStats.bValid || LeftStats.Count != static_cast<int>(Left.size()))
+    {
+        return -1.f;
+    }
+    const float LeftSpan = LeftStats.MaxHeight - LeftStats.MinHeight;
+    const float RightSpan = RightStats.MaxHeight - RightStats.MinHeight;
+    const float LeftRange = LeftSpan > 0.001f ? LeftSpan : 0.001f;
+    const float RightRange = RightSpan > 0.001f ? RightSpan : 0.001f;
+    double Sum = 0.0;
+    for (std::size_t Index = 0; Index < Left.size(); ++Index)
+    {
+        if (!std::isfinite(Left[Index]) || !std::isfinite(Right[Index]))
+        {
+            return -1.f;
+        }
+        const float LeftNorm = (Left[Index] - LeftStats.MinHeight) / LeftRange;
+        const float RightNorm = (Right[Index] - RightStats.MinHeight) / RightRange;
+        const float Delta = LeftNorm - RightNorm;
+        Sum += Delta < 0.f ? -static_cast<double>(Delta) : static_cast<double>(Delta);
+    }
+    return static_cast<float>(Sum / static_cast<double>(Left.size()));
+}
+
+std::string FingerprintOf(const std::string& Text)
+{
+    std::uint32_t Hash = 2166136261u;
+    for (const unsigned char Char : Text)
+    {
+        Hash ^= static_cast<std::uint32_t>(Char);
+        Hash *= 16777619u;
+    }
+    std::ostringstream Stream;
+    Stream << std::hex << std::setw(8) << std::setfill('0') << Hash;
+    return Stream.str();
+}
+
+std::string CanonicalObservation(const Observation& Obs)
+{
+    std::ostringstream Stream;
+    Stream << std::fixed << std::setprecision(3);
+    Stream << "tile=" << Obs.TileX << "," << Obs.TileY << "," << Obs.Zoom
+           << ";samples=" << Obs.SampleCount
+           << ";min=" << Obs.MinHeight
+           << ";max=" << Obs.MaxHeight
+           << ";mean=" << Obs.MeanHeight
+           << ";std=" << Obs.StdDev
+           << ";disagreement=" << Obs.SourceDisagreement
+           << ";validated=" << (Obs.bValidatedSensor ? 1 : 0)
+           << ";harness=" << (Obs.bHarnessArtifact ? 1 : 0)
+           << ";sources=" << JoinLabels(Obs.SourceLabels)
+           << ";notes=" << Obs.MeasurementNotes;
+    return Stream.str();
+}
+
+std::string DescribeObservation(const Observation& Obs)
+{
+    std::ostringstream Stream;
+    Stream << std::fixed << std::setprecision(2);
+    Stream << "Observation: tile " << TileLabel(Obs.TileX, Obs.TileY, Obs.Zoom)
+           << " CRS " << (Obs.Crs.empty() ? "unspecified" : Obs.Crs) << ". ";
+    if (Obs.SampleCount <= 0)
+    {
+        Stream << "No height samples. I will not invent a mean or a range. ";
+    }
+    else
+    {
+        Stream << Obs.SampleCount << " height samples. Min " << Obs.MinHeight
+               << " m, max " << Obs.MaxHeight
+               << " m, mean " << Obs.MeanHeight
+               << " m, population stddev " << Obs.StdDev << " m. ";
+    }
+    Stream << "Sources: " << JoinLabels(Obs.SourceLabels) << ". ";
+    if (Obs.SourceDisagreement < 0.f)
+    {
+        Stream << "Source disagreement not computed. ";
+    }
+    else
+    {
+        Stream << "Normalized source disagreement " << Obs.SourceDisagreement << ". ";
+    }
+    Stream << "Load " << std::setprecision(3) << Obs.LoadSeconds << " s. ";
+    if (!Obs.MeasurementNotes.empty())
+    {
+        Stream << "Notes: " << Obs.MeasurementNotes << " ";
+    }
+    if (Obs.bHarnessArtifact)
+    {
+        Stream << "Harness artifact flag is set.";
+    }
+    return Stream.str();
+}
+
+Interpretation Interpret(const Observation& Obs)
+{
+    Interpretation Out;
+    if (Obs.SampleCount <= 0)
+    {
+        Out.TerrainClass = "unmeasured";
+        Out.Confidence = 0.f;
+        Out.bAnomalyCandidate = false;
+        Out.Text = "No interpretation. There is no measurement to interpret.";
+        Out.Uncertainty = "Missing samples are not zeros. I will not invent heights.";
+        return Out;
+    }
+
+    if (Obs.bHarnessArtifact)
+    {
+        Out.TerrainClass = "labeled calibration spike";
+        Out.Confidence = Obs.bValidatedSensor ? 0.9f : SurveySession::ConfidenceCapUnvalidated;
+        Out.bAnomalyCandidate = false;
+        Out.Text = "Interpretation: labeled harness artifact. The calibration spike flag is set, so this is not a field anomaly and not a discovery.";
+        Out.Uncertainty = "Uncertainty: the spike is explained by the harness flag. The height numbers are still only as good as the samples.";
+        if (!Obs.bValidatedSensor)
+        {
+            Out.Uncertainty += " These samples are not marked as a validated sensor read. Confidence is capped.";
+        }
+        return Out;
+    }
+
+    const float Range = Obs.MaxHeight - Obs.MinHeight;
+    const bool bDisagreement = Obs.SourceDisagreement >= SurveySession::DisagreementAnomaly;
+    const bool bWild = Obs.StdDev >= SurveySession::StdDevAnomaly && Range >= SurveySession::RangeAnomaly;
+    Out.bAnomalyCandidate = bDisagreement || bWild;
+
+    if (Range < 3.f)
+    {
+        Out.TerrainClass = "plain";
+        Out.Confidence = 0.70f;
+    }
+    else if (Range < 12.f)
+    {
+        Out.TerrainClass = "slope";
+        Out.Confidence = 0.55f;
+    }
+    else if (Obs.MeanHeight > 25.f && Range < 20.f)
+    {
+        Out.TerrainClass = "ridge";
+        Out.Confidence = 0.50f;
+    }
+    else
+    {
+        Out.TerrainClass = "varied relief";
+        Out.Confidence = 0.40f;
+    }
+    if (Out.bAnomalyCandidate)
+    {
+        Out.Confidence = Out.Confidence < 0.35f ? Out.Confidence : 0.35f;
+    }
+    if (!Obs.bValidatedSensor && Out.Confidence > SurveySession::ConfidenceCapUnvalidated)
+    {
+        Out.Confidence = SurveySession::ConfidenceCapUnvalidated;
+    }
+
+    std::ostringstream Text;
+    Text << std::fixed << std::setprecision(2);
+    Text << "Interpretation: I read this as " << Out.TerrainClass
+         << ". Confidence " << Out.Confidence
+         << ". This is an interpretation, not a measurement.";
+    if (Out.bAnomalyCandidate)
+    {
+        Text << " Unresolved anomaly candidate. This is not a discovery. Preserve the disagreement rather than smoothing it away.";
+    }
+    Out.Text = Text.str();
+
+    std::ostringstream Uncertainty;
+    Uncertainty << std::fixed << std::setprecision(2);
+    Uncertainty << "Uncertainty: confidence is " << Out.Confidence << ".";
+    if (!Obs.bValidatedSensor)
+    {
+        Uncertainty << " These samples are not marked as a validated sensor read. Confidence is capped. A precise-looking number is not a validated result.";
+    }
+    if (Obs.SourceDisagreement < 0.f)
+    {
+        Uncertainty << " Source disagreement was not computed.";
+    }
+    else
+    {
+        Uncertainty << " Normalized source disagreement is " << Obs.SourceDisagreement << ".";
+    }
+    Out.Uncertainty = Uncertainty.str();
+    return Out;
+}
+
+std::vector<Observation> BuildScriptedSurveyTiles()
+{
+    std::vector<Observation> Tiles;
+    auto Add = [&Tiles](int X, int Y, int Samples, float MinHeight, float MaxHeight, float Mean, float StdDev, float Disagreement, bool bHarness, const char* Notes) {
+        Observation Obs;
+        Obs.TileX = X;
+        Obs.TileY = Y;
+        Obs.Zoom = 0;
+        Obs.Crs = "EPSG:3857";
+        Obs.SourceLabels.push_back("Elevation fixture");
+        Obs.SourceLabels.push_back("Satellite fixture");
+        Obs.SampleCount = Samples;
+        Obs.MinHeight = MinHeight;
+        Obs.MaxHeight = MaxHeight;
+        Obs.MeanHeight = Mean;
+        Obs.StdDev = StdDev;
+        Obs.SourceDisagreement = Disagreement;
+        Obs.bValidatedSensor = false;
+        Obs.bHarnessArtifact = bHarness;
+        Obs.LoadSeconds = 0.01;
+        Obs.MeasurementNotes = Notes;
+        Tiles.push_back(Obs);
+    };
+
+    Add(0, 0, 256, 10.0f, 11.2f, 10.5f, 0.3f, 0.05f, false, "synthetic session fixture, plain");
+    Add(1, 1, 256, 4.0f, 40.0f, 16.0f, 11.0f, 0.62f, false, "synthetic session fixture, sources disagree, no harness flag");
+    Add(2, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, false, "synthetic session fixture, source returned no samples");
+    Add(1, 0, 256, 8.0f, 18.0f, 13.0f, 3.0f, 0.12f, false, "synthetic session fixture, slope");
+    Add(2, 0, 256, 22.0f, 28.0f, 26.0f, 1.5f, 0.10f, false, "synthetic session fixture, ridge");
+    Add(0, 1, 256, 1.0f, 6.0f, 2.5f, 1.0f, 0.08f, false, "synthetic session fixture, basin");
+    Add(0, 2, 256, 9.0f, 12.0f, 10.2f, 0.6f, 0.07f, false, "synthetic session fixture, low relief");
+    Add(2, 2, 256, 12.0f, 48.0f, 20.0f, 9.0f, 0.20f, true, "synthetic session fixture, labeled calibration spike, not a field measurement");
+    Add(1, 2, 256, 7.0f, 15.0f, 11.0f, 2.2f, 0.11f, false, "synthetic session fixture, gentle slope");
+    return Tiles;
+}
+
+SurveySession::SurveySession(IClock* InClock, std::string InSessionId)
+    : Clock(InClock)
+    , SessionId(InSessionId.empty() ? "survey" : std::move(InSessionId))
+{
+}
+
+std::string SurveySession::Now() const
+{
+    if (Clock == nullptr)
+    {
+        return "unspecified-time";
+    }
+    return Clock->Now();
+}
+
+const std::string& SurveySession::GetSessionId() const
+{
+    return SessionId;
+}
+
+bool SurveySession::IsPresent() const
+{
+    return bPresent;
+}
+
+int SurveySession::MissedWhileDismissed() const
+{
+    return MissedObservations;
+}
+
+const Proposal* SurveySession::Pending() const
+{
+    if (PendingProposal.Kind == ProposalKind::None)
+    {
+        return nullptr;
+    }
+    return &PendingProposal;
+}
+
+bool SurveySession::HasOpenToken() const
+{
+    return OpenToken.bValid;
+}
+
+const std::vector<AuditRecord>& SurveySession::Audit() const
+{
+    return Records;
+}
+
+std::vector<std::string> SurveySession::AuditJsonLines() const
+{
+    std::vector<std::string> Lines;
+    Lines.reserve(Records.size());
+    for (const AuditRecord& Record : Records)
+    {
+        Lines.push_back(Record.ToJson());
+    }
+    return Lines;
+}
+
+const TileRecord* SurveySession::FindTile(int X, int Y, int Zoom) const
+{
+    for (const TileRecord& Tile : Tiles)
+    {
+        if (SameTile(Tile, X, Y, Zoom))
+        {
+            return &Tile;
+        }
+    }
+    return nullptr;
+}
+
+TileRecord* SurveySession::FindMutable(int X, int Y, int Zoom)
+{
+    for (TileRecord& Tile : Tiles)
+    {
+        if (SameTile(Tile, X, Y, Zoom))
+        {
+            return &Tile;
+        }
+    }
+    return nullptr;
+}
+
+const TileRecord* SurveySession::FindLast() const
+{
+    if (!bHasLastTile)
+    {
+        return nullptr;
+    }
+    return FindTile(LastX, LastY, LastZoom);
+}
+
+TileRecord* SurveySession::FindLastMutable()
+{
+    if (!bHasLastTile)
+    {
+        return nullptr;
+    }
+    return FindMutable(LastX, LastY, LastZoom);
+}
+
+void SurveySession::Audit(const std::string& Actor, const std::string& Action, const std::string& Subject, const std::string& Detail, bool bConsequential, bool bAuthorized, const std::string& Fingerprint)
+{
+    AuditRecord Record;
+    Record.Sequence = NextSequence++;
+    Record.TimeUtc = Now();
+    Record.SessionId = SessionId;
+    Record.Actor = Actor;
+    Record.Action = Action;
+    Record.Subject = Subject;
+    Record.Detail = Detail;
+    Record.bConsequential = bConsequential;
+    Record.bAuthorized = bAuthorized;
+    Record.Fingerprint = Fingerprint;
+    Records.push_back(Record);
+}
+
+Line SurveySession::Speak(LineKind Kind, const std::string& Text) const
+{
+    Line Item;
+    Item.Kind = Kind;
+    Item.Text = Text;
+    return Item;
+}
+
+std::vector<Line> SurveySession::Feedback(LineKind Kind, const std::string& Text) const
+{
+    std::vector<Line> Lines;
+    if (!bPresent && Kind != LineKind::System && Kind != LineKind::Limit)
+    {
+        Lines.push_back(Speak(LineKind::System, Text));
+        return Lines;
+    }
+    Lines.push_back(Speak(Kind, Text));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::Start()
+{
+    std::vector<Line> Lines;
+    if (bStarted)
+    {
+        Lines.push_back(Speak(LineKind::System, "The survey session is already open."));
+        return Lines;
+    }
+    bStarted = true;
+    Audit("survey", "start", SessionId, "Session opened. Iona may observe, explain, and propose only.", false, false, "");
+    Lines.push_back(Speak(LineKind::Acknowledgement, "I am Iona, a local field assistant. I observe, explain, and propose."));
+    Lines.push_back(Speak(LineKind::Limit, "I am not an authority on what is true. Consequential actions will not run unless you authorize them."));
+    Lines.push_back(Speak(LineKind::Limit, "Observations stay separate from interpretations. You can challenge an interpretation without deleting the observation."));
+    Lines.push_back(Speak(LineKind::Limit, "You can dismiss me. The survey record stays, and I stop speaking and stop proposing until you recall me."));
+    return Lines;
+}
+
+Progress SurveySession::GetProgress() const
+{
+    Progress State;
+    State.TargetMeasuredTiles = TargetMeasuredTiles;
+    State.ExportThreshold = ExportThreshold;
+    State.bAvatarPresent = bPresent;
+    State.bExportDecided = bExportDecided;
+    State.bExportAuthorized = bExportAuthorized;
+    State.bExportWriteSucceeded = bExportWriteSucceeded;
+    State.bRebuildDecided = bRebuildDecided;
+    State.bRebuildAuthorized = bRebuildAuthorized;
+    State.bReportFiled = bReportFiled;
+    State.TilesObserved = static_cast<int>(Tiles.size());
+    for (const TileRecord& Tile : Tiles)
+    {
+        if (Tile.ObservationData.SampleCount > 0)
+        {
+            ++State.TilesMeasured;
+        }
+        if (Tile.InterpretationData.bAnomalyCandidate)
+        {
+            ++State.AnomalyCandidates;
+            if (!Tile.bPreserveDecided)
+            {
+                ++State.UndecidedAnomalies;
+            }
+        }
+        if (Tile.bPreserveAuthorized && Tile.bPreserveExecuted)
+        {
+            ++State.AnomaliesPreserved;
+        }
+        if (Tile.bPreserveDecided && !Tile.bPreserveAuthorized)
+        {
+            ++State.AnomaliesDenied;
+        }
+        State.Challenges += static_cast<int>(Tile.Dissents.size());
+        if (Tile.bLoadAuthorized)
+        {
+            ++State.LoadsAuthorized;
+        }
+        if (Tile.bLoadDecided && !Tile.bLoadAuthorized)
+        {
+            ++State.LoadsDenied;
+        }
+    }
+    State.bAnomalyGoalMet = State.UndecidedAnomalies == 0;
+    State.bSurveyCountMet = State.TilesMeasured >= TargetMeasuredTiles;
+    const bool bRebuildSatisfied = State.LoadsAuthorized == 0 || bRebuildDecided;
+    State.bReadyForReport = State.bSurveyCountMet && State.bAnomalyGoalMet && bExportDecided && bRebuildSatisfied && !bReportFiled;
+    return State;
+}
+
+std::string SurveySession::MissingGoalsText() const
+{
+    const Progress State = GetProgress();
+    std::ostringstream Stream;
+    bool bAny = false;
+    auto Add = [&Stream, &bAny](const std::string& Item) {
+        if (bAny)
+        {
+            Stream << " ";
+        }
+        Stream << Item;
+        bAny = true;
+    };
+    if (!State.bSurveyCountMet)
+    {
+        Add("Measured tiles " + std::to_string(State.TilesMeasured) + "/" + std::to_string(State.TargetMeasuredTiles) + ".");
+    }
+    if (!State.bAnomalyGoalMet)
+    {
+        Add("An anomaly candidate still needs a preserve or deny decision.");
+    }
+    if (!State.bExportDecided)
+    {
+        Add("Mesh export has not been authorized or denied.");
+    }
+    if (State.LoadsAuthorized > 0 && !State.bRebuildDecided)
+    {
+        Add("Volume rebuild has not been authorized or denied.");
+    }
+    if (State.bReportFiled)
+    {
+        Add("The field report is already filed.");
+    }
+    return Stream.str();
+}
+
+std::string SurveySession::ProgressText() const
+{
+    const Progress State = GetProgress();
+    std::ostringstream Stream;
+    Stream << "Record, not a score.\n";
+    Stream << "Session " << SessionId << "\n";
+    Stream << "Measured tiles " << State.TilesMeasured << "/" << State.TargetMeasuredTiles << "\n";
+    Stream << "Observed tiles " << State.TilesObserved << "\n";
+    Stream << "Anomaly candidates " << State.AnomalyCandidates;
+    if (State.bAnomalyGoalMet)
+    {
+        Stream << " (decided)";
+    }
+    else
+    {
+        Stream << " (" << State.UndecidedAnomalies << " waiting)";
+    }
+    Stream << "\nPreserved " << State.AnomaliesPreserved << " denied " << State.AnomaliesDenied << "\n";
+    Stream << "Challenges " << State.Challenges << "\n";
+    Stream << "Loads authorized " << State.LoadsAuthorized << " denied " << State.LoadsDenied << "\n";
+    Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
+    Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
+    Stream << "Report " << (State.bReportFiled ? "filed" : (State.bReadyForReport ? "ready for decision" : "not ready")) << "\n";
+    Stream << "Iona " << (State.bAvatarPresent ? "present" : "dismissed");
+    return Stream.str();
+}
+
+std::string SurveySession::BuildReport() const
+{
+    std::ostringstream Stream;
+    Stream << "OPEN UNIVERSE FIELD REPORT\n";
+    Stream << "Session: " << SessionId << "\n";
+    Stream << "Assistant: Iona, a local rule assistant, not a scientific authority.\n";
+    Stream << "Status: authorized by the investigator. Filing is complete only after the write is executed.\n\n";
+    Stream << "OBSERVATIONS\n";
+    if (Tiles.empty())
+    {
+        Stream << "- none recorded\n";
+    }
+    for (const TileRecord& Tile : Tiles)
+    {
+        Stream << "- " << DescribeObservation(Tile.ObservationData) << "\n";
+        Stream << "  fingerprint " << FingerprintOf(CanonicalObservation(Tile.ObservationData)) << "\n";
+    }
+    Stream << "\nINTERPRETATIONS\n";
+    Stream << "Interpretations are not measurements.\n";
+    for (const TileRecord& Tile : Tiles)
+    {
+        Stream << "- tile " << TileLabel(Tile.ObservationData.TileX, Tile.ObservationData.TileY, Tile.ObservationData.Zoom)
+               << " " << Tile.InterpretationData.Text
+               << " Display confidence " << FormatFixed(Tile.DisplayConfidence, 2) << ".\n";
+        for (const Dissent& Item : Tile.Dissents)
+        {
+            Stream << "  Challenge: " << Item.Reason
+                   << ". Confidence before " << FormatFixed(Item.ConfidenceBefore, 2)
+                   << ", after " << FormatFixed(Item.ConfidenceAfter, 2)
+                   << ". Original interpretation remains on record.\n";
+        }
+    }
+    Stream << "\nDECISIONS\n";
+    for (const AuditRecord& Record : Records)
+    {
+        if (Record.Action == "authorize" || Record.Action == "deny" || Record.Action == "execute" || Record.Action == "refuse" || Record.Action == "challenge")
+        {
+            Stream << "- " << Record.TimeUtc << " " << Record.Actor << " " << Record.Action << " " << Record.Subject;
+            if (!Record.Detail.empty())
+            {
+                Stream << " | " << Record.Detail;
+            }
+            Stream << "\n";
+        }
+    }
+    Stream << "\nLIMITS\n";
+    Stream << "This report records the session. It is not an independently replicated result.\n";
+    Stream << "Procedural or synthetic inputs, if noted above, are not validated sensor reads.\n";
+    Stream << "Iona is not an authority on what is true.\n";
+    return Stream.str();
+}
+
+Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) const
+{
+    Proposal Item;
+    Item.Kind = Kind;
+    if (Tile != nullptr)
+    {
+        Item.TileX = Tile->ObservationData.TileX;
+        Item.TileY = Tile->ObservationData.TileY;
+        Item.Zoom = Tile->ObservationData.Zoom;
+    }
+    switch (Kind)
+    {
+    case ProposalKind::LoadRegion:
+        Item.Summary = "Load tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " into the voxel volume.";
+        Item.Consequence = "This requests a voxel volume load for the tile. It does not export a mesh and does not delete samples.";
+        break;
+    case ProposalKind::PreserveAnomaly:
+        Item.Summary = "Preserve the unresolved anomaly candidate at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence = "This writes an unresolved-anomaly record. It does not declare a discovery and does not change the samples.";
+        break;
+    case ProposalKind::ExportMesh:
+        Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence = "This writes a mesh and metadata file for the tile. It does not claim the mesh is a validated sensor product.";
+        break;
+    case ProposalKind::RebuildVolume:
+        Item.Summary = "Rebuild dirty chunks in the loaded voxel volume.";
+        Item.Consequence = "This asks the volume to rebuild dirty chunks. It does not by itself prove a surface was extracted.";
+        break;
+    case ProposalKind::FileFieldReport:
+        Item.Summary = "File the field report for this session.";
+        Item.Consequence = "This files the session report. It does not make the report an independently replicated result.";
+        break;
+    case ProposalKind::None:
+        break;
+    }
+    return Item;
+}
+
+Proposal SurveySession::NextProposal() const
+{
+    for (const TileRecord& Tile : Tiles)
+    {
+        if (Tile.InterpretationData.bAnomalyCandidate && !Tile.bPreserveDecided)
+        {
+            return MakeProposal(ProposalKind::PreserveAnomaly, &Tile);
+        }
+    }
+    for (const TileRecord& Tile : Tiles)
+    {
+        if (Tile.ObservationData.SampleCount > 0 && !Tile.bLoadDecided)
+        {
+            return MakeProposal(ProposalKind::LoadRegion, &Tile);
+        }
+    }
+    const Progress State = GetProgress();
+    if (State.TilesMeasured >= ExportThreshold && !bExportDecided)
+    {
+        const TileRecord* Tile = FindLast();
+        if (Tile == nullptr || Tile->ObservationData.SampleCount <= 0)
+        {
+            for (const TileRecord& Candidate : Tiles)
+            {
+                if (Candidate.ObservationData.SampleCount > 0)
+                {
+                    Tile = &Candidate;
+                    break;
+                }
+            }
+        }
+        return MakeProposal(ProposalKind::ExportMesh, Tile);
+    }
+    if (State.LoadsAuthorized > 0 && !bRebuildDecided && bExportDecided)
+    {
+        return MakeProposal(ProposalKind::RebuildVolume, nullptr);
+    }
+    if (State.bReadyForReport)
+    {
+        return MakeProposal(ProposalKind::FileFieldReport, nullptr);
+    }
+    return Proposal();
+}
+
+void SurveySession::ConsiderProposal(std::vector<Line>& Lines)
+{
+    if (!bPresent || PendingProposal.Kind != ProposalKind::None || OpenToken.bValid)
+    {
+        return;
+    }
+    Proposal Next = NextProposal();
+    if (Next.Kind == ProposalKind::None)
+    {
+        return;
+    }
+    Next.Id = NextProposalId++;
+    PendingProposal = Next;
+    std::ostringstream Text;
+    Text << "Proposal: " << Next.Summary << " " << Next.Consequence << " " << AuthorizationPhrase();
+    Lines.push_back(Speak(LineKind::Proposal, Text.str()));
+    Audit("Iona", "propose", ToString(Next.Kind), Next.Summary + " " + Next.Consequence, true, false, "");
+}
+
+std::vector<Line> SurveySession::Observe(const Observation& Obs)
+{
+    std::vector<Line> Lines;
+    const bool bRepeat = FindTile(Obs.TileX, Obs.TileY, Obs.Zoom) != nullptr;
+    TileRecord* Tile = FindMutable(Obs.TileX, Obs.TileY, Obs.Zoom);
+    if (Tile == nullptr)
+    {
+        Tiles.push_back(TileRecord());
+        Tile = &Tiles.back();
+    }
+    Tile->ObservationData = Obs;
+    Tile->InterpretationData = Interpret(Obs);
+    if (Tile->Dissents.empty())
+    {
+        Tile->DisplayConfidence = Tile->InterpretationData.Confidence;
+    }
+    LastX = Obs.TileX;
+    LastY = Obs.TileY;
+    LastZoom = Obs.Zoom;
+    bHasLastTile = true;
+
+    const std::string Fingerprint = FingerprintOf(CanonicalObservation(Obs));
+    Audit("investigator", "observe", TileLabel(Obs.TileX, Obs.TileY, Obs.Zoom), DescribeObservation(Obs), false, false, Fingerprint);
+    Audit("Iona", "interpret", TileLabel(Obs.TileX, Obs.TileY, Obs.Zoom), Tile->InterpretationData.Text, false, false, Fingerprint);
+
+    if (!bPresent)
+    {
+        ++MissedObservations;
+        return Lines;
+    }
+
+    if (bRepeat)
+    {
+        Lines.push_back(Speak(LineKind::System, "Repeat observation of tile " + TileLabel(Obs.TileX, Obs.TileY, Obs.Zoom) + ". Decisions already on this tile stay on record."));
+    }
+    Lines.push_back(Speak(LineKind::Observation, DescribeObservation(Obs)));
+    Lines.push_back(Speak(LineKind::Interpretation, Tile->InterpretationData.Text));
+    Lines.push_back(Speak(LineKind::Uncertainty, Tile->InterpretationData.Uncertainty));
+    ConsiderProposal(Lines);
+    return Lines;
+}
+
+std::vector<Line> SurveySession::Ask()
+{
+    std::vector<Line> Lines;
+    Audit("investigator", "ask", bHasLastTile ? TileLabel(LastX, LastY, LastZoom) : "none", "Asked Iona about the current record.", false, false, "");
+    if (!bPresent)
+    {
+        Lines.push_back(Speak(LineKind::System, "Iona is dismissed. The survey record is still available. Recall Iona to hear an explanation."));
+        return Lines;
+    }
+    if (!bHasLastTile)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "I have no tile on record yet. Walk onto a surveyed tile and I will separate the observation from any interpretation."));
+        Lines.push_back(Speak(LineKind::Limit, "I am not an authority on what is true."));
+        return Lines;
+    }
+    const TileRecord* Tile = FindLast();
+    if (Tile == nullptr)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "The last tile is missing from the record. I will not invent it."));
+        return Lines;
+    }
+    Lines.push_back(Speak(LineKind::Observation, DescribeObservation(Tile->ObservationData)));
+    Lines.push_back(Speak(LineKind::Interpretation, Tile->InterpretationData.Text));
+    Lines.push_back(Speak(LineKind::Uncertainty, Tile->InterpretationData.Uncertainty));
+    if (Tile->DisplayConfidence + 0.001f < Tile->InterpretationData.Confidence)
+    {
+        Lines.push_back(Speak(LineKind::Acknowledgement, "Display confidence is " + FormatFixed(Tile->DisplayConfidence, 2) + " after a challenge. The original interpretation remains on record."));
+    }
+    if (PendingProposal.Kind != ProposalKind::None)
+    {
+        Lines.push_back(Speak(LineKind::Proposal, "Proposal still waiting: " + PendingProposal.Summary + " " + AuthorizationPhrase()));
+    }
+    else if (!GetProgress().bReadyForReport)
+    {
+        const std::string Missing = MissingGoalsText();
+        if (!Missing.empty())
+        {
+            Lines.push_back(Speak(LineKind::System, "Still open: " + Missing));
+        }
+    }
+    return Lines;
+}
+
+std::vector<Line> SurveySession::RequestReport()
+{
+    std::vector<Line> Lines;
+    if (bReportFiled)
+    {
+        Lines.push_back(Speak(LineKind::System, "The field report is already filed. I will not rewrite it."));
+        return Lines;
+    }
+    if (OpenToken.bValid)
+    {
+        Lines.push_back(Speak(LineKind::System, "An authorization is already open and has not been executed."));
+        return Lines;
+    }
+    if (PendingProposal.Kind == ProposalKind::FileFieldReport)
+    {
+        Lines.push_back(Speak(LineKind::Proposal, "Proposal still waiting: " + PendingProposal.Summary + " " + AuthorizationPhrase()));
+        return Lines;
+    }
+    if (PendingProposal.Kind != ProposalKind::None)
+    {
+        Lines.push_back(Speak(LineKind::System, "Finish the open decision before filing. Waiting on " + std::string(ToString(PendingProposal.Kind)) + "."));
+        return Lines;
+    }
+    if (!GetProgress().bReadyForReport)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "The report is not ready. " + MissingGoalsText()));
+        return Lines;
+    }
+    ConsiderProposal(Lines);
+    if (Lines.empty())
+    {
+        Lines.push_back(Speak(LineKind::System, "No report proposal was queued."));
+    }
+    return Lines;
+}
+
+void SurveySession::MarkAuthorized(const Proposal& Item)
+{
+    switch (Item.Kind)
+    {
+    case ProposalKind::LoadRegion:
+        if (TileRecord* Tile = FindMutable(Item.TileX, Item.TileY, Item.Zoom))
+        {
+            Tile->bLoadDecided = true;
+            Tile->bLoadAuthorized = true;
+        }
+        break;
+    case ProposalKind::PreserveAnomaly:
+        if (TileRecord* Tile = FindMutable(Item.TileX, Item.TileY, Item.Zoom))
+        {
+            Tile->bPreserveDecided = true;
+            Tile->bPreserveAuthorized = true;
+        }
+        break;
+    case ProposalKind::ExportMesh:
+        bExportDecided = true;
+        bExportAuthorized = true;
+        break;
+    case ProposalKind::RebuildVolume:
+        bRebuildDecided = true;
+        bRebuildAuthorized = true;
+        break;
+    case ProposalKind::FileFieldReport:
+    case ProposalKind::None:
+        break;
+    }
+}
+
+void SurveySession::MarkDenied(const Proposal& Item)
+{
+    switch (Item.Kind)
+    {
+    case ProposalKind::LoadRegion:
+        if (TileRecord* Tile = FindMutable(Item.TileX, Item.TileY, Item.Zoom))
+        {
+            Tile->bLoadDecided = true;
+            Tile->bLoadAuthorized = false;
+        }
+        break;
+    case ProposalKind::PreserveAnomaly:
+        if (TileRecord* Tile = FindMutable(Item.TileX, Item.TileY, Item.Zoom))
+        {
+            Tile->bPreserveDecided = true;
+            Tile->bPreserveAuthorized = false;
+        }
+        break;
+    case ProposalKind::ExportMesh:
+        bExportDecided = true;
+        bExportAuthorized = false;
+        break;
+    case ProposalKind::RebuildVolume:
+        bRebuildDecided = true;
+        bRebuildAuthorized = false;
+        break;
+    case ProposalKind::FileFieldReport:
+    case ProposalKind::None:
+        break;
+    }
+}
+
+DecisionResult SurveySession::Authorize()
+{
+    DecisionResult Result;
+    if (OpenToken.bValid)
+    {
+        Result.Lines = Feedback(LineKind::System, "An authorization is already open and has not been executed.");
+        return Result;
+    }
+    if (PendingProposal.Kind == ProposalKind::None)
+    {
+        Result.Lines = Feedback(LineKind::System, "Nothing is waiting for authorization.");
+        return Result;
+    }
+
+    const Proposal Item = PendingProposal;
+    PendingProposal = Proposal();
+    MarkAuthorized(Item);
+
+    ActionToken Token;
+    Token.bValid = true;
+    Token.Nonce = NextNonce++;
+    Token.ProposalId = Item.Id;
+    Token.Kind = Item.Kind;
+    Token.TileX = Item.TileX;
+    Token.TileY = Item.TileY;
+    Token.Zoom = Item.Zoom;
+    OpenToken = Token;
+
+    Audit("investigator", "authorize", ToString(Item.Kind), Item.Summary, true, true, "");
+    if (Item.Kind == ProposalKind::FileFieldReport)
+    {
+        OpenToken.Payload = BuildReport();
+        Token.Payload = OpenToken.Payload;
+    }
+    Result.Token = OpenToken;
+    Result.Lines = Feedback(LineKind::Acknowledgement, std::string("Authorized. ") + Item.Summary + " I will not treat authorization as proof that the action succeeded.");
+    return Result;
+}
+
+std::vector<Line> SurveySession::Deny()
+{
+    if (OpenToken.bValid)
+    {
+        return Feedback(LineKind::System, "An authorization is already open and has not been executed.");
+    }
+    if (PendingProposal.Kind == ProposalKind::None)
+    {
+        return Feedback(LineKind::System, "Nothing is waiting for a denial.");
+    }
+    const Proposal Item = PendingProposal;
+    PendingProposal = Proposal();
+    MarkDenied(Item);
+    Audit("investigator", "deny", ToString(Item.Kind), Item.Summary, true, false, "");
+    std::vector<Line> Lines = Feedback(LineKind::Acknowledgement, std::string("Denied. I will not do that. ") + Item.Summary);
+    ConsiderProposal(Lines);
+    return Lines;
+}
+
+std::vector<Line> SurveySession::Challenge(const std::string& Reason)
+{
+    const std::string CleanReason = Reason.empty() ? "No reason given." : Reason;
+    TileRecord* Tile = FindLastMutable();
+    if (Tile == nullptr)
+    {
+        return Feedback(LineKind::Limit, "There is no interpretation on record to challenge.");
+    }
+    if (Tile->ObservationData.SampleCount <= 0)
+    {
+        return Feedback(LineKind::Limit, "There is no interpretation on record to challenge. That tile has no measurement.");
+    }
+    Dissent Item;
+    Item.Reason = CleanReason;
+    Item.ConfidenceBefore = Tile->DisplayConfidence;
+    Item.OriginalInterpretation = Tile->InterpretationData.Text;
+    Tile->DisplayConfidence = Tile->DisplayConfidence - 0.15f;
+    if (Tile->DisplayConfidence < 0.05f)
+    {
+        Tile->DisplayConfidence = 0.05f;
+    }
+    Item.ConfidenceAfter = Tile->DisplayConfidence;
+    Tile->Dissents.push_back(Item);
+    Audit("investigator", "challenge", TileLabel(Tile->ObservationData.TileX, Tile->ObservationData.TileY, Tile->ObservationData.Zoom), CleanReason + " | original: " + Item.OriginalInterpretation, false, false, FingerprintOf(CanonicalObservation(Tile->ObservationData)));
+    return Feedback(LineKind::Acknowledgement, "Challenge recorded: " + CleanReason + ". Display confidence is now " + FormatFixed(Tile->DisplayConfidence, 2) + ". The original interpretation remains on record. The observation was not changed.");
+}
+
+std::vector<Line> SurveySession::Dismiss()
+{
+    if (!bPresent)
+    {
+        return Feedback(LineKind::System, "Iona is already dismissed.");
+    }
+    bPresent = false;
+    Audit("investigator", "dismiss", "Iona", "Assistant dismissed. Proposals and speech stop. The record stays.", false, false, "");
+    std::vector<Line> Lines;
+    Lines.push_back(Speak(LineKind::Limit, "I will stop speaking and stop proposing. The survey record stays. Recall me if you want me back."));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::Recall()
+{
+    if (bPresent)
+    {
+        return Feedback(LineKind::System, "Iona is already present.");
+    }
+    bPresent = true;
+    const int Missed = MissedObservations;
+    MissedObservations = 0;
+    Audit("investigator", "recall", "Iona", "Recalled after " + std::to_string(Missed) + " observation(s) while dismissed.", false, false, "");
+    std::vector<Line> Lines;
+    Lines.push_back(Speak(LineKind::Acknowledgement, "You recalled me. Observations recorded while I was away: " + std::to_string(Missed) + ". I did not propose while dismissed."));
+    ConsiderProposal(Lines);
+    return Lines;
+}
+
+std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const std::string& Outcome, bool bSucceeded)
+{
+    if (!Token.bValid || !OpenToken.bValid || Token.Nonce != OpenToken.Nonce || Token.Kind != OpenToken.Kind)
+    {
+        Audit("Iona", "refuse", ToString(Token.Kind), "Token did not match an open authorization. " + Outcome, true, false, "");
+        return Feedback(LineKind::Limit, "Refused. That token does not match an open authorization.");
+    }
+    const ProposalKind Kind = OpenToken.Kind;
+    const int TileX = OpenToken.TileX;
+    const int TileY = OpenToken.TileY;
+    const int Zoom = OpenToken.Zoom;
+    OpenToken = ActionToken();
+
+    if (Kind == ProposalKind::LoadRegion)
+    {
+        if (TileRecord* Tile = FindMutable(TileX, TileY, Zoom))
+        {
+            Tile->bLoadExecuted = bSucceeded;
+        }
+    }
+    else if (Kind == ProposalKind::PreserveAnomaly)
+    {
+        if (TileRecord* Tile = FindMutable(TileX, TileY, Zoom))
+        {
+            Tile->bPreserveExecuted = bSucceeded;
+        }
+    }
+    else if (Kind == ProposalKind::ExportMesh)
+    {
+        bExportWriteSucceeded = bSucceeded;
+    }
+    else if (Kind == ProposalKind::FileFieldReport && bSucceeded)
+    {
+        bReportFiled = true;
+    }
+
+    const std::string Detail = std::string(bSucceeded ? "succeeded: " : "failed: ") + Outcome;
+    Audit("survey", "execute", ToString(Kind), Detail, true, true, "");
+    std::vector<Line> Lines = Feedback(
+        LineKind::Acknowledgement,
+        std::string(bSucceeded ? "Executed. " : "Execution failed. ") + Detail + " This records the outcome. It is not a validated scientific result.");
+    ConsiderProposal(Lines);
+    return Lines;
+}
+
+std::vector<Line> SurveySession::RefuseUnauthenticated(ProposalKind Kind)
+{
+    Audit("Iona", "refuse", ToString(Kind), "No authorization is on record for this action.", true, false, "");
+    return Feedback(LineKind::Limit, "Refused. No authorization is on record for this action.");
+}
+
+std::vector<Line> SurveySession::NoteSystem(const std::string& Text)
+{
+    Audit("survey", "note", "system", Text, false, false, "");
+    std::vector<Line> Lines;
+    Lines.push_back(Speak(LineKind::System, Text));
+    return Lines;
+}
+
+DemoResult RunScriptedDemo()
+{
+    DemoResult Result;
+    StepClock Clock;
+    SurveySession Session(&Clock, "scripted-demo");
+    std::ostringstream Transcript;
+    auto Append = [&Transcript](const std::vector<Line>& Lines) {
+        Transcript << TranscriptOf(Lines);
+    };
+    auto Fail = [&Result, &Transcript](const std::string& Reason) {
+        Result.bPassed = false;
+        Result.Failure = Reason;
+        Result.Transcript = Transcript.str();
+        return Result;
+    };
+
+    Append(Session.Start());
+    if (Transcript.str().find("not an authority") == std::string::npos || Transcript.str().find("Iona") == std::string::npos)
+    {
+        return Fail("intro did not identify Iona or the authority limit");
+    }
+
+    const std::vector<Observation> Tiles = BuildScriptedSurveyTiles();
+    bool bSawAnomaly = false;
+    bool bSawMissing = false;
+    bool bSawHarness = false;
+    for (const Observation& Obs : Tiles)
+    {
+        const std::vector<Line> Spoken = Session.Observe(Obs);
+        Append(Spoken);
+        if (Obs.SampleCount <= 0)
+        {
+            bSawMissing = true;
+            if (Transcript.str().find("No height samples") == std::string::npos)
+            {
+                return Fail("missing samples were not stated");
+            }
+        }
+        if (Obs.bHarnessArtifact)
+        {
+            bSawHarness = true;
+            const std::string Marker = "Unresolved anomaly candidate";
+            for (const Line& LineItem : Spoken)
+            {
+                if (LineItem.Kind == LineKind::Interpretation && LineItem.Text.find(Marker) != std::string::npos)
+                {
+                    return Fail("harness artifact was called an unresolved anomaly candidate");
+                }
+            }
+        }
+        if (!Obs.bHarnessArtifact && Obs.SourceDisagreement >= SurveySession::DisagreementAnomaly)
+        {
+            bSawAnomaly = true;
+            bool bFound = false;
+            for (const Line& LineItem : Spoken)
+            {
+                if (LineItem.Text.find("not a discovery") != std::string::npos)
+                {
+                    bFound = true;
+                }
+            }
+            if (!bFound)
+            {
+                return Fail("anomaly observation did not say it is not a discovery");
+            }
+        }
+
+        int Guard = 0;
+        while (Session.Pending() != nullptr && Guard++ < 12)
+        {
+            const ProposalKind Kind = Session.Pending()->Kind;
+            if (Kind == ProposalKind::FileFieldReport)
+            {
+                break;
+            }
+            if (Kind == ProposalKind::RebuildVolume)
+            {
+                Append(Session.Deny());
+                continue;
+            }
+            const DecisionResult Decision = Session.Authorize();
+            Append(Decision.Lines);
+            if (!Decision.Token.bValid)
+            {
+                return Fail("expected a token for " + std::string(ToString(Kind)));
+            }
+            const std::vector<Line> Unauth = Session.RefuseUnauthenticated(Kind);
+            Append(Unauth);
+            if (Unauth.empty() || Unauth[0].Text.find("Refused. No authorization is on record") == std::string::npos)
+            {
+                return Fail("open token did not block a second unauthenticated path");
+            }
+            Append(Session.NoteExecuted(Decision.Token, std::string("demo executed ") + ToString(Kind), true));
+        }
+    }
+
+    if (!bSawAnomaly || !bSawMissing || !bSawHarness)
+    {
+        return Fail("scripted tiles did not cover anomaly, missing data, and harness artifact");
+    }
+
+    Append(Session.Challenge("the range could be a sampling artifact"));
+    if (Transcript.str().find("original interpretation remains on record") == std::string::npos)
+    {
+        return Fail("challenge did not keep the original interpretation");
+    }
+
+    Append(Session.Dismiss());
+    const std::vector<Line> Silent = Session.Observe(Tiles[0]);
+    if (!Silent.empty())
+    {
+        return Fail("dismissed assistant still spoke");
+    }
+    Append(Session.Recall());
+    if (Transcript.str().find("You recalled me") == std::string::npos)
+    {
+        return Fail("recall did not acknowledge the investigator");
+    }
+
+    int Guard = 0;
+    while (!Session.GetProgress().bReportFiled && Guard++ < 16)
+    {
+        if (Session.Pending() == nullptr)
+        {
+            Append(Session.RequestReport());
+        }
+        if (Session.Pending() == nullptr)
+        {
+            return Fail("report was not offered: " + Session.ProgressText());
+        }
+        if (Session.Pending()->Kind == ProposalKind::RebuildVolume)
+        {
+            Append(Session.Deny());
+            continue;
+        }
+        const DecisionResult Decision = Session.Authorize();
+        Append(Decision.Lines);
+        if (Decision.Token.Kind == ProposalKind::FileFieldReport)
+        {
+            if (Decision.Token.Payload.find("OBSERVATIONS") == std::string::npos ||
+                Decision.Token.Payload.find("INTERPRETATIONS") == std::string::npos ||
+                Decision.Token.Payload.find("not an independently replicated result") == std::string::npos ||
+                Decision.Token.Payload.find("sampling artifact") == std::string::npos)
+            {
+                return Fail("field report did not separate observations, interpretations, and the challenge");
+            }
+        }
+        Append(Session.NoteExecuted(Decision.Token, "demo write finished", true));
+    }
+
+    if (!Session.GetProgress().bReportFiled)
+    {
+        return Fail("scripted demo did not file the report");
+    }
+    const std::vector<Line> Refused = Session.RefuseUnauthenticated(ProposalKind::ExportMesh);
+    Append(Refused);
+    bool bSawRefuse = false;
+    int PreviousSequence = 0;
+    for (const AuditRecord& Record : Session.Audit())
+    {
+        if (Record.Action == "refuse" && Record.bConsequential && !Record.bAuthorized)
+        {
+            bSawRefuse = true;
+        }
+        if (Record.Sequence <= PreviousSequence)
+        {
+            return Fail("audit sequence was not increasing");
+        }
+        PreviousSequence = Record.Sequence;
+    }
+    if (!bSawRefuse)
+    {
+        return Fail("audit is missing an unauthorized refusal");
+    }
+
+    const std::string Banned[] = {"confirmed anomaly", "certainly true", "proof of"};
+    const std::string Full = Transcript.str();
+    for (const std::string& Phrase : Banned)
+    {
+        if (Full.find(Phrase) != std::string::npos)
+        {
+            return Fail("transcript used a banned claim: " + Phrase);
+        }
+    }
+
+    Result.bPassed = true;
+    Result.Transcript = Full;
+    return Result;
+}
+
+} // namespace OULogic

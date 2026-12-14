@@ -12,6 +12,8 @@ public class open_universe : ModuleRules
                 "Core",
                 "CoreUObject",
                 "Engine",
+                "InputCore",
+                "ProceduralMeshComponent",
                 "VoxelWorldCore",
                 "VoxelDataIngest"
             }

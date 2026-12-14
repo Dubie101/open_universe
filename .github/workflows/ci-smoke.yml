@@ -20,3 +20,6 @@ jobs:
 
       - name: Ensure comment map is in sync
         run: python3 tools/check_comment_map_sync.py
+
+      - name: Validate survey game and portable rules
+        run: python3 tools/check_game_build.py

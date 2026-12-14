@@ -15,6 +15,13 @@ REQUIRED = [
     "Source/VoxelDataIngest/VoxelDataIngest.Build.cs",
     "Source/VoxelWorldCore/Public/TileMapGenerator.h",
     "Source/VoxelWorldCore/Public/RealityScanMeshExporter.h",
+    "Source/open_universe/Logic/OULogic.h",
+    "Source/open_universe/OUSurveyGameMode.cpp",
+    "Source/open_universe/OUSurveyWorld.cpp",
+    "Config/DefaultEngine.ini",
+    "docs/game_avatar_assistant.md",
+    "tools/check_game_build.py",
+    "tools/test_survey_session.cpp",
     "docker/Dockerfile",
 ]
 

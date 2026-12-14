@@ -1,0 +1,66 @@
+# Field survey and Iona
+
+This is a single-player field survey on the existing voxel ingest and tile APIs. Iona is a local rules assistant. She is not a networked model, not a scientific authority, and not able to take a consequential action unless the player authorizes that exact proposal.
+
+## Play
+
+Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/Entry`). The game mode is `OUSurveyGameMode`. There is no project Content map; the survey is built at runtime from a 3 by 3 procedural grid.
+
+| Input | Action |
+|---|---|
+| WASD or arrows | Move |
+| Mouse | Look |
+| Left Shift, hold | Fly. Release returns to falling/walking. |
+| Space | Jump on foot. Ascend while flying. |
+| Left Ctrl | Descend while flying. |
+| E | Authorize the pending proposal |
+| X | Deny the pending proposal |
+| F | Ask Iona about the current record |
+| C | Challenge the current interpretation. Samples stay. |
+| V | Dismiss or recall Iona |
+| T | Show or hide the audit tail |
+| R | Ask for a field report proposal |
+| Console `ou.Challenge <reason>` | Challenge with custom text |
+| Console `ou.RunRulesDemo` | Run the portable rules demo. Does not change the live survey. |
+
+Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
+
+## What Iona will and will not do
+
+- Observations and interpretations are separate lines. A missing sample is reported as missing. It is not turned into a zero.
+- Confidence from these procedural samples is capped. A precise-looking number is not a validated result.
+- Anomaly text says "Unresolved anomaly candidate" and "not a discovery."
+- The far-corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement.
+- Load, preserve, export, rebuild, and report proposals do nothing until E authorizes that proposal. X denies it. Tokens are single-use.
+- Dismiss stops speech and new proposals. The record continues. Recall brings her back.
+- Challenge lowers display confidence only. The original interpretation and samples stay.
+- Audit lines are appended under `Saved/Audit/iona_<session>.jsonl`.
+- An authorized report is written under `Saved/Reports/`. A failed write can be requested again.
+- An authorized mesh export is written under `Saved/SurveyExports/` with RealityScan-style metadata. A calibration export also tries to write a harness note beside the mesh.
+
+## Honest limits
+
+Implemented:
+
+- Portable rules engine in `Source/open_universe/Logic/`, shared by the game and by `tools/test_survey_session.cpp`.
+- Third-person explorer, generated terrain mesh, minimap, canvas HUD, and a local avatar built from engine shapes.
+- Volume load and rebuild calls into the existing voxel volume API.
+
+Not implemented, and not claimed:
+
+- No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
+- No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
+- The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
+- `RequestRegion` asks sources to load. The current volume does not extract a rendered surface from that request.
+- `ForceRebuildAll` clears dirty chunks. It is a request record, not a completed mesh rebuild.
+- This repository does not contain a cooked or packaged game. A machine without Unreal Engine 5.4 can run the rules tests only.
+
+## Checks without Unreal
+
+```bash
+python3 tools/check_game_build.py
+```
+
+That compiles and runs the portable rules tests. It does not cook a map.
+
+If Unreal is installed, `tools/build_game.sh` runs those checks and then the Linux editor compile when `UE_ROOT` points at an engine. A missing engine is reported. It is not reported as a successful cook.

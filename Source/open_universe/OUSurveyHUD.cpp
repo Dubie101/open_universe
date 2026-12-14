@@ -1,0 +1,221 @@
+#include "OUSurveyHUD.h"
+
+#include "OUSurveyGameMode.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+
+#ifdef DrawText
+#undef DrawText
+#endif
+
+void AOUSurveyHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    if (!Canvas)
+    {
+        return;
+    }
+
+    AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr;
+    UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+    UFont* Small = GEngine ? GEngine->GetSmallFont() : nullptr;
+    if (!Font)
+    {
+        Font = Small;
+    }
+    if (!Small)
+    {
+        Small = Font;
+    }
+    if (!Font)
+    {
+        return;
+    }
+
+    const float Width = Canvas->SizeX;
+    const float Height = Canvas->SizeY;
+    const float SpeechWidth = FMath::Clamp(Width - 300.f, 280.f, 640.f);
+
+    DrawPanel(20.f, 18.f, SpeechWidth, 248.f, FLinearColor(0.03f, 0.04f, 0.035f, 0.82f));
+    DrawText(TEXT("FIELD SURVEY"), FLinearColor(0.86f, 0.84f, 0.7f), 36.f, 30.f, Small, 1.f, false);
+    DrawText(TEXT("record, not a score"), FLinearColor(0.62f, 0.7f, 0.6f), 168.f, 30.f, Small, 1.f, false);
+
+    const FString Kind = Mode ? Mode->GetCurrentSpeechKind() : FString();
+    const FLinearColor KindColor = ColorForKind(Kind);
+    DrawRect(KindColor, 28.f, 56.f, 6.f, 150.f);
+    DrawText(Kind.IsEmpty() ? TEXT("Iona") : Kind, KindColor, 42.f, 54.f, Font, 1.f, false);
+    const FString Speech = Mode ? Mode->GetCurrentSpeechText() : TEXT("Survey session is not open.");
+    DrawWrapped(Small, Speech, 42.f, 82.f, SpeechWidth - 36.f, FLinearColor(0.93f, 0.94f, 0.9f), 1.f, 8);
+    DrawText(Mode ? Mode->GetSpeechProgress() : FString(), FLinearColor(0.62f, 0.66f, 0.6f), 42.f, 236.f, Small, 1.f, false);
+
+    DrawPanel(20.f, 276.f, 430.f, 250.f, FLinearColor(0.025f, 0.03f, 0.04f, 0.74f));
+    DrawText(TEXT("SESSION"), FLinearColor(0.58f, 0.74f, 0.66f), 36.f, 288.f, Small, 1.f, false);
+    DrawWrapped(Small, Mode ? Mode->GetStatusText() : TEXT("Session not open."), 36.f, 312.f, 398.f, FLinearColor(0.84f, 0.88f, 0.84f), 1.f, 12);
+
+    DrawPanel(20.f, Height - 128.f, Width - 40.f, 108.f, FLinearColor(0.07f, 0.06f, 0.025f, 0.84f));
+    DrawText(TEXT("PROPOSAL"), FLinearColor(0.93f, 0.78f, 0.32f), 36.f, Height - 116.f, Small, 1.f, false);
+    DrawWrapped(Font, Mode ? Mode->GetProposalPrompt() : TEXT("No proposal waiting."), 36.f, Height - 94.f, Width - 72.f, FLinearColor(0.96f, 0.94f, 0.84f), 0.9f, 2);
+    DrawText(TEXT("WASD move   Mouse look   Shift hold fly   Space up/jump   Ctrl down"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 46.f, Small, 0.9f, false);
+    DrawText(TEXT("E authorize   X deny   F ask   C challenge   V dismiss   T audit   R report"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 28.f, Small, 0.9f, false);
+
+    DrawRect(FLinearColor(0.92f, 0.9f, 0.78f, 0.85f), Width * 0.5f - 2.f, Height * 0.5f - 2.f, 4.f, 4.f);
+
+    TArray<FOUMinimapTile> Tiles;
+    if (Mode)
+    {
+        Mode->GetMinimapTiles(Tiles);
+    }
+    const float MapX = Width - 214.f;
+    const float MapY = 18.f;
+    DrawPanel(MapX, MapY, 196.f, 214.f, FLinearColor(0.02f, 0.025f, 0.02f, 0.8f));
+    DrawText(TEXT("GRID"), FLinearColor(0.7f, 0.74f, 0.66f), MapX + 12.f, MapY + 8.f, Small, 1.f, false);
+    int32 Dim = 1;
+    for (const FOUMinimapTile& Tile : Tiles)
+    {
+        Dim = FMath::Max3(Dim, Tile.X + 1, Tile.Y + 1);
+    }
+    const float Cell = 150.f / static_cast<float>(Dim);
+    const float GridX = MapX + 16.f;
+    const float GridY = MapY + 32.f;
+    for (const FOUMinimapTile& Tile : Tiles)
+    {
+        const float X = GridX + static_cast<float>(Tile.X) * Cell;
+        const float Y = GridY + static_cast<float>(Dim - 1 - Tile.Y) * Cell;
+        FLinearColor Fill(0.12f, 0.13f, 0.12f, 0.9f);
+        if (Tile.bHarnessArtifact)
+        {
+            Fill = FLinearColor(0.62f, 0.38f, 0.14f, 0.95f);
+        }
+        else if (Tile.bAnomaly)
+        {
+            Fill = FLinearColor(0.72f, 0.55f, 0.16f, 0.95f);
+        }
+        else if (Tile.bMeasured)
+        {
+            Fill = FLinearColor(0.24f, 0.46f, 0.3f, 0.95f);
+        }
+        else if (Tile.bObserved)
+        {
+            Fill = FLinearColor(0.22f, 0.28f, 0.3f, 0.95f);
+        }
+        if (Tile.bCurrent)
+        {
+            DrawRect(FLinearColor(0.95f, 0.95f, 0.9f, 1.f), X - 2.f, Y - 2.f, Cell - 2.f, Cell - 2.f);
+        }
+        DrawRect(Fill, X, Y, Cell - 6.f, Cell - 6.f);
+        if (Tile.bLoaded)
+        {
+            DrawRect(FLinearColor(0.35f, 0.62f, 0.86f, 1.f), X + 4.f, Y + 4.f, 6.f, 6.f);
+        }
+        if (Tile.bPreserved)
+        {
+            DrawRect(FLinearColor(0.95f, 0.95f, 0.95f, 1.f), X + Cell - 16.f, Y + 4.f, 6.f, 6.f);
+        }
+    }
+    DrawText(TEXT("green measured  amber unresolved"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 188.f, Small, 0.75f, false);
+    DrawText(TEXT("orange harness  white border you"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 200.f, Small, 0.75f, false);
+
+    if (Mode && Mode->IsAuditVisible())
+    {
+        DrawPanel(Width - 390.f, 246.f, 372.f, 220.f, FLinearColor(0.02f, 0.02f, 0.03f, 0.86f));
+        DrawText(TEXT("AUDIT TAIL"), FLinearColor(0.78f, 0.74f, 0.55f), Width - 374.f, 256.f, Small, 1.f, false);
+        TArray<FString> AuditLines;
+        Mode->GetAuditTail(AuditLines);
+        float AuditY = 280.f;
+        if (AuditLines.Num() == 0)
+        {
+            DrawText(TEXT("No audit records yet."), FLinearColor(0.75f, 0.75f, 0.7f), Width - 374.f, AuditY, Small, 0.9f, false);
+        }
+        for (const FString& Line : AuditLines)
+        {
+            DrawWrapped(Small, Line, Width - 374.f, AuditY, 348.f, FLinearColor(0.82f, 0.84f, 0.78f), 0.85f, 2);
+            AuditY += 34.f;
+        }
+    }
+}
+
+void AOUSurveyHUD::DrawPanel(float X, float Y, float Width, float Height, const FLinearColor& Color)
+{
+    DrawRect(Color, X, Y, Width, Height);
+}
+
+float AOUSurveyHUD::DrawWrapped(UFont* Font, const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale, int32 MaxLines)
+{
+    if (!Font || !Canvas || MaxLines <= 0)
+    {
+        return Y;
+    }
+    TArray<FString> Words;
+    Text.ParseIntoArrayWS(Words);
+    if (Words.Num() == 0)
+    {
+        DrawText(Text, Color, X, Y, Font, Scale, false);
+        return Y + 18.f * Scale;
+    }
+
+    FString Line;
+    int32 LinesDrawn = 0;
+    auto Flush = [&]()
+    {
+        if (Line.IsEmpty() || LinesDrawn >= MaxLines)
+        {
+            return;
+        }
+        DrawText(Line, Color, X, Y, Font, Scale, false);
+        Y += 18.f * Scale;
+        ++LinesDrawn;
+        Line.Reset();
+    };
+
+    for (int32 Index = 0; Index < Words.Num() && LinesDrawn < MaxLines; ++Index)
+    {
+        const FString Next = Line.IsEmpty() ? Words[Index] : Line + TEXT(" ") + Words[Index];
+        float XL = 0.f;
+        float YL = 0.f;
+        Canvas->TextSize(Font, Next, XL, YL);
+        if (XL > MaxWidth && !Line.IsEmpty())
+        {
+            Flush();
+            Line = Words[Index];
+        }
+        else
+        {
+            Line = Next;
+        }
+    }
+    if (LinesDrawn < MaxLines)
+    {
+        Flush();
+    }
+    return Y;
+}
+
+FLinearColor AOUSurveyHUD::ColorForKind(const FString& Kind) const
+{
+    if (Kind == TEXT("Observation"))
+    {
+        return FLinearColor(0.42f, 0.72f, 0.84f);
+    }
+    if (Kind == TEXT("Interpretation"))
+    {
+        return FLinearColor(0.9f, 0.72f, 0.34f);
+    }
+    if (Kind == TEXT("Uncertainty"))
+    {
+        return FLinearColor(0.72f, 0.58f, 0.86f);
+    }
+    if (Kind == TEXT("Proposal"))
+    {
+        return FLinearColor(0.93f, 0.78f, 0.32f);
+    }
+    if (Kind == TEXT("Limit"))
+    {
+        return FLinearColor(0.86f, 0.42f, 0.34f);
+    }
+    if (Kind == TEXT("Acknowledgement"))
+    {
+        return FLinearColor(0.52f, 0.78f, 0.56f);
+    }
+    return FLinearColor(0.72f, 0.74f, 0.7f);
+}

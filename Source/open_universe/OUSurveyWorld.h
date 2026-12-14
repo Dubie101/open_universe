@@ -1,0 +1,98 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "OUSurveyTypes.h"
+#include "TileMapGenerator.h"
+#include "OUSurveyWorld.generated.h"
+
+class UProceduralMeshComponent;
+class UVoxelVolumeComponent;
+class UElevationDataSource;
+class USatelliteDataSource;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+UCLASS()
+class OPEN_UNIVERSE_API AOUSurveyWorld : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AOUSurveyWorld();
+
+    virtual void BeginPlay() override;
+    void EnsureBuilt();
+
+    AActor* GetPlayerStartAnchor() const { return PlayerStartAnchor; }
+    FVector GetSpawnLocationCm() const { return SpawnLocationCm; }
+
+    bool GetTileIndex(const FVector& WorldCm, int32& OutX, int32& OutY) const;
+    bool GetTilePair(int32 X, int32 Y, FGeneratedTile& OutElevation, bool& bHasSatellite, FGeneratedTile& OutSatellite) const;
+    bool IsCalibrationTile(int32 X, int32 Y) const;
+    bool LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult);
+    bool ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const;
+    FString RebuildVolume();
+
+    void NotifyTileObserved(int32 X, int32 Y, bool bMeasured, bool bAnomaly, bool bHarness);
+    void NotifyTileLoaded(int32 X, int32 Y);
+    void NotifyAnomalyPreserved(int32 X, int32 Y);
+    void SetCurrentTile(int32 X, int32 Y);
+    void GetMinimapTiles(TArray<FOUMinimapTile>& OutTiles) const;
+    int32 GetGridDim() const { return GridDim; }
+
+protected:
+    UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "1", ClampMax = "6"))
+    int32 GridDim = 3;
+
+    UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "8", ClampMax = "64"))
+    int32 TileResolution = 16;
+
+    UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "1.0"))
+    float MetersPerVoxel = 6.f;
+
+    UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "0.05"))
+    float ElevationVerticalScale = 0.25f;
+
+private:
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Root;
+
+    UPROPERTY()
+    TObjectPtr<UProceduralMeshComponent> Terrain;
+
+    UPROPERTY()
+    TObjectPtr<UVoxelVolumeComponent> Volume;
+
+    UPROPERTY()
+    TObjectPtr<UElevationDataSource> ElevationSource;
+
+    UPROPERTY()
+    TObjectPtr<USatelliteDataSource> SatelliteSource;
+
+    UPROPERTY()
+    TObjectPtr<AActor> PlayerStartAnchor;
+
+    UPROPERTY()
+    TArray<FGeneratedTile> ElevationTiles;
+
+    UPROPERTY()
+    TArray<FGeneratedTile> SatelliteTiles;
+
+    UPROPERTY()
+    TArray<FOUMinimapTile> MinimapTiles;
+
+    FVector SpawnLocationCm = FVector(0.f, 0.f, 400.f);
+    float DisplayLiftMeters = 0.f;
+    bool bBuilt = false;
+
+    float TileSizeCm() const;
+    int32 TileKey(int32 X, int32 Y) const;
+    bool IsInside(int32 X, int32 Y) const;
+    void BuildTerrain();
+    void AppendTileMesh(const FGeneratedTile& Tile, int32 SectionIndex);
+    void SpawnSupports();
+    void SpawnMarker(const FVector& LocationCm, const FString& Label, UStaticMesh* Mesh, const FVector& Scale);
+    FVector TileCenterCm(int32 X, int32 Y, float ExtraZ) const;
+    float SurfaceZCm(int32 X, int32 Y, float ExtraZ) const;
+};
