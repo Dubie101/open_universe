@@ -106,11 +106,36 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
 - Dockerized build scaffolding:
   - `docker/Dockerfile`
   - `docker/docker-compose.yml`
+  - `docker/build-unreal.sh`
 - Comment line-map tooling:
   - `tools/generate_comment_map.py`
   - `docs/comment_line_map.csv`
 
+### Dockerized Unreal build
+
+The image packages the build prerequisites and project; Unreal Engine is not
+copied into the image and is not needed while building it. The engine is
+mounted at container runtime, when the build runs as an unprivileged user.
+`Build.sh`/UnrealBuildTool may write generated files into the engine tree,
+including `Engine/Intermediate` and `Engine/Binaries`, so the mount is
+writable. Set `UE_ROOT_HOST` to the host engine directory and match the
+container user IDs to your account:
+
+```sh
+UE_ROOT_HOST=/path/to/UnrealEngine \
+BUILD_UID="$(id -u)" BUILD_GID="$(id -g)" \
+docker compose -f docker/docker-compose.yml run --build --rm open-universe-builder
+```
+
+The project is mounted at `/workspace` so build outputs persist on the host;
+the Unreal build runs there as the configured non-root user. The matching host
+account must have write permission on the engine's generated-output
+directories (at minimum `Engine/Intermediate` and `Engine/Binaries`); grant
+only the needed directory permissions rather than running the container as
+root. The engine mount is writable, so protect the installation accordingly.
+
 ## Validation scripts
 
 - `python3 tools/check_unreal_baseline.py`
+- `python3 -m unittest discover -s tests -p 'test_*.py'`
 - `python3 tools/check_comment_map_sync.py`

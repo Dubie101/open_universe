@@ -3,68 +3,193 @@ from __future__ import annotations
 
 import csv
 import pathlib
-import re
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE_ROOT = REPO_ROOT / "Source"
 OUTPUT_PATH = REPO_ROOT / "docs" / "comment_line_map.csv"
 
-LINE_COMMENT = re.compile(r"//(.*)$")
-BLOCK_START = re.compile(r"/\*(.*)")
-BLOCK_END = re.compile(r"(.*?)\*/")
+
+def _line_numbers(source: str) -> list[int]:
+    line_numbers: list[int] = []
+    line_no = 1
+    for character in source:
+        line_numbers.append(line_no)
+        if character == "\n":
+            line_no += 1
+    return line_numbers
+
+
+def _line_splice_end(source: str, index: int) -> int | None:
+    if source.startswith("\\\r\n", index):
+        return index + 3
+    if source.startswith("\\\n", index):
+        return index + 2
+    return None
+
+
+def _skip_splices(source: str, index: int) -> int:
+    while index < len(source):
+        splice_end = _line_splice_end(source, index)
+        if splice_end is None:
+            break
+        index = splice_end
+    return index
+
+
+def _block_comment_text(body: str) -> str:
+    lines = (line.strip(" *\t\r") for line in body.splitlines())
+    return " ".join(line for line in lines if line).strip()
+
+
+def _raw_string_end(source: str, index: int) -> tuple[str, int] | None:
+    """Return a raw string's closing token and body start, or None if malformed."""
+    if not source.startswith('R"', index):
+        return None
+
+    delimiter_start = index + 2
+    opening_paren = source.find("(", delimiter_start, delimiter_start + 17)
+    if opening_paren == -1:
+        return None
+
+    delimiter = source[delimiter_start:opening_paren]
+    if len(delimiter) > 16 or any(
+        character in ' ()\\\t\v\f\n\r' for character in delimiter
+    ):
+        return None
+
+    return f"){delimiter}\"", opening_paren + 1
+
+
+def _raw_string_start(source: str, index: int) -> int | None:
+    for prefix in ("u8R", "uR", "UR", "LR", "R"):
+        if source.startswith(f'{prefix}"', index):
+            return index + len(prefix) - 1
+    return None
+
+
+def _quoted_string_end(source: str, index: int) -> int:
+    quote = source[index]
+    index += 1
+    while index < len(source):
+        splice_end = _line_splice_end(source, index)
+        if splice_end is not None:
+            index = splice_end
+        elif source[index] == "\\":
+            index += 2
+        elif source[index] == quote:
+            return index + 1
+        elif source[index] == "\n":
+            return index
+        else:
+            index += 1
+    return index
+
+
+def _number_end(source: str, index: int) -> int:
+    """Skip a preprocessing number so digit separators aren't treated as quotes."""
+    while index < len(source):
+        character = source[index]
+        if character.isalnum() or character in "_.'":
+            index += 1
+        elif (
+            character in "+-"
+            and index > 0
+            and source[index - 1] in "eEpP"
+        ):
+            index += 1
+        else:
+            break
+    return index
+
+
+def extract_comments(path: pathlib.Path) -> list[tuple[str, int, str]]:
+    rows: list[tuple[str, int, str]] = []
+    source = path.read_text(encoding="utf-8", errors="replace")
+    line_numbers = _line_numbers(source)
+    rel_path = path.relative_to(REPO_ROOT).as_posix()
+    index = 0
+
+    while index < len(source):
+        splice_end = _line_splice_end(source, index)
+        if splice_end is not None:
+            index = splice_end
+            continue
+
+        if source[index] == "/" and index + 1 < len(source):
+            comment_line_start = index
+            comment_start = _skip_splices(source, index + 1)
+            if source[comment_start : comment_start + 1] == "/":
+                body: list[str] = []
+                index = comment_start + 1
+                while index < len(source):
+                    splice_end = _line_splice_end(source, index)
+                    if splice_end is not None:
+                        index = splice_end
+                    elif source[index] == "\n":
+                        break
+                    else:
+                        body.append(source[index])
+                        index += 1
+                text = "".join(body).strip()
+                if text:
+                    rows.append((rel_path, line_numbers[comment_line_start], text))
+                continue
+
+            if source[comment_start : comment_start + 1] == "*":
+                body = []
+                index = comment_start + 1
+                end = None
+                while index < len(source):
+                    splice_end = _line_splice_end(source, index)
+                    if splice_end is not None:
+                        index = splice_end
+                        continue
+                    if source[index] == "*":
+                        closing_slash = _skip_splices(source, index + 1)
+                        if source[closing_slash : closing_slash + 1] == "/":
+                            end = closing_slash
+                            break
+                    body.append(source[index])
+                    index += 1
+                if end is None:
+                    break
+                text = _block_comment_text("".join(body))
+                if text:
+                    rows.append((rel_path, line_numbers[comment_line_start], text))
+                index = end + 1
+                continue
+
+        raw_start = _raw_string_start(source, index)
+        if raw_start is not None:
+            raw_end = _raw_string_end(source, raw_start)
+            if raw_end is not None:
+                closing_token, body_start = raw_end
+                end = source.find(closing_token, body_start)
+                index = len(source) if end == -1 else end + len(closing_token)
+                continue
+
+        if source[index].isdigit() or (
+            source[index] == "."
+            and index + 1 < len(source)
+            and source[index + 1].isdigit()
+        ):
+            index = _number_end(source, index + 1)
+            continue
+
+        if source[index] in {'"', "'"}:
+            index = _quoted_string_end(source, index)
+            continue
+
+        index += 1
+
+    return rows
 
 
 def iter_code_files() -> list[pathlib.Path]:
     exts = {".h", ".hpp", ".cpp", ".cc", ".c"}
     files = [p for p in SOURCE_ROOT.rglob("*") if p.is_file() and p.suffix.lower() in exts]
     return sorted(files)
-
-
-def extract_comments(path: pathlib.Path) -> list[tuple[str, int, str]]:
-    rows: list[tuple[str, int, str]] = []
-    in_block = False
-    block_start_line = 0
-    block_chunks: list[str] = []
-
-    content = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    rel_path = str(path.relative_to(REPO_ROOT))
-
-    for line_no, line in enumerate(content, start=1):
-        if in_block:
-            end_match = BLOCK_END.search(line)
-            if end_match:
-                block_chunks.append(end_match.group(1).strip())
-                text = " ".join([part for part in block_chunks if part]).strip()
-                if text:
-                    rows.append((rel_path, block_start_line, text))
-                in_block = False
-                block_chunks = []
-            else:
-                block_chunks.append(line.strip(" *\t"))
-            continue
-
-        line_match = LINE_COMMENT.search(line)
-        if line_match:
-            text = line_match.group(1).strip()
-            if text:
-                rows.append((rel_path, line_no, text))
-            continue
-
-        block_match = BLOCK_START.search(line)
-        if block_match:
-            block_start_line = line_no
-            maybe_text = block_match.group(1)
-            end_match = BLOCK_END.search(maybe_text)
-            if end_match:
-                text = end_match.group(1).strip()
-                if text:
-                    rows.append((rel_path, line_no, text))
-            else:
-                in_block = True
-                block_chunks = [maybe_text.strip(" *\t")]
-
-    return rows
 
 
 def main() -> int:
@@ -76,8 +201,7 @@ def main() -> int:
     with OUTPUT_PATH.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["file", "line", "comment"])
-        for row in rows:
-            writer.writerow(row)
+        writer.writerows(rows)
 
     return 0
 

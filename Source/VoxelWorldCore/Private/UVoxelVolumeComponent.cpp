@@ -20,6 +20,11 @@ void UVoxelVolumeComponent::UnregisterDataSource(TScriptInterface<IVoxelDataSour
 
 void UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetResolution, bool bForce)
 {
+    const FVoxelChunkKey Key = WorldToChunkKey(WorldBounds.GetCenter(), 0);
+    const uint64 RequestId = ++NextLoadRequestId;
+    LatestLoadRequestIds.Add(Key, RequestId);
+    bool bHasActiveFuture = false;
+
     for (const TScriptInterface<IVoxelDataSource>& Source : DataSources)
     {
         if (!Source || !Source->CanProvideData(WorldBounds))
@@ -31,7 +36,18 @@ void UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetR
         Request.WorldBounds = WorldBounds;
         Request.TargetResolution = TargetResolution;
         Request.bForceReload = bForce;
-        Source->LoadRegionAsync(Request);
+        TFuture<UVoxelDataPacket*> Future = Source->LoadRegionAsync(Request);
+        if (Future.IsValid())
+        {
+            ActiveLoads.Emplace(Key, RequestId, MoveTemp(Future));
+            ActiveLoadSources.Add(Source.GetObject());
+            bHasActiveFuture = true;
+        }
+    }
+
+    if (!bHasActiveFuture)
+    {
+        LatestLoadRequestIds.Remove(Key);
     }
 }
 
@@ -76,17 +92,27 @@ UVoxelChunk* UVoxelVolumeComponent::GetOrCreateChunk(const FVoxelChunkKey& Key)
     {
         return Existing;
     }
-    return nullptr;
+
+    UVoxelChunk* Chunk = NewObject<UVoxelChunk>(this);
+    Chunk->ChunkCoord = Key.Coord;
+    Chunk->LOD = Key.LOD;
+    LoadedChunks.Add(Key, Chunk);
+    return Chunk;
 }
 
 void UVoxelVolumeComponent::BeginPlay()
 {
     Super::BeginPlay();
+    if (MeshGeneratorClass)
+    {
+        MeshGenerator = NewObject<UVoxelMeshGenerator>(this, MeshGeneratorClass);
+    }
 }
 
 void UVoxelVolumeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    ActiveLoads.Reset();
+    LatestLoadRequestIds.Reset();
+    LoadedPackets.Reset();
     DirtyChunks.Reset();
     LoadedChunks.Reset();
     Super::EndPlay(EndPlayReason);
@@ -95,18 +121,87 @@ void UVoxelVolumeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void UVoxelVolumeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    ProcessCompletedLoads();
     ProcessDirtyChunks();
+}
+
+void UVoxelVolumeComponent::ProcessCompletedLoads()
+{
+    for (int32 Index = ActiveLoads.Num() - 1; Index >= 0; --Index)
+    {
+        FVoxelActiveLoad& Load = ActiveLoads[Index];
+        if (!Load.Future.IsReady())
+        {
+            continue;
+        }
+
+        const FVoxelChunkKey Key = Load.Key;
+        const uint64 RequestId = Load.RequestId;
+        UVoxelDataPacket* Packet = Load.Future.Get();
+        if (const uint64* LatestRequestId = LatestLoadRequestIds.Find(Key);
+            Packet && LatestRequestId && *LatestRequestId == RequestId)
+        {
+            OnDataPacketReceived(Key, RequestId, Packet);
+        }
+
+        ActiveLoads.RemoveAtSwap(Index);
+        ActiveLoadSources.RemoveAtSwap(Index);
+
+        const bool bHasMoreLoadsForRequest = ActiveLoads.ContainsByPredicate(
+            [Key, RequestId](const FVoxelActiveLoad& OtherLoad)
+            {
+                return OtherLoad.Key == Key && OtherLoad.RequestId == RequestId;
+            });
+        const uint64* LatestRequestId = LatestLoadRequestIds.Find(Key);
+        if (!bHasMoreLoadsForRequest && LatestRequestId && *LatestRequestId == RequestId)
+        {
+            LatestLoadRequestIds.Remove(Key);
+        }
+    }
 }
 
 void UVoxelVolumeComponent::ProcessDirtyChunks()
 {
+    if (!MeshGenerator)
+    {
+        return;
+    }
+
+    TArray<FVoxelChunkKey> PendingChunks = DirtyChunks.Array();
     DirtyChunks.Reset();
+
+    for (const FVoxelChunkKey& Key : PendingChunks)
+    {
+        UVoxelChunk* Chunk = FindChunk(Key);
+        const FVoxelChunkPacketSet* PacketSet = LoadedPackets.Find(Key);
+        if (!Chunk || !PacketSet || PacketSet->Packets.IsEmpty())
+        {
+            DirtyChunks.Add(Key);
+            continue;
+        }
+
+        for (const TObjectPtr<UVoxelDataPacket>& Packet : PacketSet->Packets)
+        {
+            if (Packet)
+            {
+                MeshGenerator->BuildMeshFromPacket(Packet.Get());
+            }
+        }
+    }
 }
 
-void UVoxelVolumeComponent::OnDataPacketReceived(const FVoxelChunkKey& Key, UVoxelDataPacket* Packet)
+void UVoxelVolumeComponent::OnDataPacketReceived(const FVoxelChunkKey& Key, uint64 RequestId, UVoxelDataPacket* Packet)
 {
     if (Packet)
     {
+        GetOrCreateChunk(Key);
+        FVoxelChunkPacketSet& PacketSet = LoadedPackets.FindOrAdd(Key);
+        if (PacketSet.RequestId != RequestId)
+        {
+            PacketSet.RequestId = RequestId;
+            PacketSet.Packets.Reset();
+        }
+        PacketSet.Packets.Add(Packet);
         DirtyChunks.Add(Key);
     }
 }

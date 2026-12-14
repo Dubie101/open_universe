@@ -36,7 +36,7 @@ struct FTileGenerationRequest
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")
     float MetersPerVoxel = 1.0f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles", meta = (ClampMin = "1", ClampMax = "2048", ToolTip = "Samples per side (1-2048). Invalid values return an empty tile."))
     int32 TileResolution = 128;
 };
 

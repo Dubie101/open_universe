@@ -33,6 +33,35 @@ struct FVoxelChunkKey
     }
 };
 
+struct FVoxelActiveLoad
+{
+    FVoxelActiveLoad(FVoxelChunkKey InKey, uint64 InRequestId, TFuture<UVoxelDataPacket*>&& InFuture)
+        : Key(InKey)
+        , RequestId(InRequestId)
+        , Future(MoveTemp(InFuture))
+    {
+    }
+
+    FVoxelActiveLoad(FVoxelActiveLoad&&) = default;
+    FVoxelActiveLoad& operator=(FVoxelActiveLoad&&) = default;
+
+    FVoxelChunkKey Key;
+    uint64 RequestId;
+    TFuture<UVoxelDataPacket*> Future;
+};
+
+USTRUCT()
+struct FVoxelChunkPacketSet
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    uint64 RequestId = 0;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UVoxelDataPacket>> Packets;
+};
+
 /**
  * Core component that owns the sparse hierarchical voxel volume.
  * Handles streaming, LODs, dirty tracking and mesh generation triggers.
@@ -122,13 +151,25 @@ private:
     TSet<FVoxelChunkKey> DirtyChunks;
 
     /** Active async load futures */
-    TMap<FVoxelChunkKey, TFuture<UVoxelDataPacket*>> ActiveLoads;
+    TArray<FVoxelActiveLoad> ActiveLoads;
+
+    /** Keeps data sources alive while their async loads are using them */
+    UPROPERTY()
+    TArray<TObjectPtr<UObject>> ActiveLoadSources;
+
+    TMap<FVoxelChunkKey, uint64> LatestLoadRequestIds;
+    uint64 NextLoadRequestId = 0;
+
+    /** Packets for the most recently accepted load request for each chunk */
+    UPROPERTY()
+    TMap<FVoxelChunkKey, FVoxelChunkPacketSet> LoadedPackets;
 
     UPROPERTY()
     TObjectPtr<UVoxelMeshGenerator> MeshGenerator;
 
     // Internal helpers
+    void ProcessCompletedLoads();
     void ProcessDirtyChunks();
-    void OnDataPacketReceived(const FVoxelChunkKey& Key, UVoxelDataPacket* Packet);
+    void OnDataPacketReceived(const FVoxelChunkKey& Key, uint64 RequestId, UVoxelDataPacket* Packet);
     void StreamChunksAroundView();
 };

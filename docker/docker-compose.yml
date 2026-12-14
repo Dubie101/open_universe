@@ -9,5 +9,8 @@ services:
         UE_TARGET: open_universeEditor
         UE_PLATFORM: Linux
         UE_CONFIG: Development
+        BUILD_UID: ${BUILD_UID:-1000}
+        BUILD_GID: ${BUILD_GID:-1000}
     volumes:
-      - ${UE_ROOT_HOST:?set UE_ROOT_HOST}:/opt/unreal-engine:ro
+      - ..:/workspace
+      - ${UE_ROOT_HOST:?set UE_ROOT_HOST}:/opt/unreal-engine

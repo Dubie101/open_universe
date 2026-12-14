@@ -28,6 +28,18 @@ ARG UE_ROOT=/opt/unreal-engine
 ARG UE_TARGET=open_universeEditor
 ARG UE_PLATFORM=Linux
 ARG UE_CONFIG=Development
-RUN test -x "${UE_ROOT}/Engine/Build/BatchFiles/Linux/Build.sh"
-RUN "${UE_ROOT}/Engine/Build/BatchFiles/Linux/Build.sh" "${UE_TARGET}" "${UE_PLATFORM}" "${UE_CONFIG}" \
-    -Project="/workspace/open_universe.uproject" -WaitMutex -NoHotReloadFromIDE
+ARG BUILD_UID=1000
+ARG BUILD_GID=1000
+ENV UE_ROOT="${UE_ROOT}" \
+    UE_TARGET="${UE_TARGET}" \
+    UE_PLATFORM="${UE_PLATFORM}" \
+    UE_CONFIG="${UE_CONFIG}" \
+    PROJECT_FILE=/workspace/open_universe.uproject
+RUN test "${BUILD_UID}" -gt 0 && test "${BUILD_GID}" -gt 0 \
+    && groupadd --gid "${BUILD_GID}" builder \
+    && useradd --uid "${BUILD_UID}" --gid "${BUILD_GID}" --create-home --shell /usr/sbin/nologin builder \
+    && chown -R builder:builder /workspace
+COPY docker/build-unreal.sh /usr/local/bin/build-unreal.sh
+RUN chmod 0755 /usr/local/bin/build-unreal.sh
+USER builder
+ENTRYPOINT ["/usr/local/bin/build-unreal.sh"]
