@@ -61,18 +61,60 @@ Source/VoxelWorldCore/Public/VoxelDataSource.h,63,* Whether this source can prov
 Source/VoxelWorldCore/Public/VoxelDataSource.h,67,Abstract base class that most concrete sources will inherit from. Gives common Blueprint/Editor functionality.
 Source/VoxelWorldCore/Public/VoxelDataSource.h,83,IVoxelDataSource
 Source/VoxelWorldCore/Public/VoxelDataSource.h,88,Must be implemented by children
+Source/open_universe/Asset/PartBuilder.h,1,Source/open_universe/Asset/PartBuilder.h
+Source/open_universe/Asset/PartBuilder.h,18,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,19,Construction
+Source/open_universe/Asset/PartBuilder.h,20,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,42,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,43,Observation
+Source/open_universe/Asset/PartBuilder.h,44,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,54,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,55,Authorization
+Source/open_universe/Asset/PartBuilder.h,56,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,66,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,67,Registry
+Source/open_universe/Asset/PartBuilder.h,68,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,78,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
+Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
+Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
+Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
+Source/open_universe/Logic/OULifecycle.cpp,82,namespace OULifecycle
+Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
+Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
+Source/open_universe/Logic/OULifecycle.h,5,Unreal-free so rules tests can exercise the same records without the engine.
+Source/open_universe/Logic/OULifecycle.h,38,"Observation: what was recorded about the artifact (placement, mesh id, etc.)."
+Source/open_universe/Logic/OULifecycle.h,40,Interpretation: readiness or fitness claims — must stay distinguishable.
+Source/open_universe/Logic/OULifecycle.h,47,Builds a Prototype facility stub. Does not invent Established status.
+Source/open_universe/Logic/OULifecycle.h,50,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
+Source/open_universe/Logic/OULifecycle.h,56,namespace OULifecycle
 Source/open_universe/Logic/OULogic.cpp,104,namespace
-Source/open_universe/Logic/OULogic.cpp,1422,namespace OULogic
+Source/open_universe/Logic/OULogic.cpp,1574,namespace OULogic
 Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
 Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
 Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
-Source/open_universe/Logic/OULogic.h,59,Negative means the comparison was not computed. Zero is real agreement.
-Source/open_universe/Logic/OULogic.h,283,namespace OULogic
+Source/open_universe/Logic/OULogic.h,63,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,303,namespace OULogic
+Source/open_universe/Logic/OUWorldTwin.cpp,38,namespace
+Source/open_universe/Logic/OUWorldTwin.cpp,158,Simulated contact places the probe center above the lifted mesh by the probe radius.
+Source/open_universe/Logic/OUWorldTwin.cpp,220,namespace OUWorldTwin
+Source/open_universe/Logic/OUWorldTwin.h,3,Portable world-twin helpers for the survey field.
+Source/open_universe/Logic/OUWorldTwin.h,4,Observed surface samples stay separate from simulated contact predictions.
+Source/open_universe/Logic/OUWorldTwin.h,5,This header is Unreal-free so the same twin math can be tested without the engine.
+Source/open_universe/Logic/OUWorldTwin.h,14,Claim labels stay explicit: a twin prediction is not a field measurement.
+Source/open_universe/Logic/OUWorldTwin.h,24,"Earth-standard gravity assumed by Unreal Chaos in this slice. Labeled assumption, not a measured g."
+Source/open_universe/Logic/OUWorldTwin.h,45,Display lift applied to the visible mesh so the lowest sample sits near ground.
+Source/open_universe/Logic/OUWorldTwin.h,46,Spoken/observed heights remain in sample meters; twin contact predictions use lifted Z for physics alignment.
+Source/open_universe/Logic/OUWorldTwin.h,95,namespace OUWorldTwin
 Source/open_universe/OUAvatarAssistant.cpp,53,namespace
+Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
+Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,81,namespace OUSurveyConsolePrivate
-Source/open_universe/OUSurveyGameMode.cpp,53,namespace
-Source/open_universe/OUSurveyWorld.cpp,39,namespace
-Source/open_universe/OUSurveyWorld.cpp,76,"survey/elevation"");"
-Source/open_universe/OUSurveyWorld.cpp,81,"survey/satellite"");"
+Source/open_universe/OUSurveyGameMode.cpp,54,namespace
+Source/open_universe/OUSurveyWorld.cpp,52,namespace
+Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
+Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"
+Source/open_universe/OUSurveyWorld.cpp,381,Last argument cooks complex collision from the same triangles the player sees.
+Source/open_universe/OUSurveyWorld.cpp,446,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
