@@ -2,17 +2,38 @@ name: Docker Image CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-
   build:
-
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-22.04
     steps:
-    - uses: actions/checkout@v4
-    - name: Build the Docker image
-      run: docker push openuniver/openuniverse:tagname
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build UE toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          # ue-build matches docker/docker-compose.yml. The engine is not baked
+          # in (Epic license); this stage only adds UE_* env + a Build.sh CMD
+          # on top of project-deps. Full binary images need a licensed local
+          # UE_ROOT mount, not Hub credentials.
+          target: ue-build
+          push: false
+          load: true
+          tags: openuniverse:ue-build
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Report image size
+        run: docker image ls openuniverse:ue-build
