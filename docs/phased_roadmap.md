@@ -53,8 +53,8 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Near-term hooks (thin)**
 
-- Portable **Prototype vs Established** lifecycle status on facility/part records.
-- One authorize-gated consequential stub in the survey loop (no PartBuilder UI).
+- Portable **Prototype vs Established** lifecycle status on facility/part records (`OULifecycle`) — **implemented stub**.
+- One authorize-gated consequential stub in the survey loop: `EstablishFieldFacility` — **implemented** (marker + session record; no PartBuilder UI).
 
 **Later**
 
@@ -70,9 +70,9 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 3. Observations about a prototype (mesh, sockets, survey placement) stay separate from interpretations (fitness, readiness).
 4. Anomaly or failed validation does not auto-delete observations; preserve and challenge per founding principles.
 
-**Implemented when hooks land**
+**Implemented (thin hooks)**
 
-- Data model + one survey-loop establish proposal/stub.
+- Data model + survey-loop `EstablishFieldFacility` proposal/stub.
 - World marker / session record only — not a full construction sim.
 
 ## Phase 5 — Continuous authorize-before-act

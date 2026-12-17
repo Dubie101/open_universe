@@ -293,6 +293,9 @@ void AOUSurveyGameMode::AuthorizePending()
         case OULogic::ProposalKind::DeployPhysicsProbe:
             bSucceeded = SurveyWorld->DeployPhysicsProbe(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
+        case OULogic::ProposalKind::EstablishFieldFacility:
+            bSucceeded = SurveyWorld->EstablishFieldFacility(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::ExportMesh:
         {
             FString MeshPath;

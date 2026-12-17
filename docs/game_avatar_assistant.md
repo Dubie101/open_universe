@@ -27,6 +27,8 @@ Falling below the field returns the explorer to the survey start. That rescue is
 
 After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
 
+After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation. See `docs/phased_roadmap.md`.
+
 ## What Iona will and will not do
 
 - Observations and interpretations are separate lines. A missing sample is reported as missing. It is not turned into a zero.
@@ -48,6 +50,7 @@ Implemented:
 - Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
+- Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record; no PartBuilder UI).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:

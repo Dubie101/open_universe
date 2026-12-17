@@ -694,6 +694,26 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     return true;
 }
 
+bool AOUSurveyWorld::EstablishFieldFacility(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No facility marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 140.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Field facility\nPrototype→Established\nTile %d,%d\nAuthorized lifecycle label\nNot a physical validation"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FVector(0.55f, 0.55f, 0.35f));
+    OutResult = FString::Printf(
+        TEXT("Placed a labeled survey staging pad marker at tile %d,%d. Lifecycle: Prototype promoted to Established by authorization. PartBuilder is not integrated. This is not engineering validation and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
 bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
 {
     if (!GetWorld())

@@ -37,6 +37,7 @@ public:
     bool ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const;
     FString RebuildVolume();
     bool DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult);
+    bool EstablishFieldFacility(int32 X, int32 Y, FString& OutResult);
     FString GetWorldTwinStatusText() const;
     bool GetTwinContactPrediction(int32 X, int32 Y, float& OutSimulatedContactZCm, FString& OutObservation, FString& OutSimulation, FString& OutLimit) const;
     AOUPhysicsProbe* GetActivePhysicsProbe() const { return ActiveProbe; }

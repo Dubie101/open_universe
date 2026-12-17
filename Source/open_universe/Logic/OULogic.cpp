@@ -137,6 +137,8 @@ const char* ToString(ProposalKind Kind)
         return "PreserveAnomaly";
     case ProposalKind::DeployPhysicsProbe:
         return "DeployPhysicsProbe";
+    case ProposalKind::EstablishFieldFacility:
+        return "EstablishFieldFacility";
     case ProposalKind::ExportMesh:
         return "ExportMesh";
     case ProposalKind::RebuildVolume:
@@ -480,6 +482,11 @@ int SurveySession::MissedWhileDismissed() const
     return MissedObservations;
 }
 
+const std::vector<OULifecycle::LifecycleRecord>& SurveySession::Facilities() const
+{
+    return FacilityRecords;
+}
+
 const Proposal* SurveySession::Pending() const
 {
     if (PendingProposal.Kind == ProposalKind::None)
@@ -619,6 +626,20 @@ Progress SurveySession::GetProgress() const
     State.bPhysicsProbeDecided = bPhysicsProbeDecided;
     State.bPhysicsProbeAuthorized = bPhysicsProbeAuthorized;
     State.bPhysicsProbeDeployed = bPhysicsProbeDeployed;
+    State.bFacilityEstablishDecided = bFacilityEstablishDecided;
+    State.bFacilityEstablishAuthorized = bFacilityEstablishAuthorized;
+    State.bFacilityEstablishExecuted = bFacilityEstablishExecuted;
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        if (Facility.Status == OULifecycle::EstablishmentStatus::Prototype)
+        {
+            ++State.FacilitiesPrototype;
+        }
+        else if (Facility.Status == OULifecycle::EstablishmentStatus::Established)
+        {
+            ++State.FacilitiesEstablished;
+        }
+    }
     State.bReportFiled = bReportFiled;
     State.TilesObserved = static_cast<int>(Tiles.size());
     for (const TileRecord& Tile : Tiles)
@@ -721,6 +742,13 @@ std::string SurveySession::ProgressText() const
             ? (State.bPhysicsProbeDeployed ? "deployed (Chaos simulation)" : "authorized, awaiting deploy")
             : "denied")
         : "not decided") << "\n";
+    Stream << "Field facility " << (State.bFacilityEstablishDecided
+        ? (State.bFacilityEstablishAuthorized
+            ? (State.bFacilityEstablishExecuted ? "established (authorized lifecycle label)" : "authorized, awaiting execute")
+            : "denied")
+        : "not decided")
+           << " | prototypes " << State.FacilitiesPrototype
+           << " established " << State.FacilitiesEstablished << "\n";
     Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Report " << (State.bReportFiled ? "filed" : (State.bReadyForReport ? "ready for decision" : "not ready")) << "\n";
@@ -780,6 +808,16 @@ std::string SurveySession::BuildReport() const
             : "denied")
         : "not decided") << "\n";
     Stream << "Chaos contact against the surveyed mesh is a simulation twin interaction, not a physical experiment.\n";
+    Stream << "\nFIELD FACILITIES (lifecycle)\n";
+    if (FacilityRecords.empty())
+    {
+        Stream << "- none recorded\n";
+    }
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        Stream << "- " << OULifecycle::DescribeRecord(Facility) << "\n";
+    }
+    Stream << OULifecycle::StatusClaimLimit() << "\n";
     Stream << "\nLIMITS\n";
     Stream << "This report records the session. It is not an independently replicated result.\n";
     Stream << "Procedural or synthetic inputs, if noted above, are not validated sensor reads.\n";
@@ -810,6 +848,10 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
     case ProposalKind::DeployPhysicsProbe:
         Item.Summary = "Deploy a Chaos physics probe onto the surveyed world twin at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This drops a rigid-body probe onto the collision mesh built from observed elevation samples. Unreal Chaos simulates contact under labeled Earth gravity. This is a simulation twin interaction, not a physical experiment.";
+        break;
+    case ProposalKind::EstablishFieldFacility:
+        Item.Summary = "Establish a survey staging pad at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " (Prototype to Established).";
+        Item.Consequence = "This creates a Prototype facility record and, if execution succeeds, promotes it to Established under human authorization. It places a labeled world marker only. It does not validate engineering, unlock a tech tree, or run PartBuilder.";
         break;
     case ProposalKind::ExportMesh:
         Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
@@ -855,6 +897,25 @@ Proposal SurveySession::NextProposal() const
         if (ProbeTile != nullptr && ProbeTile->ObservationData.SampleCount > 0)
         {
             return MakeProposal(ProposalKind::DeployPhysicsProbe, ProbeTile);
+        }
+    }
+    if (bPhysicsProbeDecided && !bFacilityEstablishDecided)
+    {
+        const TileRecord* FacilityTile = FindLast();
+        if (FacilityTile == nullptr || FacilityTile->ObservationData.SampleCount <= 0)
+        {
+            for (const TileRecord& Candidate : Tiles)
+            {
+                if (Candidate.ObservationData.SampleCount > 0)
+                {
+                    FacilityTile = &Candidate;
+                    break;
+                }
+            }
+        }
+        if (FacilityTile != nullptr && FacilityTile->ObservationData.SampleCount > 0)
+        {
+            return MakeProposal(ProposalKind::EstablishFieldFacility, FacilityTile);
         }
     }
     for (const TileRecord& Tile : Tiles)
@@ -1054,6 +1115,21 @@ void SurveySession::MarkAuthorized(const Proposal& Item)
         bPhysicsProbeDecided = true;
         bPhysicsProbeAuthorized = true;
         break;
+    case ProposalKind::EstablishFieldFacility:
+    {
+        bFacilityEstablishDecided = true;
+        bFacilityEstablishAuthorized = true;
+        OULifecycle::LifecycleRecord Prototype = OULifecycle::MakePrototypeFacility(
+            "facility.survey_staging_pad",
+            "Survey staging pad",
+            Item.TileX,
+            Item.TileY,
+            Item.Zoom);
+        Prototype.bEstablishDecided = true;
+        Prototype.bEstablishAuthorized = true;
+        FacilityRecords.push_back(Prototype);
+        break;
+    }
     case ProposalKind::ExportMesh:
         bExportDecided = true;
         bExportAuthorized = true;
@@ -1089,6 +1165,10 @@ void SurveySession::MarkDenied(const Proposal& Item)
     case ProposalKind::DeployPhysicsProbe:
         bPhysicsProbeDecided = true;
         bPhysicsProbeAuthorized = false;
+        break;
+    case ProposalKind::EstablishFieldFacility:
+        bFacilityEstablishDecided = true;
+        bFacilityEstablishAuthorized = false;
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -1248,6 +1328,26 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
     else if (Kind == ProposalKind::DeployPhysicsProbe)
     {
         bPhysicsProbeDeployed = bSucceeded;
+    }
+    else if (Kind == ProposalKind::EstablishFieldFacility)
+    {
+        bFacilityEstablishExecuted = bSucceeded;
+        if (bSucceeded)
+        {
+            for (OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+            {
+                if (Facility.TileX == TileX && Facility.TileY == TileY && Facility.Zoom == Zoom
+                    && Facility.Status == OULifecycle::EstablishmentStatus::Prototype)
+                {
+                    std::string Limit;
+                    if (OULifecycle::PromoteToEstablished(Facility, Limit))
+                    {
+                        Facility.bEstablishExecuted = true;
+                    }
+                    break;
+                }
+            }
+        }
     }
     else if (Kind == ProposalKind::ExportMesh)
     {

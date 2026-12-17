@@ -1,4 +1,5 @@
 #include "Logic/OULogic.h"
+#include "Logic/OULifecycle.h"
 #include "Logic/OUWorldTwin.h"
 
 #include <cmath>
@@ -137,7 +138,19 @@ void TestAuthorizationGates()
     Expect(Session.GetProgress().bPhysicsProbeDeployed, "execution marks the probe deploy");
     Expect(Session.NoteExecuted(ProbeDecision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after the probe, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishFieldFacility, "after the probe, the next proposal establishes a field facility");
+    const OULogic::DecisionResult FacilityDecision = Session.Authorize();
+    Expect(FacilityDecision.Token.bValid && FacilityDecision.Token.Kind == OULogic::ProposalKind::EstablishFieldFacility, "authorize returns the facility token");
+    Expect(Session.GetProgress().bFacilityEstablishAuthorized, "facility authorization is recorded before execution");
+    Expect(Session.Facilities().size() == 1 && Session.Facilities()[0].Status == OULifecycle::EstablishmentStatus::Prototype, "authorize creates a Prototype facility record");
+    Expect(!Session.GetProgress().bFacilityEstablishExecuted, "authorization alone does not establish");
+
+    Session.NoteExecuted(FacilityDecision.Token, "facility marker placed", true);
+    Expect(Session.GetProgress().bFacilityEstablishExecuted, "execution marks facility establish");
+    Expect(Session.Facilities().size() == 1 && Session.Facilities()[0].Status == OULifecycle::EstablishmentStatus::Established, "execution promotes Prototype to Established");
+    Expect(Session.GetProgress().FacilitiesEstablished == 1, "progress counts established facilities");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after facility establish, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
@@ -211,6 +224,22 @@ void TestScriptedDemo()
     Expect(Demo.Transcript.find("Iona") != std::string::npos, "demo names Iona");
 }
 
+void TestLifecyclePromotion()
+{
+    OULifecycle::LifecycleRecord Facility = OULifecycle::MakePrototypeFacility("facility.test", "Test pad", 1, 2);
+    Expect(Facility.Status == OULifecycle::EstablishmentStatus::Prototype, "new facility starts as Prototype");
+    Expect(OULifecycle::DescribeRecord(Facility).find("Prototype") != std::string::npos, "describe names Prototype");
+
+    std::string Limit;
+    Expect(OULifecycle::PromoteToEstablished(Facility, Limit), "prototype promotes");
+    Expect(Facility.Status == OULifecycle::EstablishmentStatus::Established, "status becomes Established");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "promotion limit stays proportional");
+    Expect(!OULifecycle::PromoteToEstablished(Facility, Limit), "second promotion refuses");
+
+    OULifecycle::LifecycleRecord Blank;
+    Expect(!OULifecycle::PromoteToEstablished(Blank, Limit), "unspecified status is not auto-promoted");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -250,6 +279,7 @@ int RunUnitTests()
     TestSeparationAndCaps();
     TestAuthorizationGates();
     TestDismissAndReportGate();
+    TestLifecyclePromotion();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
