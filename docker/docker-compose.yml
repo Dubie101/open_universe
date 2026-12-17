@@ -11,3 +11,14 @@ services:
       UE_CONFIG: Development
     volumes:
       - ${UE_ROOT_HOST:?set UE_ROOT_HOST to your local UE 5.4 install/source build}:/opt/unreal-engine:ro
+
+  # Optional: use a previously baked openuniverse:ue-engine / ue-engine-project image.
+  # Build with docker/bake-ue-engine.sh first (private / licensee-only).
+  open-universe-baked:
+    profiles: ["baked"]
+    image: ${OU_UE_ENGINE_IMAGE:-openuniverse:ue-engine-project}
+    environment:
+      UE_ROOT: /opt/unreal-engine
+      UE_TARGET: open_universeEditor
+      UE_PLATFORM: Linux
+      UE_CONFIG: Development
