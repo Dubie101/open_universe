@@ -134,3 +134,28 @@ struct OPEN_UNIVERSE_API FPartCommitToken
 	UPROPERTY(BlueprintReadOnly, Category = "Token")
 	FString PayloadFingerprint;
 };
+
+/** Observation-only summary of a CAD / mesh import. */
+USTRUCT(BlueprintType)
+struct OPEN_UNIVERSE_API FPartImportObservation
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	FString SourcePath;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	FString SourceFormat;          // "STL", "OBJ", "StaticMesh", etc.
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	int32 VertexCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	int32 TriangleCount = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	FBox Bounds = FBox(ForceInit);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Import")
+	FString Notes;                 // pure observation
+};
