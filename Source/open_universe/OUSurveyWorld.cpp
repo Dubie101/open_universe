@@ -1,6 +1,8 @@
 #include "OUSurveyWorld.h"
 
 #include "ElevationDataSource.h"
+#include "Logic/OUWorldTwin.h"
+#include "OUPhysicsProbe.h"
 #include "SatelliteDataSource.h"
 #include "RealityScanMeshExporter.h"
 #include "UVoxelVolumeComponent.h"
@@ -20,6 +22,12 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
+struct FOUWorldTwinState
+{
+    TArray<OUWorldTwin::Heightfield> Fields;
+    OUWorldTwin::TwinStatus Status;
+};
+
 namespace
 {
 
@@ -36,6 +44,11 @@ UStaticMesh* LoadBasicMesh(const TCHAR* Path)
     return LoadObject<UStaticMesh>(nullptr, Path);
 }
 
+FString Utf8Field(const std::string& Text)
+{
+    return FString(UTF8_TO_TCHAR(Text.c_str()));
+}
+
 } // namespace
 
 AOUSurveyWorld::AOUSurveyWorld()
@@ -47,13 +60,18 @@ AOUSurveyWorld::AOUSurveyWorld()
     Terrain = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Terrain"));
     Terrain->SetupAttachment(Root);
     Terrain->bUseComplexAsSimpleCollision = true;
+    Terrain->bUseAsyncCooking = true;
     Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     Terrain->SetCollisionObjectType(ECC_WorldStatic);
     Terrain->SetCollisionResponseToAllChannels(ECR_Block);
     Terrain->SetCastShadow(true);
+    Terrain->SetMobility(EComponentMobility::Static);
 
     Volume = CreateDefaultSubobject<UVoxelVolumeComponent>(TEXT("Volume"));
+    TwinState = MakeUnique<FOUWorldTwinState>();
 }
+
+AOUSurveyWorld::~AOUSurveyWorld() = default;
 
 void AOUSurveyWorld::BeginPlay()
 {
@@ -272,6 +290,9 @@ void AOUSurveyWorld::BuildTerrain()
         AppendTileMesh(MeshTiles[Index], Index);
     }
 
+    RebuildWorldTwin();
+    FinalizeTerrainCollision();
+
     const float TileMeters = static_cast<float>(TileResolution) * MetersPerVoxel;
     SpawnLocationCm = FVector(
         (static_cast<float>(Center) + 0.5f) * TileMeters * 100.f,
@@ -282,6 +303,12 @@ void AOUSurveyWorld::BuildTerrain()
     {
         SpawnMarker(SurfaceZCm(GridDim - 1, GridDim - 1, 220.f), TEXT("Calibration spike\nLabeled harness artifact\nNot a field measurement"), LoadBasicMesh(TEXT("/Engine/BasicShapes/Cone.Cone")), FVector(0.45f, 0.45f, 1.4f));
     }
+
+    SpawnMarker(
+        SpawnLocationCm + FVector(-220.f, 180.f, 0.f),
+        TEXT("World twin ground\nObserved mesh + Chaos collision\nSimulation, not a physical experiment"),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FVector(0.35f, 0.35f, 0.2f));
 }
 
 void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionIndex)
@@ -351,7 +378,9 @@ void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionInd
     }
 
     Tangents.Init(FProcMeshTangent(FVector(1.f, 0.f, 0.f), false), Vertices.Num());
+    // Last argument cooks complex collision from the same triangles the player sees.
     Terrain->CreateMeshSection_LinearColor(SectionIndex, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);
+    Terrain->SetMeshSectionVisible(SectionIndex, true);
     UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial"));
     if (!Surface)
     {
@@ -361,6 +390,63 @@ void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionInd
     {
         Terrain->SetMaterial(SectionIndex, Surface);
     }
+}
+
+void AOUSurveyWorld::RebuildWorldTwin()
+{
+    if (!TwinState)
+    {
+        TwinState = MakeUnique<FOUWorldTwinState>();
+    }
+    TwinState->Fields.Reset();
+    TwinState->Fields.Reserve(ElevationTiles.Num());
+    const float TileMeters = static_cast<float>(TileResolution) * MetersPerVoxel;
+    for (const FGeneratedTile& Tile : ElevationTiles)
+    {
+        const int32 Count = Tile.HeightValues.Num();
+        const int32 Resolution = FMath::Max(1, FMath::RoundToInt(FMath::Sqrt(static_cast<double>(FMath::Max(Count, 1)))));
+        std::vector<float> Heights;
+        Heights.reserve(static_cast<std::size_t>(Count));
+        for (const float Height : Tile.HeightValues)
+        {
+            Heights.push_back(Height);
+        }
+        TwinState->Fields.Add(OUWorldTwin::MakeHeightfield(
+            Tile.Coordinate.X,
+            Tile.Coordinate.Y,
+            Resolution,
+            static_cast<float>(Tile.Coordinate.X) * TileMeters,
+            static_cast<float>(Tile.Coordinate.Y) * TileMeters,
+            TileMeters,
+            TileMeters,
+            DisplayLiftMeters,
+            Heights));
+    }
+    std::vector<OUWorldTwin::Heightfield> Portable;
+    Portable.reserve(static_cast<std::size_t>(TwinState->Fields.Num()));
+    for (const OUWorldTwin::Heightfield& Field : TwinState->Fields)
+    {
+        Portable.push_back(Field);
+    }
+    TwinState->Status = OUWorldTwin::Summarize(Portable, DisplayLiftMeters);
+}
+
+void AOUSurveyWorld::FinalizeTerrainCollision()
+{
+    if (!Terrain)
+    {
+        bTerrainCollisionReady = false;
+        return;
+    }
+    Terrain->bUseComplexAsSimpleCollision = true;
+    Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Terrain->SetCollisionObjectType(ECC_WorldStatic);
+    Terrain->SetCollisionResponseToAllChannels(ECR_Block);
+    Terrain->SetGenerateOverlapEvents(false);
+    // Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
+    Terrain->SetSimulatePhysics(false);
+    Terrain->SetEnableGravity(false);
+    bTerrainCollisionReady = true;
 }
 
 void AOUSurveyWorld::SpawnSupports()
@@ -555,6 +641,129 @@ FString AOUSurveyWorld::RebuildVolume()
     }
     Volume->ForceRebuildAll();
     return TEXT("ForceRebuildAll was called. The current volume clears dirty chunks without extracting a surface. This is a request record, not a completed mesh rebuild.");
+}
+
+FString AOUSurveyWorld::GetWorldTwinStatusText() const
+{
+    if (!TwinState || !TwinState->Status.bBuilt)
+    {
+        return TEXT("World twin: no observed height samples yet. Chaos collision is not claimed without a surveyed mesh.");
+    }
+    return Utf8Field(TwinState->Status.Summary) + TEXT(" ") + Utf8Field(TwinState->Status.LimitText)
+        + (bTerrainCollisionReady ? TEXT(" Terrain complex collision is enabled for walking and probe contact.")
+                                  : TEXT(" Terrain collision is not marked ready."));
+}
+
+bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimulatedContactZCm, FString& OutObservation, FString& OutSimulation, FString& OutLimit) const
+{
+    OutSimulatedContactZCm = 0.f;
+    OutObservation.Reset();
+    OutSimulation.Reset();
+    OutLimit.Reset();
+    if (!TwinState || !IsInside(X, Y))
+    {
+        OutLimit = TEXT("Tile is outside the surveyed twin.");
+        return false;
+    }
+    const OUWorldTwin::Heightfield* Field = nullptr;
+    for (const OUWorldTwin::Heightfield& Candidate : TwinState->Fields)
+    {
+        if (Candidate.TileX == X && Candidate.TileY == Y)
+        {
+            Field = &Candidate;
+            break;
+        }
+    }
+    if (Field == nullptr)
+    {
+        OutLimit = TEXT("No twin heightfield exists for this tile.");
+        return false;
+    }
+    const float TileMeters = static_cast<float>(TileResolution) * MetersPerVoxel;
+    const float QueryX = (static_cast<float>(X) + 0.5f) * TileMeters;
+    const float QueryY = (static_cast<float>(Y) + 0.5f) * TileMeters;
+    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(*Field, QueryX, QueryY, 0.25f);
+    OutObservation = Utf8Field(Contact.ObservationText);
+    OutSimulation = Utf8Field(Contact.SimulationText);
+    OutLimit = Utf8Field(Contact.LimitText);
+    if (!Contact.bValid)
+    {
+        return false;
+    }
+    OutSimulatedContactZCm = Contact.SimulatedContactZCm;
+    return true;
+}
+
+bool AOUSurveyWorld::EstablishFieldFacility(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No facility marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 140.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Field facility\nPrototype→Established\nTile %d,%d\nAuthorized lifecycle label\nNot a physical validation"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FVector(0.55f, 0.55f, 0.35f));
+    OutResult = FString::Printf(
+        TEXT("Placed a labeled survey staging pad marker at tile %d,%d. Lifecycle: Prototype promoted to Established by authorization. PartBuilder is not integrated. This is not engineering validation and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
+bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
+{
+    if (!GetWorld())
+    {
+        OutResult = TEXT("No world is available. The physics probe was not spawned.");
+        return false;
+    }
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. The physics probe was not spawned.");
+        return false;
+    }
+    if (!bTerrainCollisionReady || !Terrain)
+    {
+        OutResult = TEXT("Surveyed terrain collision is not ready. The physics probe was not spawned.");
+        return false;
+    }
+
+    float PredictedZCm = 0.f;
+    FString Observation;
+    FString Simulation;
+    FString Limit;
+    const bool bPredicted = GetTwinContactPrediction(X, Y, PredictedZCm, Observation, Simulation, Limit);
+
+    const float DropZCm = SurfaceZCm(X, Y, 420.f);
+    const FVector DropLocationCm = TileCenterCm(X, Y, DropZCm);
+    if (ActiveProbe)
+    {
+        ActiveProbe->Destroy();
+        ActiveProbe = nullptr;
+    }
+
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    ActiveProbe = GetWorld()->SpawnActor<AOUPhysicsProbe>(AOUPhysicsProbe::StaticClass(), DropLocationCm, FRotator::ZeroRotator, Params);
+    if (!ActiveProbe)
+    {
+        OutResult = TEXT("Failed to spawn the Chaos physics probe actor.");
+        return false;
+    }
+    ActiveProbe->Configure(DropLocationCm, 25.f, 12.f);
+
+    OutResult = FString::Printf(
+        TEXT("Deployed a Chaos physics probe above tile %d,%d. %s %s %s Terrain uses complex-as-simple collision cooked from the same surveyed mesh triangles. This is Unreal Chaos game physics on a procedural twin, not a physical experiment."),
+        X,
+        Y,
+        bPredicted ? *Observation : TEXT("Observed: twin contact could not be predicted for this tile."),
+        bPredicted ? *Simulation : TEXT(""),
+        *Limit);
+    return true;
 }
 
 void AOUSurveyWorld::NotifyTileObserved(int32 X, int32 Y, bool bMeasured, bool bAnomaly, bool bHarness)

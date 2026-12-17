@@ -4,6 +4,8 @@
 // Observations stay separate from interpretations. Consequential actions require authorization.
 // This header is Unreal-free so the same rules can be tested without the engine.
 
+#include "OULifecycle.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -27,6 +29,8 @@ enum class ProposalKind
     None,
     LoadRegion,
     PreserveAnomaly,
+    DeployPhysicsProbe,
+    EstablishFieldFacility,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -160,6 +164,14 @@ struct Progress
     bool bExportWriteSucceeded = false;
     bool bRebuildDecided = false;
     bool bRebuildAuthorized = false;
+    bool bPhysicsProbeDecided = false;
+    bool bPhysicsProbeAuthorized = false;
+    bool bPhysicsProbeDeployed = false;
+    bool bFacilityEstablishDecided = false;
+    bool bFacilityEstablishAuthorized = false;
+    bool bFacilityEstablishExecuted = false;
+    int FacilitiesPrototype = 0;
+    int FacilitiesEstablished = 0;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
     int TargetMeasuredTiles = 6;
@@ -238,12 +250,14 @@ public:
     const TileRecord* FindTile(int X, int Y, int Zoom = 0) const;
     const std::string& GetSessionId() const;
     int MissedWhileDismissed() const;
+    const std::vector<OULifecycle::LifecycleRecord>& Facilities() const;
 
 private:
     IClock* Clock = nullptr;
     std::string SessionId;
     std::vector<TileRecord> Tiles;
     std::vector<AuditRecord> Records;
+    std::vector<OULifecycle::LifecycleRecord> FacilityRecords;
     Proposal PendingProposal;
     ActionToken OpenToken;
     bool bPresent = true;
@@ -253,6 +267,12 @@ private:
     bool bExportWriteSucceeded = false;
     bool bRebuildDecided = false;
     bool bRebuildAuthorized = false;
+    bool bPhysicsProbeDecided = false;
+    bool bPhysicsProbeAuthorized = false;
+    bool bPhysicsProbeDeployed = false;
+    bool bFacilityEstablishDecided = false;
+    bool bFacilityEstablishAuthorized = false;
+    bool bFacilityEstablishExecuted = false;
     bool bReportFiled = false;
     int NextProposalId = 1;
     int NextNonce = 1;
