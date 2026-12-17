@@ -79,22 +79,37 @@ Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
 Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
 Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
 Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
-Source/open_universe/Logic/OULifecycle.cpp,82,namespace OULifecycle
+Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
 Source/open_universe/Logic/OULifecycle.h,5,Unreal-free so rules tests can exercise the same records without the engine.
 Source/open_universe/Logic/OULifecycle.h,38,"Observation: what was recorded about the artifact (placement, mesh id, etc.)."
 Source/open_universe/Logic/OULifecycle.h,40,Interpretation: readiness or fitness claims — must stay distinguishable.
 Source/open_universe/Logic/OULifecycle.h,47,Builds a Prototype facility stub. Does not invent Established status.
-Source/open_universe/Logic/OULifecycle.h,50,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
-Source/open_universe/Logic/OULifecycle.h,56,namespace OULifecycle
+Source/open_universe/Logic/OULifecycle.h,50,Builds a Prototype modular-part stub. Does not invent Established status.
+Source/open_universe/Logic/OULifecycle.h,53,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
+Source/open_universe/Logic/OULifecycle.h,59,namespace OULifecycle
 Source/open_universe/Logic/OULogic.cpp,104,namespace
-Source/open_universe/Logic/OULogic.cpp,1574,namespace OULogic
+Source/open_universe/Logic/OULogic.cpp,1898,namespace OULogic
 Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
 Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
 Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
-Source/open_universe/Logic/OULogic.h,63,Negative means the comparison was not computed. Zero is real agreement.
-Source/open_universe/Logic/OULogic.h,303,namespace OULogic
+Source/open_universe/Logic/OULogic.h,68,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,337,namespace OULogic
+Source/open_universe/Logic/OUPartRegistry.cpp,12,Non-cryptographic stable fingerprint for audit labels (same pattern family as OULogic).
+Source/open_universe/Logic/OUPartRegistry.cpp,24,namespace
+Source/open_universe/Logic/OUPartRegistry.cpp,188,Part commits stay Prototype until a later Establish action. Do not auto-promote.
+Source/open_universe/Logic/OUPartRegistry.cpp,237,namespace OUPartRegistry
+Source/open_universe/Logic/OUPartRegistry.h,3,Portable modular-part registry (thin PartBuilder core).
+Source/open_universe/Logic/OUPartRegistry.h,4,Begin/validate stay local; commit requires an explicit authorization token.
+Source/open_universe/Logic/OUPartRegistry.h,5,Unreal-free so rules tests can exercise commits without the engine or UObject PartBuilder.
+Source/open_universe/Logic/OUPartRegistry.h,94,namespace OUPartRegistry
+Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
+Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
+Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
+Source/open_universe/Logic/OUResearch.h,5,Unreal-free so rules tests exercise the same records without the engine.
+Source/open_universe/Logic/OUResearch.h,42,Builds an Open hypothesis from a measured tile. Statement is an interpretation claim.
+Source/open_universe/Logic/OUResearch.h,58,namespace OUResearch
 Source/open_universe/Logic/OUWorldTwin.cpp,38,namespace
 Source/open_universe/Logic/OUWorldTwin.cpp,158,Simulated contact places the probe center above the lifted mesh by the probe radius.
 Source/open_universe/Logic/OUWorldTwin.cpp,220,namespace OUWorldTwin
