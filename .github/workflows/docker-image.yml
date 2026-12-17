@@ -5,6 +5,16 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      bake_ue_engine:
+        description: "Also run secret-gated ue-engine bake (requires vars/secrets; see docker/UE_ENGINE_IMAGE.md)"
+        type: boolean
+        default: false
+      publish_ue_engine:
+        description: "Push baked image if DOCKER_* secrets and UE_ENGINE_PUBLISH=true (private registry only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,10 +34,7 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          # ue-build matches docker/docker-compose.yml. The engine is not baked
-          # in (Epic license); this stage only adds UE_* env + a Build.sh CMD
-          # on top of project-deps. Full binary images need a licensed local
-          # UE_ROOT mount, not Hub credentials.
+          # Default: ue-build (no engine binaries). Matches docker/docker-compose.yml.
           target: ue-build
           push: false
           load: true
@@ -37,3 +44,125 @@ jobs:
 
       - name: Report image size
         run: docker image ls openuniverse:ue-build
+
+  # Licensed Engine Tools bake. Never runs on PR by default.
+  # Blocker list: docker/UE_ENGINE_IMAGE.md
+  bake-ue-engine:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.bake_ue_engine == true
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout open_universe
+        uses: actions/checkout@v4
+
+      - name: Gate on bake configuration
+        id: gate
+        env:
+          BAKE_ENABLED: ${{ vars.UE_ENGINE_BAKE_ENABLED }}
+          ARCHIVE_URL: ${{ secrets.UE_ENGINE_ARCHIVE_URL }}
+          PUBLISH_VAR: ${{ vars.UE_ENGINE_PUBLISH }}
+          DOCKER_USER: ${{ vars.DOCKER_USER }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+          WANT_PUBLISH: ${{ inputs.publish_ue_engine }}
+        run: |
+          set -euo pipefail
+          missing=()
+          if [[ "${BAKE_ENABLED}" != "true" ]]; then
+            missing+=("vars.UE_ENGINE_BAKE_ENABLED=true")
+          fi
+          if [[ -z "${ARCHIVE_URL}" ]]; then
+            missing+=("secrets.UE_ENGINE_ARCHIVE_URL")
+          fi
+          if [[ "${WANT_PUBLISH}" == "true" ]]; then
+            if [[ "${PUBLISH_VAR}" != "true" ]]; then
+              missing+=("vars.UE_ENGINE_PUBLISH=true")
+            fi
+            if [[ -z "${DOCKER_USER}" ]]; then
+              missing+=("vars.DOCKER_USER")
+            fi
+            if [[ -z "${DOCKER_PAT}" ]]; then
+              missing+=("secrets.DOCKER_PAT")
+            fi
+          fi
+          if ((${#missing[@]} > 0)); then
+            {
+              echo "## Blocked: UE engine bake missing configuration"
+              echo
+              echo "Add these on the open_universe repo (Settings → Secrets/Variables), then re-run:"
+              for m in "${missing[@]}"; do echo "- \`${m}\`"; done
+              echo
+              echo "EULA: Engine Tools images must stay **private**. Do not publish publicly."
+              echo "Full checklist: \`docker/UE_ENGINE_IMAGE.md\`."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::UE engine bake blocked — missing: ${missing[*]}"
+            exit 1
+          fi
+          echo "gate=ok" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Download prebuilt engine archive
+        env:
+          ARCHIVE_URL: ${{ secrets.UE_ENGINE_ARCHIVE_URL }}
+          ARCHIVE_AUTH: ${{ secrets.UE_ENGINE_ARCHIVE_AUTH_HEADER }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ue-engine-src
+          curl_args=(-fsSL --retry 3 -o /tmp/ue-engine.archive "${ARCHIVE_URL}")
+          if [[ -n "${ARCHIVE_AUTH}" ]]; then
+            curl_args=(-fsSL --retry 3 -H "${ARCHIVE_AUTH}" -o /tmp/ue-engine.archive "${ARCHIVE_URL}")
+          fi
+          curl "${curl_args[@]}"
+          case "$(file -b /tmp/ue-engine.archive)" in
+            *gzip*|*tar*) tar -xzf /tmp/ue-engine.archive -C /tmp/ue-engine-src ;;
+            *Zip*) unzip -q /tmp/ue-engine.archive -d /tmp/ue-engine-src ;;
+            *) echo "Unsupported archive type"; file /tmp/ue-engine.archive; exit 1 ;;
+          esac
+          # Accept either Engine/ at root or a single top-level folder containing Engine/
+          if [[ -d /tmp/ue-engine-src/Engine ]]; then
+            echo "UE_TREE=/tmp/ue-engine-src" >> "$GITHUB_ENV"
+          else
+            child=$(find /tmp/ue-engine-src -mindepth 1 -maxdepth 1 -type d | head -1)
+            test -d "${child}/Engine"
+            echo "UE_TREE=${child}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Bake ue-engine image
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            -f docker/Dockerfile \
+            --target ue-engine \
+            --build-context "unreal=${UE_TREE}" \
+            -t openuniverse:ue-engine \
+            --load \
+            .
+          docker image ls openuniverse:ue-engine
+
+      - name: Login to private registry
+        if: ${{ inputs.publish_ue_engine }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
+          username: ${{ vars.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PAT }}
+
+      - name: Push private ue-engine image
+        if: ${{ inputs.publish_ue_engine }}
+        env:
+          REGISTRY: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
+          IMAGE: ${{ vars.DOCKER_IMAGE }}
+          USER: ${{ vars.DOCKER_USER }}
+        run: |
+          set -euo pipefail
+          image="${IMAGE:-${USER}/openuniverse-ue-engine}"
+          if [[ "${REGISTRY}" != "docker.io" ]]; then
+            remote="${REGISTRY}/${image}:ue-engine"
+          else
+            remote="${image}:ue-engine"
+          fi
+          echo "Pushing ${remote} (must be a PRIVATE repository — EULA)"
+          docker tag openuniverse:ue-engine "${remote}"
+          docker push "${remote}"

@@ -1,3 +1,10 @@
+# syntax=docker/dockerfile:1.7
+# Multi-stage image for open_universe.
+#
+# Default CI target: ue-build (toolchain + project; mount UE_ROOT at runtime).
+# Licensed bake target: ue-engine (requires a prebuilt Linux engine tree via
+# BuildKit additional context `unreal` — see docker/UE_ENGINE_IMAGE.md).
+
 FROM ubuntu:22.04 AS ue-prereqs
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -24,8 +31,55 @@ COPY . /workspace
 RUN python3 -m pip install --no-cache-dir --upgrade pip==24.3.1
 
 FROM project-deps AS ue-build
-# The engine is NOT baked into the image (Epic's licence forbids redistribution).
-# Mount a locally installed/built UE 5.4 at UE_ROOT and run the container.
+# Default path: engine is NOT baked in. Mount a licensed local UE install at
+# UE_ROOT (compose uses UE_ROOT_HOST). Prefer UE matching EngineAssociation
+# in open_universe.uproject (currently 5.4); the Dubie101/UnrealEngine
+# checkout in this workspace is 5.8.4 — version skew is intentional to flag.
+ENV UE_ROOT=/opt/unreal-engine \
+    UE_TARGET=open_universeEditor \
+    UE_PLATFORM=Linux \
+    UE_CONFIG=Development
+CMD ["bash", "-c", "test -x \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" && \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" \"$UE_TARGET\" \"$UE_PLATFORM\" \"$UE_CONFIG\" -Project=/workspace/open_universe.uproject -WaitMutex -NoHotReloadFromIDE"]
+
+# ---------------------------------------------------------------------------
+# ue-engine: bake a prebuilt Linux Unreal Engine tree into the image.
+#
+# EULA: Engine Tools images must stay PRIVATE (org registry / GHCR private).
+# Do not push to a public Hub repo. Recipients must be Engine licensees for
+# the same engine version. See docker/UE_ENGINE_IMAGE.md.
+#
+# Build (local, after you have compiled Linux UnrealEditor under UE_ROOT):
+#   docker buildx build -f docker/Dockerfile --target ue-engine \
+#     --build-context unreal="${UE_ROOT}" -t openuniverse:ue-engine .
+# ---------------------------------------------------------------------------
+FROM ue-prereqs AS ue-engine
+WORKDIR /opt/unreal-engine
+# BuildKit additional context named `unreal` (not the open_universe build context).
+COPY --from=unreal / /opt/unreal-engine
+# Fail the bake if the tree is source-only (no Linux editor binary).
+RUN set -eu; \
+    if [ -x /opt/unreal-engine/Engine/Binaries/Linux/UnrealEditor ]; then \
+      echo "Found UnrealEditor binary"; \
+    elif ls /opt/unreal-engine/Engine/Binaries/Linux/UnrealEditor-Linux-* >/dev/null 2>&1; then \
+      echo "Found UnrealEditor-Linux-* binary"; \
+    else \
+      echo "ERROR: no Linux UnrealEditor binary under Engine/Binaries/Linux/." >&2; \
+      echo "Compile the engine (Setup.sh, GenerateProjectFiles.sh, Build.sh UnrealEditor Linux Development)" >&2; \
+      echo "or supply a prebuilt tree / archive — see docker/UE_ENGINE_IMAGE.md." >&2; \
+      ls -la /opt/unreal-engine/Engine/Binaries/Linux/ >&2 || true; \
+      exit 1; \
+    fi; \
+    test -x /opt/unreal-engine/Engine/Build/BatchFiles/Linux/Build.sh
+ENV UE_ROOT=/opt/unreal-engine \
+    UE_TARGET=open_universeEditor \
+    UE_PLATFORM=Linux \
+    UE_CONFIG=Development
+CMD ["bash"]
+
+# Project + baked engine (still private / licensee-only if it contains Engine Tools).
+FROM ue-engine AS ue-engine-project
+WORKDIR /workspace
+COPY . /workspace
 ENV UE_ROOT=/opt/unreal-engine \
     UE_TARGET=open_universeEditor \
     UE_PLATFORM=Linux \

@@ -109,8 +109,9 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
   - `Source/VoxelMeshing/Public/SurfaceNetsGenerator.h`
   - `Source/VoxelMeshing/Public/VoxelTextureAssembler.h`
 - Dockerized build scaffolding:
-  - `docker/Dockerfile`
+  - `docker/Dockerfile` (`ue-build` default; optional `ue-engine` bake)
   - `docker/docker-compose.yml`
+  - `docker/UE_ENGINE_IMAGE.md` (licensed binary bake + required secrets)
 - Comment line-map tooling:
   - `tools/generate_comment_map.py`
   - `docs/comment_line_map.csv`
