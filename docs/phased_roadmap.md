@@ -1,0 +1,101 @@
+# Open Universe — phased roadmap
+
+This roadmap distinguishes **proposed** work from **implemented** work. A simulation is not a physical experiment. Claims stay proportional to evidence.
+
+## Scope lock (current program)
+
+| Track | Status |
+|---|---|
+| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe |
+| **B. Research system** | Planned — scientific-method progress (observation ≠ interpretation), not a generic tech tree |
+| **C. Field facilities + PartBuilder modular parts** | Planned — thin lifecycle hooks first; PartBuilder UI not in this phase |
+| **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
+
+## Phase 0 — Foundations (done)
+
+- Portable `OULogic` survey session: observation / interpretation separation, authorize-before-act, audit.
+- Field survey loop with Iona on a 3×3 procedural grid (`OUSurveyGameMode`, `OUSurveyWorld`).
+- Honest limits documented in `docs/game_avatar_assistant.md`.
+
+## Phase 1 — World twin physics (done, slice)
+
+**Implemented**
+
+- Portable twin math: `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
+- Survey mesh cooks complex-as-simple Chaos collision matching visible terrain.
+- `DeployPhysicsProbe` proposal — human authorization required; Chaos rigid body on the twin mesh.
+- Labeled gravity / simulation claims in config, HUD, and speech.
+
+**Not claimed**
+
+- Not GIS ground truth. Not a lab measurement of materials or gravity.
+- Not a full digital twin of Earth or a validated sensor product.
+
+## Phase 2 — Research system (next)
+
+**Intent**
+
+- Treat “research” as inspectable method: hypotheses, challenges, replication notes, uncertainty visible.
+- Reuse `OULogic` lines (Observation / Interpretation / Uncertainty / Proposal) rather than silent unlock flags.
+- Progress goals remain survey/research milestones, not prestige scores.
+
+**Out of scope until a later slice**
+
+- Full experiment recipe UI, multiplayer replication orchestration, or claiming independent physical replication from in-engine runs alone.
+
+## Phase 3 — Field facilities + PartBuilder (scaffolding → playable)
+
+**Intent**
+
+- Field facilities as placeable / markable survey infrastructure (pads, shelters, instrument mounts).
+- Modular parts via PartBuilder (currently WIP under `Asset/`; not integrated into the Unreal module tree).
+- Every consequential place/commit/establish action stays authorize-gated and auditable.
+
+**Near-term hooks (thin)**
+
+- Portable **Prototype vs Established** lifecycle status on facility/part records.
+- One authorize-gated consequential stub in the survey loop (no PartBuilder UI).
+
+**Later**
+
+- Promote PartBuilder into `Source/open_universe/Asset/`, finish import, persist commits, spawn socketed actors.
+- Optional density volumes + VoxelMeshing for voxel-native prototypes.
+
+## Phase 4 — Prototype → Established lifecycle
+
+**Rules (proposed product rules)**
+
+1. New facilities/parts enter as **Prototype** unless an authorized establish action says otherwise.
+2. **Established** means: human-authorized promotion recorded in audit — not “proven true in the physical world.”
+3. Observations about a prototype (mesh, sockets, survey placement) stay separate from interpretations (fitness, readiness).
+4. Anomaly or failed validation does not auto-delete observations; preserve and challenge per founding principles.
+
+**Implemented when hooks land**
+
+- Data model + one survey-loop establish proposal/stub.
+- World marker / session record only — not a full construction sim.
+
+## Phase 5 — Continuous authorize-before-act
+
+All consequential kinds remain behind `OULogic` proposals and single-use tokens:
+
+| Kind (examples) | Phase |
+|---|---|
+| LoadRegion, PreserveAnomaly, ExportMesh, RebuildVolume, FileFieldReport | Phase 0 |
+| DeployPhysicsProbe | Phase 1 |
+| EstablishFieldFacility (stub) | Phase 3/4 hooks |
+| PartBuilder commit (future) | Phase 3 |
+
+Unauthenticated execution paths must refuse and audit.
+
+## Verification
+
+| Check | Meaning |
+|---|---|
+| `python3 tools/check_game_build.py` | Portable rules + structure; no Unreal cook |
+| UE 5.4 PIE on `/Engine/Maps/Entry` | Playable survey + physics probe (engine verify) |
+| UE 5.8.4 checkout | Version skew — do not assume project/engine match |
+
+## Decision test (from README)
+
+Before expanding a phase: Does it expand useful capability? Are observations separated from interpretations? Are claims proportional? Can people inspect, challenge, or leave?
