@@ -46,6 +46,21 @@ LifecycleRecord MakePrototypeFacility(const std::string& Id, const std::string& 
     return Record;
 }
 
+LifecycleRecord MakePrototypePart(const std::string& Id, const std::string& DisplayName, int TileX, int TileY, int Zoom)
+{
+    LifecycleRecord Record;
+    Record.Id = Id.empty() ? "part.unnamed" : Id;
+    Record.Kind = RecordKind::Part;
+    Record.Status = EstablishmentStatus::Prototype;
+    Record.TileX = TileX;
+    Record.TileY = TileY;
+    Record.Zoom = Zoom;
+    Record.DisplayName = DisplayName.empty() ? "Unnamed part" : DisplayName;
+    Record.ObservationNotes = "Prototype modular part record created by an authorize-gated PartBuilder commit.";
+    Record.InterpretationNotes = "Prototype means not yet human-authorized as Established. Commit is not engineering validation.";
+    return Record;
+}
+
 bool PromoteToEstablished(LifecycleRecord& Record, std::string& OutLimit)
 {
     if (Record.Status == EstablishmentStatus::Established)

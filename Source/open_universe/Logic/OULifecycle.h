@@ -47,6 +47,9 @@ struct LifecycleRecord
 // Builds a Prototype facility stub. Does not invent Established status.
 LifecycleRecord MakePrototypeFacility(const std::string& Id, const std::string& DisplayName, int TileX, int TileY, int Zoom = 0);
 
+// Builds a Prototype modular-part stub. Does not invent Established status.
+LifecycleRecord MakePrototypePart(const std::string& Id, const std::string& DisplayName, int TileX, int TileY, int Zoom = 0);
+
 // Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
 bool PromoteToEstablished(LifecycleRecord& Record, std::string& OutLimit);
 
