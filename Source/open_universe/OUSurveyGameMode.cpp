@@ -3,6 +3,7 @@
 #include "OUAvatarAssistant.h"
 #include "OUExplorerPawn.h"
 #include "OUExplorerPlayerController.h"
+#include "OUPhysicsProbe.h"
 #include "OUSurveyBridge.h"
 #include "OUSurveyHUD.h"
 #include "OUSurveyWorld.h"
@@ -119,6 +120,7 @@ void AOUSurveyGameMode::StartPlay()
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -288,6 +290,9 @@ void AOUSurveyGameMode::AuthorizePending()
             Outcome = TEXT("Unresolved anomaly preserved in the session record and marked in the world. This is not a discovery.");
             bSucceeded = true;
             break;
+        case OULogic::ProposalKind::DeployPhysicsProbe:
+            bSucceeded = SurveyWorld->DeployPhysicsProbe(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::ExportMesh:
         {
             FString MeshPath;
@@ -402,7 +407,19 @@ FString AOUSurveyGameMode::GetStatusText() const
     {
         return TEXT("Session not open.");
     }
-    return Utf8ToFString(SessionState->Session.ProgressText());
+    FString Status = Utf8ToFString(SessionState->Session.ProgressText());
+    if (SurveyWorld)
+    {
+        Status += TEXT("\n");
+        Status += SurveyWorld->GetWorldTwinStatusText();
+        if (const AOUPhysicsProbe* Probe = SurveyWorld->GetActivePhysicsProbe())
+        {
+            Status += Probe->HasSettled()
+                ? FString::Printf(TEXT("\nChaos probe settled at Z %.0f cm (simulation observation)."), Probe->GetSettledZCm())
+                : TEXT("\nChaos probe is still settling under simulated gravity.");
+        }
+    }
+    return Status;
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

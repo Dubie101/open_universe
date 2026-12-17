@@ -1,9 +1,11 @@
 #include "Logic/OULogic.h"
+#include "Logic/OUWorldTwin.h"
 
 #include <cmath>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -114,7 +116,7 @@ void TestAuthorizationGates()
         bSawProposal = bSawProposal || (Line.Kind == OULogic::LineKind::Proposal && Line.Text.find(OULogic::AuthorizationPhrase()) != std::string::npos);
     }
     Expect(bSawObservation && bSawInterpretation && bSawProposal, "first tile separates observation, interpretation, and proposal");
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "first proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::DeployPhysicsProbe, "first proposal deploys the physics probe onto the world twin");
 
     OULogic::ActionToken Bogus;
     Bogus.bValid = true;
@@ -122,18 +124,27 @@ void TestAuthorizationGates()
     Bogus.Kind = OULogic::ProposalKind::ExportMesh;
     Expect(Session.NoteExecuted(Bogus, "nope", true)[0].Text.find("does not match") != std::string::npos, "mismatched token is refused");
 
-    const OULogic::DecisionResult Decision = Session.Authorize();
-    Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
+    const OULogic::DecisionResult ProbeDecision = Session.Authorize();
+    Expect(ProbeDecision.Token.bValid && ProbeDecision.Token.Kind == OULogic::ProposalKind::DeployPhysicsProbe, "authorize returns the physics probe token");
     Expect(Session.HasOpenToken(), "token stays open until execution");
     Expect(!Session.Authorize().Token.bValid, "second authorize does not stack tokens");
     Expect(Session.Deny()[0].Text.find("already open") != std::string::npos, "deny cannot cancel an open authorization");
-    Expect(Session.GetProgress().LoadsAuthorized == 1, "authorization is recorded before execution");
+    Expect(Session.GetProgress().bPhysicsProbeAuthorized, "physics probe authorization is recorded before execution");
+    Expect(!Session.GetProgress().bPhysicsProbeDeployed, "authorization alone does not deploy the probe");
+
+    Session.NoteExecuted(ProbeDecision.Token, "chaos probe spawned on surveyed collision mesh", true);
+    Expect(!Session.HasOpenToken(), "execution consumes the token");
+    Expect(Session.GetProgress().bPhysicsProbeDeployed, "execution marks the probe deploy");
+    Expect(Session.NoteExecuted(ProbeDecision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after the probe, the next proposal loads the region");
+    const OULogic::DecisionResult Decision = Session.Authorize();
+    Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
+    Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
     Expect(!Session.FindTile(0, 0)->bLoadExecuted, "authorization alone does not execute the load");
 
     Session.NoteExecuted(Decision.Token, "volume request accepted", true);
-    Expect(!Session.HasOpenToken(), "execution consumes the token");
     Expect(Session.FindTile(0, 0)->bLoadExecuted, "execution marks the load");
-    Expect(Session.NoteExecuted(Decision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
 
     const OULogic::Observation Anomaly = Measured(4, 4, 0.f, 30.f, 10.f, 12.f, 0.8f);
     Session.Observe(Anomaly);
@@ -200,12 +211,46 @@ void TestScriptedDemo()
     Expect(Demo.Transcript.find("Iona") != std::string::npos, "demo names Iona");
 }
 
+void TestWorldTwinContact()
+{
+    const std::vector<float> Heights = {
+        10.f, 12.f,
+        14.f, 16.f
+    };
+    const OUWorldTwin::Heightfield Field = OUWorldTwin::MakeHeightfield(0, 0, 2, 0.f, 0.f, 10.f, 10.f, 2.f, Heights);
+    Expect(Field.bHasObservedSamples, "heightfield records observed samples");
+
+    float Height = 0.f;
+    float Slope = 0.f;
+    Expect(OUWorldTwin::SampleHeightMeters(Field, 5.f, 5.f, Height, Slope), "center sample succeeds");
+    Expect(std::fabs(Height - 13.f) < 0.001f, "bilinear sample at center");
+    Expect(Slope > 0.f, "slope is nonzero on a tilted field");
+
+    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(Field, 5.f, 5.f, 0.25f);
+    Expect(Contact.bValid, "contact prediction is valid over samples");
+    Expect(std::fabs(Contact.ObservedSurfaceMeters - 13.f) < 0.001f, "observed surface stays in sample meters");
+    Expect(std::fabs(Contact.SimulatedContactZMeters - (13.f + 2.f + 0.25f)) < 0.001f, "simulated contact adds lift and radius");
+    Expect(Contact.ObservationText.find("Observed") != std::string::npos, "observation claim is labeled");
+    Expect(Contact.SimulationText.find("not a physical experiment") != std::string::npos, "simulation claim is bounded");
+    Expect(Contact.LimitText.find("not an independently validated") != std::string::npos, "limit text is present");
+
+    const OUWorldTwin::ContactPrediction Outside = OUWorldTwin::PredictContact(Field, 50.f, 50.f, 0.25f);
+    Expect(!Outside.bValid, "outside query does not invent a contact");
+    Expect(Outside.LimitText.find("cannot invent") != std::string::npos, "missing coverage is stated");
+
+    const OUWorldTwin::TwinStatus Status = OUWorldTwin::Summarize({Field}, 2.f);
+    Expect(Status.bBuilt && Status.SampleCount == 4, "twin status counts samples");
+    Expect(Status.LimitText.find("not a physical experiment") != std::string::npos, "twin status keeps claims proportional");
+    Expect(OUWorldTwin::FormatClaim(OUWorldTwin::ClaimKind::Simulated, "probe").find("Simulated: probe") != std::string::npos, "claim formatter prefixes kind");
+}
+
 int RunUnitTests()
 {
     TestStats();
     TestSeparationAndCaps();
     TestAuthorizationGates();
     TestDismissAndReportGate();
+    TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
     {

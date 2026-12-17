@@ -135,6 +135,8 @@ const char* ToString(ProposalKind Kind)
         return "LoadRegion";
     case ProposalKind::PreserveAnomaly:
         return "PreserveAnomaly";
+    case ProposalKind::DeployPhysicsProbe:
+        return "DeployPhysicsProbe";
     case ProposalKind::ExportMesh:
         return "ExportMesh";
     case ProposalKind::RebuildVolume:
@@ -614,6 +616,9 @@ Progress SurveySession::GetProgress() const
     State.bExportWriteSucceeded = bExportWriteSucceeded;
     State.bRebuildDecided = bRebuildDecided;
     State.bRebuildAuthorized = bRebuildAuthorized;
+    State.bPhysicsProbeDecided = bPhysicsProbeDecided;
+    State.bPhysicsProbeAuthorized = bPhysicsProbeAuthorized;
+    State.bPhysicsProbeDeployed = bPhysicsProbeDeployed;
     State.bReportFiled = bReportFiled;
     State.TilesObserved = static_cast<int>(Tiles.size());
     for (const TileRecord& Tile : Tiles)
@@ -711,6 +716,11 @@ std::string SurveySession::ProgressText() const
     Stream << "\nPreserved " << State.AnomaliesPreserved << " denied " << State.AnomaliesDenied << "\n";
     Stream << "Challenges " << State.Challenges << "\n";
     Stream << "Loads authorized " << State.LoadsAuthorized << " denied " << State.LoadsDenied << "\n";
+    Stream << "Physics probe " << (State.bPhysicsProbeDecided
+        ? (State.bPhysicsProbeAuthorized
+            ? (State.bPhysicsProbeDeployed ? "deployed (Chaos simulation)" : "authorized, awaiting deploy")
+            : "denied")
+        : "not decided") << "\n";
     Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Report " << (State.bReportFiled ? "filed" : (State.bReadyForReport ? "ready for decision" : "not ready")) << "\n";
@@ -763,6 +773,13 @@ std::string SurveySession::BuildReport() const
             Stream << "\n";
         }
     }
+    Stream << "\nWORLD TWIN / PHYSICS\n";
+    Stream << "Physics probe decision: " << (bPhysicsProbeDecided
+        ? (bPhysicsProbeAuthorized
+            ? (bPhysicsProbeDeployed ? "authorized and deployed" : "authorized, deploy pending/failed")
+            : "denied")
+        : "not decided") << "\n";
+    Stream << "Chaos contact against the surveyed mesh is a simulation twin interaction, not a physical experiment.\n";
     Stream << "\nLIMITS\n";
     Stream << "This report records the session. It is not an independently replicated result.\n";
     Stream << "Procedural or synthetic inputs, if noted above, are not validated sensor reads.\n";
@@ -790,6 +807,10 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
         Item.Summary = "Preserve the unresolved anomaly candidate at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This writes an unresolved-anomaly record. It does not declare a discovery and does not change the samples.";
         break;
+    case ProposalKind::DeployPhysicsProbe:
+        Item.Summary = "Deploy a Chaos physics probe onto the surveyed world twin at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence = "This drops a rigid-body probe onto the collision mesh built from observed elevation samples. Unreal Chaos simulates contact under labeled Earth gravity. This is a simulation twin interaction, not a physical experiment.";
+        break;
     case ProposalKind::ExportMesh:
         Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This writes a mesh and metadata file for the tile. It does not claim the mesh is a validated sensor product.";
@@ -815,6 +836,25 @@ Proposal SurveySession::NextProposal() const
         if (Tile.InterpretationData.bAnomalyCandidate && !Tile.bPreserveDecided)
         {
             return MakeProposal(ProposalKind::PreserveAnomaly, &Tile);
+        }
+    }
+    if (!bPhysicsProbeDecided)
+    {
+        const TileRecord* ProbeTile = FindLast();
+        if (ProbeTile == nullptr || ProbeTile->ObservationData.SampleCount <= 0)
+        {
+            for (const TileRecord& Candidate : Tiles)
+            {
+                if (Candidate.ObservationData.SampleCount > 0)
+                {
+                    ProbeTile = &Candidate;
+                    break;
+                }
+            }
+        }
+        if (ProbeTile != nullptr && ProbeTile->ObservationData.SampleCount > 0)
+        {
+            return MakeProposal(ProposalKind::DeployPhysicsProbe, ProbeTile);
         }
     }
     for (const TileRecord& Tile : Tiles)
@@ -1010,6 +1050,10 @@ void SurveySession::MarkAuthorized(const Proposal& Item)
             Tile->bPreserveAuthorized = true;
         }
         break;
+    case ProposalKind::DeployPhysicsProbe:
+        bPhysicsProbeDecided = true;
+        bPhysicsProbeAuthorized = true;
+        break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
         bExportAuthorized = true;
@@ -1041,6 +1085,10 @@ void SurveySession::MarkDenied(const Proposal& Item)
             Tile->bPreserveDecided = true;
             Tile->bPreserveAuthorized = false;
         }
+        break;
+    case ProposalKind::DeployPhysicsProbe:
+        bPhysicsProbeDecided = true;
+        bPhysicsProbeAuthorized = false;
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -1196,6 +1244,10 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         {
             Tile->bPreserveExecuted = bSucceeded;
         }
+    }
+    else if (Kind == ProposalKind::DeployPhysicsProbe)
+    {
+        bPhysicsProbeDeployed = bSucceeded;
     }
     else if (Kind == ProposalKind::ExportMesh)
     {

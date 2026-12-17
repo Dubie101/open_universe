@@ -25,6 +25,8 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
+After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
+
 ## What Iona will and will not do
 
 - Observations and interpretations are separate lines. A missing sample is reported as missing. It is not turned into a zero.
@@ -43,7 +45,9 @@ Falling below the field returns the explorer to the survey start. That rescue is
 Implemented:
 
 - Portable rules engine in `Source/open_universe/Logic/`, shared by the game and by `tools/test_survey_session.cpp`.
-- Third-person explorer, generated terrain mesh, minimap, canvas HUD, and a local avatar built from engine shapes.
+- Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
+- Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
+- Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:
@@ -51,6 +55,7 @@ Not implemented, and not claimed:
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
 - No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
 - The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
+- World-twin Chaos contact is a simulation against that procedural mesh. It is not GIS ground truth and not a lab measurement of gravity or materials.
 - `RequestRegion` asks sources to load. The current volume does not extract a rendered surface from that request.
 - `ForceRebuildAll` clears dirty chunks. It is a request record, not a completed mesh rebuild.
 - This repository does not contain a cooked or packaged game. A machine without Unreal Engine 5.4 can run the rules tests only.

@@ -12,6 +12,8 @@ class UElevationDataSource;
 class USatelliteDataSource;
 class UStaticMesh;
 class UStaticMeshComponent;
+class AOUPhysicsProbe;
+struct FOUWorldTwinState;
 
 UCLASS()
 class OPEN_UNIVERSE_API AOUSurveyWorld : public AActor
@@ -20,6 +22,7 @@ class OPEN_UNIVERSE_API AOUSurveyWorld : public AActor
 
 public:
     AOUSurveyWorld();
+    virtual ~AOUSurveyWorld() override;
 
     virtual void BeginPlay() override;
     void EnsureBuilt();
@@ -33,6 +36,10 @@ public:
     bool LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult);
     bool ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const;
     FString RebuildVolume();
+    bool DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult);
+    FString GetWorldTwinStatusText() const;
+    bool GetTwinContactPrediction(int32 X, int32 Y, float& OutSimulatedContactZCm, FString& OutObservation, FString& OutSimulation, FString& OutLimit) const;
+    AOUPhysicsProbe* GetActivePhysicsProbe() const { return ActiveProbe; }
 
     void NotifyTileObserved(int32 X, int32 Y, bool bMeasured, bool bAnomaly, bool bHarness);
     void NotifyTileLoaded(int32 X, int32 Y);
@@ -82,14 +89,21 @@ private:
     UPROPERTY()
     TArray<FOUMinimapTile> MinimapTiles;
 
+    UPROPERTY()
+    TObjectPtr<AOUPhysicsProbe> ActiveProbe;
+
     FVector SpawnLocationCm = FVector(0.f, 0.f, 400.f);
     float DisplayLiftMeters = 0.f;
     bool bBuilt = false;
+    bool bTerrainCollisionReady = false;
+    TUniquePtr<FOUWorldTwinState> TwinState;
 
     float TileSizeCm() const;
     int32 TileKey(int32 X, int32 Y) const;
     bool IsInside(int32 X, int32 Y) const;
     void BuildTerrain();
+    void RebuildWorldTwin();
+    void FinalizeTerrainCollision();
     void AppendTileMesh(const FGeneratedTile& Tile, int32 SectionIndex);
     void SpawnSupports();
     void SpawnMarker(const FVector& LocationCm, const FString& Label, UStaticMesh* Mesh, const FVector& Scale);

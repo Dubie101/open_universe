@@ -27,6 +27,7 @@ enum class ProposalKind
     None,
     LoadRegion,
     PreserveAnomaly,
+    DeployPhysicsProbe,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -160,6 +161,9 @@ struct Progress
     bool bExportWriteSucceeded = false;
     bool bRebuildDecided = false;
     bool bRebuildAuthorized = false;
+    bool bPhysicsProbeDecided = false;
+    bool bPhysicsProbeAuthorized = false;
+    bool bPhysicsProbeDeployed = false;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
     int TargetMeasuredTiles = 6;
@@ -253,6 +257,9 @@ private:
     bool bExportWriteSucceeded = false;
     bool bRebuildDecided = false;
     bool bRebuildAuthorized = false;
+    bool bPhysicsProbeDecided = false;
+    bool bPhysicsProbeAuthorized = false;
+    bool bPhysicsProbeDeployed = false;
     bool bReportFiled = false;
     int NextProposalId = 1;
     int NextNonce = 1;

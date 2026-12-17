@@ -119,7 +119,7 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
 
 The default game is a single-player survey with Iona, a local rules assistant. She can observe and propose. Consequential actions run only after the player authorizes them. See `docs/game_avatar_assistant.md`.
 
-Play from `/Engine/Maps/Entry` in Unreal Engine 5.4. WASD moves, mouse looks, Shift flies, E authorizes, and X denies. The portable rules can be checked without the engine:
+Play from `/Engine/Maps/Entry` in Unreal Engine 5.4. WASD moves, mouse looks, Shift flies, E authorizes, and X denies. The surveyed heightfield cooks Chaos collision for walking, and Iona can propose an authorized physics probe onto that world twin. Claims stay labeled: Chaos contact is a simulation, not a physical experiment. The portable rules can be checked without the engine:
 
 ```bash
 python3 tools/check_game_build.py

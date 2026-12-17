@@ -12,10 +12,14 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 REQUIRED = [
     "Source/open_universe/Logic/OULogic.h",
     "Source/open_universe/Logic/OULogic.cpp",
+    "Source/open_universe/Logic/OUWorldTwin.h",
+    "Source/open_universe/Logic/OUWorldTwin.cpp",
     "Source/open_universe/OUSurveyGameMode.h",
     "Source/open_universe/OUSurveyGameMode.cpp",
     "Source/open_universe/OUSurveyWorld.h",
     "Source/open_universe/OUSurveyWorld.cpp",
+    "Source/open_universe/OUPhysicsProbe.h",
+    "Source/open_universe/OUPhysicsProbe.cpp",
     "Source/open_universe/OUExplorerPawn.h",
     "Source/open_universe/OUExplorerPawn.cpp",
     "Source/open_universe/OUExplorerPlayerController.h",
@@ -57,6 +61,7 @@ def compile_rules() -> int:
         str(REPO_ROOT / "Source" / "open_universe"),
         str(REPO_ROOT / "tools" / "test_survey_session.cpp"),
         str(REPO_ROOT / "Source" / "open_universe" / "Logic" / "OULogic.cpp"),
+        str(REPO_ROOT / "Source" / "open_universe" / "Logic" / "OUWorldTwin.cpp"),
         "-o",
         str(binary),
     ]
@@ -91,12 +96,15 @@ def main() -> int:
     checks = {
         "open_universe.uproject": ["ProceduralMeshComponent", "\"Enabled\": true"],
         "Source/open_universe/open_universe.Build.cs": ["ProceduralMeshComponent", "InputCore"],
-        "Config/DefaultEngine.ini": ["/Engine/Maps/Entry", "/Script/open_universe.OUSurveyGameMode", "r.DefaultFeature.AutoExposure=0"],
+        "Config/DefaultEngine.ini": ["/Engine/Maps/Entry", "/Script/open_universe.OUSurveyGameMode", "r.DefaultFeature.AutoExposure=0", "DefaultGravityZ=-980.0"],
         "Config/DefaultInput.ini": ["DefaultPlayerInputClass=/Script/Engine.PlayerInput", "Authorize", "MoveForward", "Boost"],
-        "Source/open_universe/Logic/OULogic.h": ["AssistantName", "AuthorizationPhrase"],
-        "Source/open_universe/Logic/OULogic.cpp": ["I am Iona", "This will not run unless you authorize it."],
-        "Source/open_universe/OUSurveyGameMode.cpp": ["NoteExecuted", "iona_"],
-        "Source/open_universe/OUSurveyWorld.cpp": ["ForceRebuildAll was called.", "labeled calibration spike"],
+        "Source/open_universe/Logic/OULogic.h": ["AssistantName", "AuthorizationPhrase", "DeployPhysicsProbe"],
+        "Source/open_universe/Logic/OULogic.cpp": ["I am Iona", "This will not run unless you authorize it.", "DeployPhysicsProbe"],
+        "Source/open_universe/Logic/OUWorldTwin.h": ["ClaimKind", "PredictContact", "SimulatedGravityMetersPerSecond2"],
+        "Source/open_universe/Logic/OUWorldTwin.cpp": ["Simulated Chaos contact", "cannot invent a contact height", "not a physical experiment"],
+        "Source/open_universe/OUSurveyGameMode.cpp": ["NoteExecuted", "iona_", "DeployPhysicsProbe"],
+        "Source/open_universe/OUSurveyWorld.cpp": ["ForceRebuildAll was called.", "labeled calibration spike", "DeployPhysicsProbe", "complex-as-simple"],
+        "Source/open_universe/OUPhysicsProbe.cpp": ["Chaos simulation", "Not a physical experiment"],
         "Source/open_universe/OUSurveyConsole.cpp": ["ou.RunRulesDemo", "ou.Challenge"],
     }
 
