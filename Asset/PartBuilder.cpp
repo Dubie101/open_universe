@@ -236,4 +236,104 @@ FString UPartBuilder::ComputeFingerprint(const FPartDefinition& Def) const
 	Mix(Def.MeasurementNotes);
 
 	return FString::Printf(TEXT("%08x"), Hash);
+
+#include "Asset/PartBuilder.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/FileHelper.h"
+#include "HAL/PlatformFilemanager.h"
+// ... other includes as needed
+
+bool UPartBuilder::ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation)
+{
+	OutObservation = FPartImportObservation();
+	LastImport = FPartImportObservation();
+
+	if (!Mesh)
+	{
+		OutObservation.Notes = TEXT("No StaticMesh provided.");
+		return false;
+	}
+
+	BeginPart(PartId, DisplayName.IsEmpty() ? Mesh->GetName() : DisplayName);
+	SetBaseMesh(Mesh);
+
+	// Observation only
+	OutObservation.SourceFormat = TEXT("StaticMesh");
+	OutObservation.SourcePath = Mesh->GetPathName();
+	if (Mesh->GetRenderData() && Mesh->GetRenderData()->LODResources.Num() > 0)
+	{
+		const FStaticMeshLODResources& LOD = Mesh->GetRenderData()->LODResources[0];
+		OutObservation.VertexCount = LOD.GetNumVertices();
+		OutObservation.TriangleCount = LOD.GetNumTriangles();
+	}
+	OutObservation.Bounds = Mesh->GetBoundingBox();
+	OutObservation.Notes = TEXT("Imported existing StaticMesh. No file parsing performed.");
+
+	LastImport = OutObservation;
+	SetMeasurementNotes(FString::Printf(
+		TEXT("Imported from StaticMesh %s | Verts %d | Tris %d"),
+		*Mesh->GetName(), OutObservation.VertexCount, OutObservation.TriangleCount));
+
+	return true;
+}
+
+bool UPartBuilder::ImportFromFile(const FString& FilePath, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation)
+{
+	OutObservation = FPartImportObservation();
+	LastImport = FPartImportObservation();
+
+	if (!FPaths::FileExists(FilePath))
+	{
+		OutObservation.Notes = FString::Printf(TEXT("File does not exist: %s"), *FilePath);
+		return false;
+	}
+
+	const FString Ext = FPaths::GetExtension(FilePath).ToLower();
+	OutObservation.SourcePath = FilePath;
+	OutObservation.SourceFormat = Ext.ToUpper();
+
+	// --- STL path (most common CAD export) ---
+	if (Ext == TEXT("stl"))
+	{
+		// Minimal binary/ASCII STL loader (keep foundation dependency-free).
+		// Full production version can later call UnrealSTL or Assimp if you add the plugin.
+		TArray<uint8> FileData;
+		if (!FFileHelper::LoadFileToArray(FileData, *FilePath))
+		{
+			OutObservation.Notes = TEXT("Failed to read STL file.");
+			return false;
+		}
+
+		// TODO: implement robust STL parser here (binary preferred).
+		// For the foundation we record the observation and leave geometry population
+		// as a clear extension point so the authorization model stays pure.
+
+		OutObservation.Notes = TEXT("STL detected. Geometry parser extension point ready. "
+			"Convert complex CAD (STEP) to STL offline, then re-import, or implement full STL reader.");
+		LastImport = OutObservation;
+
+		// Still create a valid part shell so the rest of the pipeline can be tested
+		BeginPart(PartId, DisplayName.IsEmpty() ? FPaths::GetBaseFilename(FilePath) : DisplayName);
+		SetMeasurementNotes(OutObservation.Notes);
+		return true; // observation succeeded; geometry can be filled by next iteration
+	}
+
+	// --- OBJ path ---
+	if (Ext == TEXT("obj"))
+	{
+		OutObservation.Notes = TEXT("OBJ detected. Geometry parser extension point ready.");
+		LastImport = OutObservation;
+
+		BeginPart(PartId, DisplayName.IsEmpty() ? FPaths::GetBaseFilename(FilePath) : DisplayName);
+		SetMeasurementNotes(OutObservation.Notes);
+		return true;
+	}
+
+	OutObservation.Notes = FString::Printf(
+		TEXT("Unsupported format '%s'. Supported for foundation: STL, OBJ. "
+			 "For STEP/IGES use Datasmith or convert offline to STL/OBJ first."),
+		*Ext);
+	LastImport = OutObservation;
+	return false;
+}
 }
