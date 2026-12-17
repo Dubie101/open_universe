@@ -107,3 +107,22 @@ protected:
 
 	FString ComputeFingerprint(const FPartDefinition& Def) const;
 };
+
+// --- CAD / Mesh Import (observation + population of Current) ---
+
+/** Import from an already-loaded StaticMesh (editor or runtime). */
+UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder|Import")
+bool ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation);
+
+/**
+ * Import from a file on disk.
+ * Currently supports STL (binary/ASCII) and OBJ.
+ * For true CAD (STEP etc.) convert offline first, then point at the mesh file.
+ * Returns false + fills Errors if the file cannot be read as geometry.
+ */
+UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder|Import")
+bool ImportFromFile(const FString& FilePath, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation);
+
+/** Last import observation (read-only). */
+UFUNCTION(BlueprintPure, Category = "Open Universe|PartBuilder|Import")
+const FPartImportObservation& GetLastImportObservation() const { return LastImport; }
