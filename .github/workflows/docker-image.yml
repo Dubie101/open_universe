@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       publish_ue_engine:
-        description: "Push baked image if DOCKER_* secrets and UE_ENGINE_PUBLISH=true (private registry only)"
+        description: "Push baked image if DOCKER_* secrets and UE_ENGINE_PUBLISH=true (private registry you control only — never Unreal/Epic org)"
         type: boolean
         default: false
 
@@ -93,6 +93,7 @@ jobs:
               for m in "${missing[@]}"; do echo "- \`${m}\`"; done
               echo
               echo "EULA: Engine Tools images must stay **private**. Do not publish publicly."
+              echo "Do **not** publish to Unreal/Epic org registries — use a private namespace you control."
               echo "Full checklist: \`docker/UE_ENGINE_IMAGE.md\`."
             } | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::error::UE engine bake blocked — missing: ${missing[*]}"
@@ -163,6 +164,13 @@ jobs:
           else
             remote="${image}:ue-engine"
           fi
-          echo "Pushing ${remote} (must be a PRIVATE repository — EULA)"
+          # Never target Unreal/Epic org registries; only a private namespace you control.
+          case "${remote}" in
+            *unrealengine*|*epicgames*)
+              echo "::error::Refusing to push to Unreal/Epic org namespace: ${remote}"
+              exit 1
+              ;;
+          esac
+          echo "Pushing ${remote} (must be a PRIVATE repository you control — EULA)"
           docker tag openuniverse:ue-engine "${remote}"
           docker push "${remote}"

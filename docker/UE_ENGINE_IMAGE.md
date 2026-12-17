@@ -71,10 +71,14 @@ job `bake-ue-engine`. It runs only when repository configuration is present.
 
 #### Optional publish (private registry only)
 
+**Do not publish to the Unreal / Epic organization** (no `UnrealEngine` / Epic Hub or
+GHCR org namespace). If you publish at all, use a **private** registry you control
+for open_universe (e.g. your own Hub user/org or `ghcr.io/<your-account>`).
+
 | Name | Type | Purpose |
 |------|------|---------|
 | `UE_ENGINE_PUBLISH` | **Variable** | Set to `true` to push after bake |
-| `DOCKER_USER` | **Variable** | Registry username (Hub or GHCR username) |
+| `DOCKER_USER` | **Variable** | Registry username for **your** private namespace (not Unreal/Epic) |
 | `DOCKER_PAT` | **Secret** | Registry token with write access to a **private** repo/package |
 | `DOCKER_REGISTRY` | **Variable** (optional) | Default `docker.io`; use `ghcr.io` for GitHub Container Registry |
 | `DOCKER_IMAGE` | **Variable** (optional) | Default `${DOCKER_USER}/openuniverse-ue-engine` — **must be private** |
