@@ -33,7 +33,7 @@ The project has no custom `.umap` under `Content/`. Runtime systems spawn the su
 
 The workspace checkout `Dubie101/UnrealEngine` on branch `release` may be a newer source tree (version skew). Do not assume it cooks this 5.4 project without deliberate association work.
 
-**Do not invent Epic credentials.** CI bake of Engine Tools images is secret-gated; see `docker/UE_ENGINE_IMAGE.md` (`UE_ENGINE_BAKE_ENABLED`, `UE_ENGINE_ARCHIVE_URL`, optional private publish vars). This repo never embeds Hub passwords or Epic tokens.
+**Do not invent Epic credentials.** CI bake of Engine Tools images is secret-gated; see `docker/UE_ENGINE_IMAGE.md` (paths A–D: prebuilt `UE_ROOT`, `UE_ENGINE_ARCHIVE_URL` archive bake, and optional from-source ue4-docker Dockerfile under `docker/ue-engine-source/`). This repo never embeds Hub passwords or Epic tokens.
 
 ## Local package (recommended)
 

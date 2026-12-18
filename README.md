@@ -110,8 +110,10 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
   - `Source/VoxelMeshing/Public/VoxelTextureAssembler.h`
 - Dockerized build scaffolding:
   - `docker/Dockerfile` (`ue-build` default; optional `ue-engine` bake)
+  - `docker/ue-engine-source/` (ue4-docker 0.0.124 from-source Installed Build)
+  - `docker/bake-ue-engine-from-source.sh`
   - `docker/docker-compose.yml`
-  - `docker/UE_ENGINE_IMAGE.md` (licensed binary bake + required secrets)
+  - `docker/UE_ENGINE_IMAGE.md` (licensed bake paths A–D + required secrets)
 - Comment line-map tooling:
   - `tools/generate_comment_map.py`
   - `docs/comment_line_map.csv`

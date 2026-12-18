@@ -8,7 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       bake_ue_engine:
-        description: "Also run secret-gated ue-engine bake (requires vars/secrets; see docker/UE_ENGINE_IMAGE.md)"
+        description: "Also run secret-gated ue-engine bake from prebuilt archive (requires vars/secrets; see docker/UE_ENGINE_IMAGE.md path B)"
+        type: boolean
+        default: false
+      bake_ue_engine_from_source:
+        description: "Also run secret-gated from-source Installed Build (ue4-docker Dockerfile; path D — needs large self-hosted runner)"
         type: boolean
         default: false
       publish_ue_engine:
@@ -158,7 +162,7 @@ jobs:
           USER: ${{ vars.DOCKER_USER }}
         run: |
           set -euo pipefail
-          image="${IMAGE:-${USER}/openuniverse-ue-engine}"
+          image="${IMAGE:-${USER}/ou-ue-engine}"
           if [[ "${REGISTRY}" != "docker.io" ]]; then
             remote="${REGISTRY}/${image}:ue-engine"
           else
@@ -173,4 +177,112 @@ jobs:
           esac
           echo "Pushing ${remote} (must be a PRIVATE repository you control — EULA)"
           docker tag openuniverse:ue-engine "${remote}"
+          docker push "${remote}"
+
+  # Path D: compile Installed Build from Dubie101/UnrealEngine (ue4-docker Dockerfile).
+  # Manual only. Expect self-hosted high-memory runners — github-hosted will fail.
+  # Blocker list: docker/UE_ENGINE_IMAGE.md
+  bake-ue-engine-from-source:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.bake_ue_engine_from_source == true
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout open_universe
+        uses: actions/checkout@v4
+
+      - name: Gate on from-source bake configuration
+        id: gate
+        env:
+          SOURCE_BAKE_ENABLED: ${{ vars.UE_ENGINE_SOURCE_BAKE_ENABLED }}
+          PUBLISH_VAR: ${{ vars.UE_ENGINE_PUBLISH }}
+          DOCKER_USER: ${{ vars.DOCKER_USER }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+          WANT_PUBLISH: ${{ inputs.publish_ue_engine }}
+        run: |
+          set -euo pipefail
+          missing=()
+          if [[ "${SOURCE_BAKE_ENABLED}" != "true" ]]; then
+            missing+=("vars.UE_ENGINE_SOURCE_BAKE_ENABLED=true")
+          fi
+          if [[ "${WANT_PUBLISH}" == "true" ]]; then
+            if [[ "${PUBLISH_VAR}" != "true" ]]; then
+              missing+=("vars.UE_ENGINE_PUBLISH=true")
+            fi
+            if [[ -z "${DOCKER_USER}" ]]; then
+              missing+=("vars.DOCKER_USER")
+            fi
+            if [[ -z "${DOCKER_PAT}" ]]; then
+              missing+=("secrets.DOCKER_PAT")
+            fi
+          fi
+          if ((${#missing[@]} > 0)); then
+            {
+              echo "## Blocked: UE from-source bake missing configuration"
+              echo
+              echo "Add these on the open_universe repo (Settings → Secrets/Variables), then re-run:"
+              for m in "${missing[@]}"; do echo "- \`${m}\`"; done
+              echo
+              echo "Optional for private git remotes: \`secrets.UE_GIT_USERNAME\` / \`secrets.UE_GIT_PASSWORD\`."
+              echo "Default remote is public \`Dubie101/UnrealEngine\` (empty git secrets OK)."
+              echo "EULA: Engine Tools images must stay **private**. Do not publish to Unreal/Epic orgs."
+              echo "This job needs a large self-hosted runner; github-hosted is usually insufficient."
+              echo "Full checklist: \`docker/UE_ENGINE_IMAGE.md\` path D."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::UE from-source bake blocked — missing: ${missing[*]}"
+            exit 1
+          fi
+          echo "gate=ok" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Installed Build from source
+        env:
+          UE_GIT_USERNAME: ${{ secrets.UE_GIT_USERNAME }}
+          UE_GIT_PASSWORD: ${{ secrets.UE_GIT_PASSWORD }}
+          GIT_REPO: ${{ vars.UE_ENGINE_GIT_REPO }}
+          GIT_BRANCH: ${{ vars.UE_ENGINE_GIT_BRANCH }}
+        run: |
+          set -euo pipefail
+          export TAG=ou:ue-engine-source
+          if [[ -n "${GIT_REPO}" ]]; then
+            export GIT_REPO
+          fi
+          if [[ -n "${GIT_BRANCH}" ]]; then
+            export GIT_BRANCH
+          fi
+          # Secrets are optional for the public Dubie101 remote; script writes empty files if unset.
+          ./docker/bake-ue-engine-from-source.sh
+
+      - name: Login to private registry
+        if: ${{ inputs.publish_ue_engine }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
+          username: ${{ vars.DOCKER_USER }}
+          password: ${{ secrets.DOCKER_PAT }}
+
+      - name: Push private from-source ue-engine image
+        if: ${{ inputs.publish_ue_engine }}
+        env:
+          REGISTRY: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
+          IMAGE: ${{ vars.DOCKER_IMAGE }}
+          USER: ${{ vars.DOCKER_USER }}
+        run: |
+          set -euo pipefail
+          image="${IMAGE:-${USER}/ou-ue-engine}"
+          if [[ "${REGISTRY}" != "docker.io" ]]; then
+            remote="${REGISTRY}/${image}:ue-engine-source"
+          else
+            remote="${image}:ue-engine-source"
+          fi
+          case "${remote}" in
+            *unrealengine*|*epicgames*)
+              echo "::error::Refusing to push to Unreal/Epic org namespace: ${remote}"
+              exit 1
+              ;;
+          esac
+          echo "Pushing ${remote} (must be a PRIVATE repository you control — EULA)"
+          docker tag ou:ue-engine-source "${remote}"
           docker push "${remote}"

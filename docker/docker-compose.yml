@@ -31,22 +31,24 @@ services:
       - ../Packages:/workspace/Packages
     command: ["bash", "/workspace/tools/cook_game.sh"]
 
-  # Optional: use a previously baked [REDACTED]se:ue-engine / ue-engine-project image.
-  # Build with docker/bake-ue-engine.sh first (private / licensee-only).
+  # Optional: use a previously baked engine image (private / licensee-only).
+  # Path A/B: ./docker/bake-ue-engine.sh → local ue-engine-project tag (UE_ROOT=/opt/unreal-engine)
+  # Path D:   ./docker/bake-ue-engine-from-source.sh → ou:ue-engine-source
+  #           (UE_ROOT=/home/ue4/UnrealEngine — set OU_UE_ROOT if using that image)
   open-universe-baked:
     profiles: ["baked"]
-    image: ${OU_UE_ENGINE_IMAGE:-[REDACTED]se:ue-engine-project}
+    image: ${OU_UE_ENGINE_IMAGE:-ou:ue-engine-project}
     environment:
-      UE_ROOT: /opt/unreal-engine
+      UE_ROOT: ${OU_UE_ROOT:-/opt/unreal-engine}
       UE_TARGET: open_universeEditor
       UE_PLATFORM: Linux
       UE_CONFIG: Development
 
   open-universe-cook-baked:
     profiles: ["cook-baked"]
-    image: ${OU_UE_ENGINE_IMAGE:-[REDACTED]se:ue-engine-project}
+    image: ${OU_UE_ENGINE_IMAGE:-ou:ue-engine-project}
     environment:
-      UE_ROOT: /opt/unreal-engine
+      UE_ROOT: ${OU_UE_ROOT:-/opt/unreal-engine}
       UE_PLATFORM: Linux
       UE_CONFIG: Development
       OU_COOK_MODE: ${OU_COOK_MODE:-package}
@@ -56,6 +58,16 @@ services:
       - ../Packages:/workspace/Packages
     working_dir: /workspace
     command: ["bash", "/workspace/tools/cook_game.sh"]
+
+  # Path D Installed Build image alone (no project copy). Build with
+  # docker/bake-ue-engine-from-source.sh first.
+  open-universe-engine-source:
+    profiles: ["engine-source"]
+    image: ${OU_UE_ENGINE_SOURCE_IMAGE:-ou:ue-engine-source}
+    environment:
+      UE_ROOT: /home/ue4/UnrealEngine
+    working_dir: /home/ue4/UnrealEngine
+    command: ["bash"]
 
 default:
   image: docker:24-dind
