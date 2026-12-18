@@ -1,5 +1,6 @@
 #include "Logic/OULogic.h"
 #include "Logic/OUExperiment.h"
+#include "Logic/OUInteract.h"
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
@@ -517,6 +518,50 @@ void TestExperimentRecipes()
     Expect(OUExperiment::DescribeCapabilities(Capabilities).find("not tech-tree") != std::string::npos, "capability description rejects tech-tree framing");
 }
 
+void TestInteractionPrompts()
+{
+    OUInteract::SessionHints Hints;
+    OUInteract::FocusTile Focus;
+    Focus.bValid = true;
+    Focus.X = 1;
+    Focus.Y = 2;
+
+    OUInteract::PromptFrame Explore = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(Explore.CurrentMode == OUInteract::Mode::Explore, "idle mode is explore");
+    Expect(Explore.Banner.find("INTERACT") != std::string::npos, "explore banner names interact");
+    Expect(Explore.Focus.find("x1/y2") != std::string::npos, "focus names underfoot tile");
+    Expect(Explore.Hints.find("F ask") != std::string::npos, "explore hints include ask");
+    Expect(!Explore.bShowAuthorizeKeys, "explore does not show authorize chips");
+
+    Hints.bHasPendingProposal = true;
+    Hints.PendingKind = "DeployPhysicsProbe";
+    Hints.PendingSummary = "Drop a Chaos probe onto the twin mesh.";
+    OUInteract::PromptFrame Proposal = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(Proposal.CurrentMode == OUInteract::Mode::Proposal, "pending proposal switches mode");
+    Expect(Proposal.bShowAuthorizeKeys, "proposal shows authorize keys");
+    Expect(Proposal.Primary.find("DeployPhysicsProbe") != std::string::npos, "proposal primary names kind");
+    Expect(Proposal.Hints.find("E authorize") != std::string::npos, "proposal hints include E");
+    Expect(Proposal.Hints.find("X deny") != std::string::npos, "proposal hints include X");
+
+    Hints.bHasPendingProposal = false;
+    Hints.bAssistantPresent = false;
+    OUInteract::PromptFrame Dismissed = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(Dismissed.CurrentMode == OUInteract::Mode::Dismissed, "dismissed mode");
+    Expect(Dismissed.Hints.find("V recall") != std::string::npos, "dismissed hints recall");
+
+    OUInteract::FeedbackEvent Feedback;
+    Feedback.Kind = "Authorized";
+    Feedback.Text = "Probe deploy recorded.";
+    Feedback.bPositive = true;
+    Hints.bAssistantPresent = true;
+    OUInteract::PromptFrame WithFeedback = OUInteract::BuildPrompt(Hints, Focus, &Feedback);
+    Expect(WithFeedback.bHasFeedback, "feedback attaches to frame");
+    const std::string Text = OUInteract::FormatPromptText(WithFeedback);
+    Expect(Text.find("INTERACTION PROMPT") != std::string::npos, "formatted prompt has header");
+    Expect(Text.find("Authorized") != std::string::npos, "formatted prompt includes feedback kind");
+    Expect(OUInteract::ClaimLimit().find("not a score") != std::string::npos, "claim limit rejects score framing");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -561,6 +606,7 @@ int RunUnitTests()
     TestExperimentRecipes();
     TestScanLayers();
     TestCommunityPacks();
+    TestInteractionPrompts();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

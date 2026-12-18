@@ -103,6 +103,15 @@ Source/open_universe/Logic/OUExperiment.h,29,Empty means no prior method capabil
 Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the survey campaign. Not a tech tree.
 Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
 Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
+Source/open_universe/Logic/OUInteract.cpp,68,namespace
+Source/open_universe/Logic/OUInteract.cpp,205,namespace OUInteract
+Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
+Source/open_universe/Logic/OUInteract.h,4,"Builds context-sensitive affordances (authorize/deny, ask, journal, save) from"
+Source/open_universe/Logic/OUInteract.h,5,session hints and the tile underfoot. Unreal-free so the same text is tested
+Source/open_universe/Logic/OUInteract.h,6,"without the engine. This is player UX guidance, not a score and not authority."
+Source/open_universe/Logic/OUInteract.h,75,Build a single HUD/console interaction frame from session state + underfoot tile.
+Source/open_universe/Logic/OUInteract.h,81,Compact multi-line text for console / portable tests.
+Source/open_universe/Logic/OUInteract.h,86,namespace OUInteract
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -180,12 +189,15 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,278,namespace OUSurveyConsolePrivate
-Source/open_universe/OUSurveyGameMode.cpp,54,namespace
-Source/open_universe/OUSurveyGameMode.h,54,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,58,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,74,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,78,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyConsole.cpp,299,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyGameMode.cpp,55,namespace
+Source/open_universe/OUSurveyGameMode.h,54,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,58,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,62,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,78,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,82,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,110,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"

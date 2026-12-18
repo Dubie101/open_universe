@@ -25,4 +25,5 @@ private:
     void ToggleAudit();
     void ToggleJournal();
     void RequestReport();
+    void PersistSession();
 };

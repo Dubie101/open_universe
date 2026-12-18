@@ -59,3 +59,40 @@ struct FOUMinimapTile
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bCurrent = false;
 };
+
+/** Context-sensitive interaction prompt for the survey HUD (record guidance, not a score). */
+USTRUCT(BlueprintType)
+struct FOUInteractionPrompt
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Mode;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Banner;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Primary;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Focus;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Hints;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bShowAuthorizeKeys = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bHasFeedback = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString FeedbackKind;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString FeedbackText;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bFeedbackPositive = true;
+};

@@ -21,17 +21,21 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | T | Show or hide the audit tail |
 | J | Show or hide the field journal (facilities / hypotheses / parts / recipes) |
 | R | Ask for a field report proposal |
+| P | Save the survey catalog under `Saved/Sessions/` (and committed parts under `Saved/Parts/`) |
 | Console `ou.Challenge <reason>` | Challenge with custom text |
 | Console `ou.RunRulesDemo` | Run the portable rules demo. Does not change the live survey. |
-| Console `ou.SaveSession` | Write the survey catalog under `Saved/Sessions/` and committed parts under `Saved/Parts/` |
+| Console `ou.SaveSession` | Same as P — write the survey catalog under `Saved/Sessions/` and committed parts under `Saved/Parts/` |
 | Console `ou.LoadSession` | Restore the newest catalog under `Saved/Sessions/` into the live session |
 | Console `ou.ShowProgress` | Print lifecycle / progress status to the log |
+| Console `ou.ShowInteract` | Print the context-sensitive interaction prompt (focus tile, keys, feedback) |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
 | Console `ou.ListScanLayers` | List base-layer tiles and higher-quality detail overlays |
 | Console `ou.ExportCommunityPack` | Write a shareable scan-detail pack under `Saved/CommunityPacks/` |
 | Console `ou.ImportCommunityPack` | Stage the newest pack under `Saved/CommunityPacks/` for authorize-gated merge |
+
+The bottom HUD is a context-sensitive **interaction prompt**, not a static key dump. When a proposal is waiting, it highlights **E authorize** / **X deny**. Otherwise it shows the tile underfoot and the next useful keys (ask, report, journal, save). Short feedback toasts appear after observe / authorize / deny / challenge / save. Prompts guide input; they are not a score and not physical validation.
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
@@ -65,6 +69,7 @@ Implemented:
 - Portable rules engine in `Source/open_universe/Logic/`, shared by the game and by `tools/test_survey_session.cpp`.
 - Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
+- Portable interaction prompts (`OUInteract`) with context-sensitive HUD affordances, underfoot focus line, authorize key chips, and outcome feedback toasts; `P` saves the catalog; `ou.ShowInteract` dumps the prompt.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
 - Portable community scan-detail packs (`OUCommunityPack`) with `ou.ExportCommunityPack` / `ou.ImportCommunityPack` and authorize-gated `MergeCommunityPack`.

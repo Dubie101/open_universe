@@ -53,11 +53,58 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("SESSION"), FLinearColor(0.58f, 0.74f, 0.66f), 36.f, 288.f, Small, 1.f, false);
     DrawWrapped(Small, Mode ? Mode->GetStatusText() : TEXT("Session not open."), 36.f, 312.f, 398.f, FLinearColor(0.84f, 0.88f, 0.84f), 1.f, 12);
 
-    DrawPanel(20.f, Height - 128.f, Width - 40.f, 108.f, FLinearColor(0.07f, 0.06f, 0.025f, 0.84f));
-    DrawText(TEXT("PROPOSAL"), FLinearColor(0.93f, 0.78f, 0.32f), 36.f, Height - 116.f, Small, 1.f, false);
-    DrawWrapped(Font, Mode ? Mode->GetProposalPrompt() : TEXT("No proposal waiting."), 36.f, Height - 94.f, Width - 72.f, FLinearColor(0.96f, 0.94f, 0.84f), 0.9f, 2);
-    DrawText(TEXT("WASD move   Mouse look   Shift hold fly   Space up/jump   Ctrl down"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 46.f, Small, 0.9f, false);
-    DrawText(TEXT("E authorize   X deny   F ask   C challenge   V dismiss   T audit   J journal   R report"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 28.f, Small, 0.9f, false);
+    FOUInteractionPrompt Prompt;
+    if (Mode)
+    {
+        Mode->GetInteractionPrompt(Prompt);
+    }
+    else
+    {
+        Prompt.Banner = TEXT("INTERACT");
+        Prompt.Primary = TEXT("Survey session is not open.");
+        Prompt.Focus = TEXT("Focus: unavailable");
+        Prompt.Hints = TEXT("WASD move");
+    }
+
+    const float InteractHeight = Prompt.bShowAuthorizeKeys ? 148.f : 128.f;
+    const float InteractY = Height - InteractHeight - 12.f;
+    const FLinearColor InteractPanel = Prompt.bShowAuthorizeKeys
+        ? FLinearColor(0.12f, 0.09f, 0.02f, 0.9f)
+        : FLinearColor(0.07f, 0.06f, 0.025f, 0.84f);
+    DrawPanel(20.f, InteractY, Width - 40.f, InteractHeight, InteractPanel);
+
+    DrawText(Prompt.Banner, Prompt.bShowAuthorizeKeys
+        ? FLinearColor(0.93f, 0.78f, 0.32f)
+        : FLinearColor(0.7f, 0.82f, 0.74f), 36.f, InteractY + 10.f, Small, 1.f, false);
+    DrawWrapped(Font, Prompt.Primary, 36.f, InteractY + 32.f, Width - 72.f, FLinearColor(0.96f, 0.94f, 0.84f), 0.9f, 2);
+    DrawWrapped(Small, Prompt.Focus, 36.f, InteractY + 72.f, Width - 72.f, FLinearColor(0.72f, 0.78f, 0.7f), 0.9f, 1);
+
+    if (Prompt.bShowAuthorizeKeys)
+    {
+        DrawKeyChip(36.f, InteractY + 96.f, TEXT("E"), TEXT("authorize"), FLinearColor(0.28f, 0.55f, 0.32f, 0.95f));
+        DrawKeyChip(170.f, InteractY + 96.f, TEXT("X"), TEXT("deny"), FLinearColor(0.55f, 0.28f, 0.24f, 0.95f));
+        DrawText(TEXT("F ask   C challenge"), FLinearColor(0.74f, 0.75f, 0.66f), 320.f, InteractY + 104.f, Small, 0.9f, false);
+    }
+    else
+    {
+        DrawWrapped(Small, Prompt.Hints, 36.f, InteractY + 94.f, Width - 72.f, FLinearColor(0.74f, 0.75f, 0.66f), 0.9f, 1);
+        DrawText(TEXT("WASD move   Mouse look   Shift fly   Space up   Ctrl down"), FLinearColor(0.58f, 0.6f, 0.54f), 36.f, InteractY + 112.f, Small, 0.85f, false);
+    }
+
+    if (Prompt.bHasFeedback)
+    {
+        const float ToastWidth = FMath::Clamp(Width - 80.f, 280.f, 720.f);
+        const float ToastX = (Width - ToastWidth) * 0.5f;
+        const float ToastY = InteractY - 56.f;
+        const FLinearColor ToastColor = Prompt.bFeedbackPositive
+            ? FLinearColor(0.08f, 0.22f, 0.14f, 0.92f)
+            : FLinearColor(0.24f, 0.12f, 0.08f, 0.92f);
+        DrawPanel(ToastX, ToastY, ToastWidth, 44.f, ToastColor);
+        DrawText(Prompt.FeedbackKind, Prompt.bFeedbackPositive
+            ? FLinearColor(0.7f, 0.92f, 0.74f)
+            : FLinearColor(0.95f, 0.78f, 0.62f), ToastX + 14.f, ToastY + 6.f, Small, 1.f, false);
+        DrawWrapped(Small, Prompt.FeedbackText, ToastX + 14.f, ToastY + 22.f, ToastWidth - 28.f, FLinearColor(0.92f, 0.94f, 0.9f), 0.9f, 1);
+    }
 
     DrawRect(FLinearColor(0.92f, 0.9f, 0.78f, 0.85f), Width * 0.5f - 2.f, Height * 0.5f - 2.f, 4.f, 4.f);
 
@@ -120,7 +167,7 @@ void AOUSurveyHUD::DrawHUD()
     {
         const float JournalX = Width - 430.f;
         const float JournalY = 246.f;
-        DrawPanel(JournalX, JournalY, 412.f, FMath::Min(340.f, Height - JournalY - 140.f), FLinearColor(0.02f, 0.03f, 0.035f, 0.9f));
+        DrawPanel(JournalX, JournalY, 412.f, FMath::Min(340.f, Height - JournalY - 160.f), FLinearColor(0.02f, 0.03f, 0.035f, 0.9f));
         DrawText(TEXT("FIELD JOURNAL"), FLinearColor(0.62f, 0.78f, 0.84f), JournalX + 16.f, JournalY + 10.f, Small, 1.f, false);
         DrawText(TEXT("record, not a score"), FLinearColor(0.55f, 0.62f, 0.58f), JournalX + 150.f, JournalY + 10.f, Small, 1.f, false);
         DrawWrapped(
@@ -156,6 +203,13 @@ void AOUSurveyHUD::DrawHUD()
 void AOUSurveyHUD::DrawPanel(float X, float Y, float Width, float Height, const FLinearColor& Color)
 {
     DrawRect(Color, X, Y, Width, Height);
+}
+
+void AOUSurveyHUD::DrawKeyChip(float X, float Y, const FString& Key, const FString& Label, const FLinearColor& Color)
+{
+    DrawRect(Color, X, Y, 28.f, 28.f);
+    DrawText(Key, FLinearColor(0.98f, 0.98f, 0.94f), X + 8.f, Y + 5.f, GEngine ? GEngine->GetMediumFont() : nullptr, 1.f, false);
+    DrawText(Label, FLinearColor(0.9f, 0.9f, 0.82f), X + 36.f, Y + 6.f, GEngine ? GEngine->GetSmallFont() : nullptr, 1.f, false);
 }
 
 float AOUSurveyHUD::DrawWrapped(UFont* Font, const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale, int32 MaxLines)
