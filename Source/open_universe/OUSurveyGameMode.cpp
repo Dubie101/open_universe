@@ -1,5 +1,6 @@
 #include "OUSurveyGameMode.h"
 
+#include "Logic/OUInteract.h"
 #include "OUAvatarAssistant.h"
 #include "OUExplorerPawn.h"
 #include "OUExplorerPlayerController.h"
@@ -95,6 +96,7 @@ void AOUSurveyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
     {
         World->GetTimerManager().ClearTimer(SpeechTimer);
         World->GetTimerManager().ClearTimer(ObserveTimer);
+        World->GetTimerManager().ClearTimer(FeedbackTimer);
     }
     Super::EndPlay(EndPlayReason);
 }
@@ -259,6 +261,20 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
     const OULogic::TileRecord* Record = SessionState->Session.FindTile(X, Y, 0);
     const bool bAnomaly = Record && Record->InterpretationData.bAnomalyCandidate;
     SurveyWorld->NotifyTileObserved(X, Y, Obs.SampleCount > 0, bAnomaly, bCalibration);
+    if (Obs.SampleCount > 0)
+    {
+        PushFeedback(
+            TEXT("Observed"),
+            FString::Printf(TEXT("Tile x%d/y%d recorded. Samples stay separate from interpretations."), X, Y),
+            true);
+    }
+    else
+    {
+        PushFeedback(
+            TEXT("Observed"),
+            FString::Printf(TEXT("Tile x%d/y%d noted with missing samples — not turned into a zero."), X, Y),
+            false);
+    }
 }
 
 void AOUSurveyGameMode::ObserveCurrentTile()
@@ -282,8 +298,13 @@ void AOUSurveyGameMode::AuthorizePending()
     EnqueueSpeech(ToSpeech(Decision.Lines), true);
     if (!Decision.Token.bValid)
     {
+        PushFeedback(TEXT("Authorize"), TEXT("Nothing waiting to authorize."), false);
         return;
     }
+    PushFeedback(
+        TEXT("Authorized"),
+        FString::Printf(TEXT("%s — executing with a single-use token."), UTF8_TO_TCHAR(OULogic::ToString(Decision.Token.Kind))),
+        true);
 
     FString Outcome = TEXT("No survey world is available.");
     bool bSucceeded = false;
@@ -354,6 +375,10 @@ void AOUSurveyGameMode::AuthorizePending()
         }
     }
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteExecuted(Decision.Token, FStringToUtf8(Outcome), bSucceeded)), true);
+    PushFeedback(
+        bSucceeded ? TEXT("Executed") : TEXT("Execute failed"),
+        Outcome.Left(160),
+        bSucceeded);
 
     if (bSucceeded
         && (Decision.Token.Kind == OULogic::ProposalKind::EstablishFieldFacility
@@ -376,13 +401,21 @@ void AOUSurveyGameMode::AuthorizePending()
 void AOUSurveyGameMode::DenyPending()
 {
     EnsureSession();
+    if (SessionState->Session.Pending() == nullptr)
+    {
+        PushFeedback(TEXT("Deny"), TEXT("Nothing waiting to deny."), false);
+        return;
+    }
+    const FString DeniedKind = Utf8ToFString(OULogic::ToString(SessionState->Session.Pending()->Kind));
     EnqueueSpeech(ToSpeech(SessionState->Session.Deny()), true);
+    PushFeedback(TEXT("Denied"), FString::Printf(TEXT("%s will not run."), *DeniedKind), false);
 }
 
 void AOUSurveyGameMode::ChallengeCurrent(const FString& Reason)
 {
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.Challenge(FStringToUtf8(Reason))), true);
+    PushFeedback(TEXT("Challenge"), TEXT("Dissent recorded. Samples and the original interpretation stay."), true);
 }
 
 void AOUSurveyGameMode::ToggleAvatar()
@@ -418,6 +451,43 @@ void AOUSurveyGameMode::RequestFieldReport()
 {
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.RequestReport()), true);
+    if (SessionState->Session.Pending() != nullptr
+        && SessionState->Session.Pending()->Kind == OULogic::ProposalKind::FileFieldReport)
+    {
+        PushFeedback(TEXT("Report"), TEXT("Field-report proposal waiting — E authorize or X deny."), true);
+    }
+}
+
+void AOUSurveyGameMode::PersistSessionFromInput()
+{
+    FString Path;
+    FString Result;
+    const bool bOk = PersistSessionCatalog(Path, Result);
+    PushFeedback(bOk ? TEXT("Saved") : TEXT("Save failed"), Result.Left(160), bOk);
+}
+
+void AOUSurveyGameMode::PushFeedback(const FString& Kind, const FString& Text, bool bPositive)
+{
+    bHasFeedback = true;
+    bFeedbackPositive = bPositive;
+    FeedbackKind = Kind;
+    FeedbackText = Text;
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(
+            FeedbackTimer,
+            this,
+            &AOUSurveyGameMode::ClearFeedback,
+            4.0f,
+            false);
+    }
+}
+
+void AOUSurveyGameMode::ClearFeedback()
+{
+    bHasFeedback = false;
+    FeedbackKind.Empty();
+    FeedbackText.Empty();
 }
 
 bool AOUSurveyGameMode::PersistSessionCatalog(FString& OutPath, FString& OutResult)
@@ -690,12 +760,115 @@ FString AOUSurveyGameMode::GetSpeechProgress() const
 
 FString AOUSurveyGameMode::GetProposalPrompt() const
 {
-    if (SessionState == nullptr || SessionState->Session.Pending() == nullptr)
+    FOUInteractionPrompt Prompt;
+    GetInteractionPrompt(Prompt);
+    if (Prompt.bShowAuthorizeKeys)
     {
-        return TEXT("No proposal waiting.");
+        return FString::Printf(TEXT("%s  E authorize    X deny"), *Prompt.Primary);
     }
-    const OULogic::Proposal* Pending = SessionState->Session.Pending();
-    return FString::Printf(TEXT("%s  E authorize    X deny"), *Utf8ToFString(Pending->Summary));
+    return Prompt.Primary;
+}
+
+void AOUSurveyGameMode::GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) const
+{
+    OutPrompt = FOUInteractionPrompt();
+    OUInteract::SessionHints Hints;
+    OUInteract::FocusTile Focus;
+    if (SessionState)
+    {
+        const OULogic::Progress Progress = SessionState->Session.GetProgress();
+        Hints.bAssistantPresent = SessionState->Session.IsPresent();
+        Hints.bHasOpenToken = SessionState->Session.HasOpenToken();
+        Hints.MeasuredTiles = Progress.TilesMeasured;
+        Hints.TargetMeasuredTiles = OULogic::SurveySession::TargetMeasuredTiles;
+        Hints.bCanRequestReport = Progress.bReadyForReport;
+        Hints.bJournalHasRecords =
+            !SessionState->Session.Facilities().empty()
+            || !SessionState->Session.Hypotheses().empty()
+            || !SessionState->Session.CommittedParts().empty()
+            || !SessionState->Session.ExperimentRuns().empty()
+            || !SessionState->Session.ScanLayers().empty();
+        Hints.bCatalogDirty = Progress.TilesMeasured > 0 || Hints.bJournalHasRecords;
+        if (const OULogic::Proposal* Pending = SessionState->Session.Pending())
+        {
+            Hints.bHasPendingProposal = true;
+            Hints.PendingKind = OULogic::ToString(Pending->Kind);
+            Hints.PendingSummary = Pending->Summary;
+        }
+    }
+    if (bHasCurrentTile)
+    {
+        Focus.bValid = true;
+        Focus.X = CurrentTileX;
+        Focus.Y = CurrentTileY;
+        if (SurveyWorld)
+        {
+            TArray<FOUMinimapTile> Tiles;
+            SurveyWorld->GetMinimapTiles(Tiles);
+            for (const FOUMinimapTile& Tile : Tiles)
+            {
+                if (Tile.X == CurrentTileX && Tile.Y == CurrentTileY)
+                {
+                    Focus.bObserved = Tile.bObserved;
+                    Focus.bMeasured = Tile.bMeasured;
+                    Focus.bAnomaly = Tile.bAnomaly;
+                    Focus.bHarness = Tile.bHarnessArtifact;
+                    break;
+                }
+            }
+        }
+        if (SessionState)
+        {
+            if (const OULogic::TileRecord* Record = SessionState->Session.FindTile(CurrentTileX, CurrentTileY, 0))
+            {
+                Focus.bObserved = true;
+                Focus.bMeasured = Record->ObservationData.SampleCount > 0;
+                Focus.bAnomaly = Record->InterpretationData.bAnomalyCandidate;
+                Focus.bHarness = Record->ObservationData.bHarnessArtifact;
+            }
+        }
+    }
+
+    OUInteract::FeedbackEvent Feedback;
+    const OUInteract::FeedbackEvent* FeedbackPtr = nullptr;
+    if (bHasFeedback)
+    {
+        Feedback.Kind = FStringToUtf8(FeedbackKind);
+        Feedback.Text = FStringToUtf8(FeedbackText);
+        Feedback.bPositive = bFeedbackPositive;
+        FeedbackPtr = &Feedback;
+    }
+
+    const OUInteract::PromptFrame Frame = OUInteract::BuildPrompt(Hints, Focus, FeedbackPtr);
+    OutPrompt.Mode = Utf8ToFString(OUInteract::ToString(Frame.CurrentMode));
+    OutPrompt.Banner = Utf8ToFString(Frame.Banner);
+    OutPrompt.Primary = Utf8ToFString(Frame.Primary);
+    OutPrompt.Focus = Utf8ToFString(Frame.Focus);
+    OutPrompt.Hints = Utf8ToFString(Frame.Hints);
+    OutPrompt.bShowAuthorizeKeys = Frame.bShowAuthorizeKeys;
+    OutPrompt.bHasFeedback = Frame.bHasFeedback;
+    OutPrompt.FeedbackKind = Utf8ToFString(Frame.Feedback.Kind);
+    OutPrompt.FeedbackText = Utf8ToFString(Frame.Feedback.Text);
+    OutPrompt.bFeedbackPositive = Frame.Feedback.bPositive;
+}
+
+FString AOUSurveyGameMode::GetInteractionPromptText() const
+{
+    FOUInteractionPrompt Prompt;
+    GetInteractionPrompt(Prompt);
+    FString Text = FString::Printf(
+        TEXT("INTERACTION PROMPT\nMode: %s\n%s\n%s\n%s\nKeys: %s\n"),
+        *Prompt.Mode,
+        *Prompt.Banner,
+        *Prompt.Primary,
+        *Prompt.Focus,
+        *Prompt.Hints);
+    if (Prompt.bHasFeedback)
+    {
+        Text += FString::Printf(TEXT("Feedback (%s): %s\n"), *Prompt.FeedbackKind, *Prompt.FeedbackText);
+    }
+    Text += Utf8ToFString(OUInteract::ClaimLimit());
+    return Text;
 }
 
 FString AOUSurveyGameMode::GetStatusText() const

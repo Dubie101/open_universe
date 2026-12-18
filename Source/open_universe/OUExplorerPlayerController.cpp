@@ -24,6 +24,7 @@ void AOUExplorerPlayerController::SetupInputComponent()
     InputComponent->BindAction(TEXT("ToggleAudit"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleAudit);
     InputComponent->BindAction(TEXT("ToggleJournal"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleJournal);
     InputComponent->BindAction(TEXT("RequestReport"), IE_Pressed, this, &AOUExplorerPlayerController::RequestReport);
+    InputComponent->BindAction(TEXT("PersistSession"), IE_Pressed, this, &AOUExplorerPlayerController::PersistSession);
 }
 
 AOUSurveyGameMode* AOUExplorerPlayerController::GetSurveyMode() const
@@ -92,5 +93,13 @@ void AOUExplorerPlayerController::RequestReport()
     if (AOUSurveyGameMode* Mode = GetSurveyMode())
     {
         Mode->RequestFieldReport();
+    }
+}
+
+void AOUExplorerPlayerController::PersistSession()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->PersistSessionFromInput();
     }
 }

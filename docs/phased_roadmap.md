@@ -86,7 +86,20 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Socket mount record `MountPartOnFacility`.
 - World markers / session + catalog records — not a full construction sim.
 
-## Phase 5 — Continuous authorize-before-act
+## Phase 5 — Player interactivity (slice)
+
+**Implemented**
+
+- Portable `OUInteract` builds context-sensitive prompts from session hints + tile underfoot.
+- Survey HUD interaction strip: authorize/deny key chips when a proposal waits; otherwise focus + next-loop keys.
+- Brief feedback toasts after observe / authorize / deny / challenge / catalog save.
+- `P` / `PersistSession` saves the catalog (same as `ou.SaveSession`); console `ou.ShowInteract`.
+
+**Not claimed**
+
+- Not a full UMG interaction menu, not radial wheels, not multiplayer presence UX.
+
+## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:
 

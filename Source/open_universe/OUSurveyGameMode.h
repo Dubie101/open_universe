@@ -51,6 +51,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void RequestFieldReport();
 
+    /** Persist the portable catalog from player input (P). */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void PersistSessionFromInput();
+
     /** Write the portable session catalog + committed parts under Saved/. */
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     bool PersistSessionCatalog(FString& OutPath, FString& OutResult);
@@ -103,6 +107,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetProposalPrompt() const;
 
+    /** Context-sensitive interaction prompt + optional feedback toast for the HUD. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetInteractionPromptText() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetStatusText() const;
 
@@ -123,6 +134,8 @@ protected:
     void EnqueueSpeech(const TArray<FOUSpeechLine>& Lines, bool bJumpToNew);
     void AdvanceSpeech();
     void ObserveCurrentTile();
+    void PushFeedback(const FString& Kind, const FString& Text, bool bPositive);
+    void ClearFeedback();
 
     UPROPERTY()
     TObjectPtr<AOUSurveyWorld> SurveyWorld;
@@ -145,8 +158,13 @@ protected:
     bool bOutsideNoted = false;
     int32 CurrentTileX = 0;
     int32 CurrentTileY = 0;
+    bool bHasFeedback = false;
+    bool bFeedbackPositive = true;
+    FString FeedbackKind;
+    FString FeedbackText;
     FTimerHandle SpeechTimer;
     FTimerHandle ObserveTimer;
+    FTimerHandle FeedbackTimer;
 
     FOUSurveySessionState* SessionState = nullptr;
 };

@@ -98,6 +98,22 @@ void ShowProgressCommand()
     }
 }
 
+void ShowInteractCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowInteract needs a running survey game."));
+        return;
+    }
+    const FString Prompt = Mode->GetInteractionPromptText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Prompt);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(210, 200, 140), Prompt.Left(240));
+    }
+}
+
 void ListPartsCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -234,6 +250,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowProgress"),
         TEXT("Print the current survey progress / lifecycle status to the log."),
         FConsoleCommandDelegate::CreateStatic(&ShowProgressCommand));
+    static FAutoConsoleCommand ShowInteractConsoleCommand(
+        TEXT("ou.ShowInteract"),
+        TEXT("Print the context-sensitive interaction prompt (focus tile, keys, feedback) to the log."),
+        FConsoleCommandDelegate::CreateStatic(&ShowInteractCommand));
     static FAutoConsoleCommand ListPartsConsoleCommand(
         TEXT("ou.ListParts"),
         TEXT("List committed modular parts and socket mounts for the live survey session."),
@@ -266,6 +286,7 @@ void RegisterSurveyConsole()
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
     (void)ShowProgressConsoleCommand;
+    (void)ShowInteractConsoleCommand;
     (void)ListPartsConsoleCommand;
     (void)ListRecipesConsoleCommand;
     (void)ShowJournalConsoleCommand;
