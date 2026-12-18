@@ -1,5 +1,6 @@
 #include "OUSurveyGameMode.h"
 
+#include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUInteract.h"
 #include "OUAvatarAssistant.h"
@@ -8,10 +9,12 @@
 #include "OUExplorerPlayerController.h"
 #include "OUPhysicsProbe.h"
 #include "OUSurveyBridge.h"
+#include "OUSurveyCraft.h"
 #include "OUSurveyHUD.h"
 #include "OUSurveyWorld.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFile.h"
@@ -132,6 +135,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -229,6 +233,7 @@ void AOUSurveyGameMode::NotifyExplorerReady(APawn* InExplorer)
             Avatar->SetLeader(InExplorer);
         }
     }
+    EnsureSurveyCraft();
 }
 
 void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
@@ -340,6 +345,187 @@ void AOUSurveyGameMode::ApplyFieldKitFromInput()
     if (SessionState && bOk)
     {
         EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), true);
+    }
+}
+
+void AOUSurveyGameMode::EnsureSurveyCraft()
+{
+    if (SurveyCraft || !GetWorld())
+    {
+        return;
+    }
+    const FVector Pad = GetRescueLocation() + FVector(280.f, -220.f, 160.f);
+    FlightGroundRefZCm = GetRescueLocation().Z;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    SurveyCraft = GetWorld()->SpawnActor<AOUSurveyCraft>(AOUSurveyCraft::StaticClass(), Pad, FRotator::ZeroRotator, Params);
+    if (SurveyCraft)
+    {
+        SurveyCraft->SetPadLocation(Pad);
+        SurveyCraft->SetStatusLabel(TEXT("Survey craft\nPress L to board\nNot a space sim"));
+    }
+}
+
+float AOUSurveyGameMode::GetCraftAltitudeMeters(const FVector& WorldCm) const
+{
+    return FMath::Max(0.f, (WorldCm.Z - FlightGroundRefZCm) * 0.01f);
+}
+
+bool AOUSurveyGameMode::IsNearSurveyCraft(const FVector& WorldCm) const
+{
+    if (!SurveyCraft)
+    {
+        return false;
+    }
+    return FVector::DistSquared(WorldCm, SurveyCraft->GetActorLocation()) <= FMath::Square(OUFlight::BoardRangeCm);
+}
+
+bool AOUSurveyGameMode::IsPilotingSurveyCraft() const
+{
+    return FlightState.bPiloting;
+}
+
+void AOUSurveyGameMode::ToggleSurveyCraftFromInput()
+{
+    FString Result;
+    const bool bOk = FlightState.bPiloting ? TryDisembarkSurveyCraft(Result) : TryBoardSurveyCraft(Result);
+    PushFeedback(TEXT("Flight"), Result.Left(160), bOk);
+    if (SessionState)
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(FStringToUtf8(Result))), true);
+    }
+}
+
+bool AOUSurveyGameMode::TryBoardSurveyCraft(FString& OutResult)
+{
+    EnsureSurveyCraft();
+    if (!SurveyCraft || !Explorer)
+    {
+        OutResult = TEXT("Survey craft is not available.");
+        return false;
+    }
+    if (FlightState.bPiloting)
+    {
+        OutResult = TEXT("Already piloting the survey craft.");
+        return false;
+    }
+    if (!IsNearSurveyCraft(Explorer->GetActorLocation()))
+    {
+        OutResult = TEXT("Move closer to the survey craft pad to board (L).");
+        return false;
+    }
+
+    APlayerController* PC = Cast<APlayerController>(Explorer->GetController());
+    if (!PC)
+    {
+        OutResult = TEXT("No player controller available to board.");
+        return false;
+    }
+
+    std::string Message;
+    if (!OUFlight::Board(FlightState, Message))
+    {
+        OutResult = Utf8ToFString(Message);
+        return false;
+    }
+
+    FlightGroundRefZCm = GetRescueLocation().Z;
+    const FVector BoardAt = SurveyCraft->GetPadLocation();
+    SurveyCraft->SetActorLocation(BoardAt);
+    Explorer->SetActorHiddenInGame(true);
+    Explorer->SetActorEnableCollision(false);
+    if (ACharacter* Character = Cast<ACharacter>(Explorer))
+    {
+        if (UCharacterMovementComponent* Move = Character->GetCharacterMovement())
+        {
+            Move->StopMovementImmediately();
+            Move->DisableMovement();
+        }
+    }
+    PC->Possess(SurveyCraft);
+    SurveyCraft->SetStatusLabel(TEXT("Survey craft\nPiloting\nNot a space sim"));
+    if (Avatar)
+    {
+        Avatar->SetLeader(SurveyCraft);
+    }
+    OutResult = Utf8ToFString(Message);
+    return true;
+}
+
+bool AOUSurveyGameMode::TryDisembarkSurveyCraft(FString& OutResult)
+{
+    if (!SurveyCraft || !Explorer)
+    {
+        OutResult = TEXT("Survey craft is not available.");
+        return false;
+    }
+    std::string Message;
+    FlightState.AltitudeMeters = GetCraftAltitudeMeters(SurveyCraft->GetActorLocation());
+    if (!OUFlight::Disembark(FlightState, Message))
+    {
+        OutResult = Utf8ToFString(Message);
+        return false;
+    }
+
+    APlayerController* PC = Cast<APlayerController>(SurveyCraft->GetController());
+    const FVector CraftLoc = SurveyCraft->GetActorLocation();
+    const FVector LandLoc(CraftLoc.X, CraftLoc.Y, FlightGroundRefZCm + 120.f);
+    SurveyCraft->SetActorLocation(SurveyCraft->GetPadLocation());
+    SurveyCraft->SetStatusLabel(TEXT("Survey craft\nPress L to board\nNot a space sim"));
+    Explorer->SetActorLocation(LandLoc);
+    Explorer->SetActorHiddenInGame(false);
+    Explorer->SetActorEnableCollision(true);
+    if (ACharacter* Character = Cast<ACharacter>(Explorer))
+    {
+        if (UCharacterMovementComponent* Move = Character->GetCharacterMovement())
+        {
+            Move->SetMovementMode(MOVE_Walking);
+        }
+    }
+    if (PC)
+    {
+        PC->Possess(Explorer);
+    }
+    if (Avatar)
+    {
+        Avatar->SetLeader(Explorer);
+    }
+    OutResult = Utf8ToFString(Message);
+    return true;
+}
+
+void AOUSurveyGameMode::NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector& WorldCm)
+{
+    if (!InCraft || InCraft != SurveyCraft)
+    {
+        return;
+    }
+
+    const float Altitude = GetCraftAltitudeMeters(WorldCm);
+    const float Thrust = InCraft->IsPiloted() ? InCraft->GetThrustMagnitude() : 0.f;
+    const float VerticalMps = InCraft->GetVerticalSpeedCmPerSec() * 0.01f;
+    std::string Message;
+    const bool bChanged = OUFlight::TickFlight(
+        FlightState,
+        GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f,
+        Altitude,
+        Thrust,
+        InCraft->IsBoosting(),
+        VerticalMps,
+        Message);
+    if (InCraft->IsPiloted())
+    {
+        InCraft->SetStatusLabel(FString::Printf(
+            TEXT("Survey craft\n%s / %s\n%.0f m  PROP %.0f"),
+            UTF8_TO_TCHAR(OUFlight::ToString(FlightState.CurrentMode)),
+            UTF8_TO_TCHAR(OUFlight::ToString(FlightState.AltitudeBand)),
+            FlightState.AltitudeMeters,
+            FlightState.Propellant));
+        NotifyExplorerMoved(WorldCm);
+        if (bChanged && !Message.empty())
+        {
+            PushFeedback(TEXT("Flight"), Utf8ToFString(Message).Left(160), true);
+        }
     }
 }
 
@@ -1197,6 +1383,11 @@ void AOUSurveyGameMode::GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) co
             || !SessionState->Session.ScanLayers().empty();
         Hints.bCatalogDirty = Progress.TilesMeasured > 0 || Hints.bJournalHasRecords;
         Hints.bVitalsImpaired = ExplorerVitals.Hp < ExplorerVitals.MaxHp;
+        Hints.bPilotingCraft = FlightState.bPiloting;
+        if (!FlightState.bPiloting && Explorer)
+        {
+            Hints.bNearSurveyCraft = IsNearSurveyCraft(Explorer->GetActorLocation());
+        }
         if (const OULogic::Proposal* Pending = SessionState->Session.Pending())
         {
             Hints.bHasPendingProposal = true;
@@ -1207,6 +1398,11 @@ void AOUSurveyGameMode::GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) co
     else
     {
         Hints.bVitalsImpaired = ExplorerVitals.Hp < ExplorerVitals.MaxHp;
+        Hints.bPilotingCraft = FlightState.bPiloting;
+        if (!FlightState.bPiloting && Explorer)
+        {
+            Hints.bNearSurveyCraft = IsNearSurveyCraft(Explorer->GetActorLocation());
+        }
     }
     if (bHasCurrentTile)
     {
@@ -1293,6 +1489,8 @@ FString AOUSurveyGameMode::GetStatusText() const
     FString Status = Utf8ToFString(SessionState->Session.ProgressText());
     Status += TEXT("\n");
     Status += Utf8ToFString(OUHealth::FormatHudLine(ExplorerVitals));
+    Status += TEXT("\n");
+    Status += Utf8ToFString(OUFlight::FormatHudLine(FlightState));
     if (SurveyWorld)
     {
         Status += TEXT("\n");
@@ -1325,6 +1523,28 @@ void AOUSurveyGameMode::GetVitalsSnapshot(FOUVitalsSnapshot& OutVitals) const
 FString AOUSurveyGameMode::GetVitalsStatusText() const
 {
     return Utf8ToFString(OUHealth::FormatStatusText(ExplorerVitals));
+}
+
+void AOUSurveyGameMode::GetFlightSnapshot(FOUFlightSnapshot& OutFlight) const
+{
+    OutFlight = FOUFlightSnapshot();
+    OutFlight.Mode = UTF8_TO_TCHAR(OUFlight::ToString(FlightState.CurrentMode));
+    OutFlight.Band = UTF8_TO_TCHAR(OUFlight::ToString(FlightState.AltitudeBand));
+    OutFlight.AltitudeMeters = FlightState.AltitudeMeters;
+    OutFlight.Propellant = FlightState.Propellant;
+    OutFlight.MaxPropellant = FlightState.MaxPropellant;
+    OutFlight.PropellantFraction = FlightState.MaxPropellant > 0.f
+        ? FMath::Clamp(FlightState.Propellant / FlightState.MaxPropellant, 0.f, 1.f)
+        : 0.f;
+    OutFlight.ThrustFraction = FMath::Clamp(FlightState.ThrustInput, 0.f, 1.f);
+    OutFlight.HudLine = Utf8ToFString(OUFlight::FormatHudLine(FlightState));
+    OutFlight.bPiloting = FlightState.bPiloting;
+    OutFlight.bBoosting = FlightState.bBoosting;
+}
+
+FString AOUSurveyGameMode::GetFlightStatusText() const
+{
+    return Utf8ToFString(OUFlight::FormatStatusText(FlightState));
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

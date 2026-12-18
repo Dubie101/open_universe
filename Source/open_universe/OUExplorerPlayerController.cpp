@@ -34,6 +34,7 @@ void AOUExplorerPlayerController::SetupInputComponent()
     InputComponent->BindAction(TEXT("RequestReport"), IE_Pressed, this, &AOUExplorerPlayerController::RequestReport);
     InputComponent->BindAction(TEXT("PersistSession"), IE_Pressed, this, &AOUExplorerPlayerController::PersistSession);
     InputComponent->BindAction(TEXT("UseFieldKit"), IE_Pressed, this, &AOUExplorerPlayerController::UseFieldKit);
+    InputComponent->BindAction(TEXT("ToggleSurveyCraft"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleSurveyCraft);
 }
 
 AOUSurveyGameMode* AOUExplorerPlayerController::GetSurveyMode() const
@@ -182,5 +183,13 @@ void AOUExplorerPlayerController::UseFieldKit()
     if (AOUSurveyGameMode* Mode = GetSurveyMode())
     {
         Mode->ApplyFieldKitFromInput();
+    }
+}
+
+void AOUExplorerPlayerController::ToggleSurveyCraft()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->ToggleSurveyCraftFromInput();
     }
 }

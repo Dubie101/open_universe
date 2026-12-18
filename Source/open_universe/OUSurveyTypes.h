@@ -127,3 +127,40 @@ struct FOUVitalsSnapshot
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bHazardActive = false;
 };
+
+/** Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics). */
+USTRUCT(BlueprintType)
+struct FOUFlightSnapshot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Mode;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Band;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float AltitudeMeters = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float Propellant = 100.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float MaxPropellant = 100.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float PropellantFraction = 1.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float ThrustFraction = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString HudLine;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bPiloting = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bBoosting = false;
+};

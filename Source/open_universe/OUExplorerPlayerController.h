@@ -35,4 +35,5 @@ private:
     void RequestReport();
     void PersistSession();
     void UseFieldKit();
+    void ToggleSurveyCraft();
 };

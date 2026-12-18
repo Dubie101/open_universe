@@ -119,6 +119,20 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not medical truth, not combat scoring, not chemistry/toxicology, not weather science, not a physical experiment, not a full injury/medicine sim.
 
+## Phase 5c — Survey flight / spaceflight slice
+
+**Implemented**
+
+- Portable `OUFlight` craft state: Docked / Ascent / Transit / SurveyOrbit / Descent mode labels driven by altitude bands + vertical velocity.
+- Playable `AOUSurveyCraft` vehicle (engine primitives + floating movement): board/disembark with **L**, WASD thrust, Space/Ctrl vertical, Shift boost.
+- Propellant budget burns with thrust and regenerates when docked / idling on the surface band.
+- HUD **SURVEY FLIGHT** panel (mode, band, altitude, propellant bar); interaction prompts for board/disembark; `ou.ShowFlight` / `ou.ToggleFlight`.
+- Tile observe continues while piloting so aerial passes still feed the survey record.
+
+**Not claimed**
+
+- Not orbital mechanics, not a Kerbal-style space sim, not propellant chemistry, not atmospheric science, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

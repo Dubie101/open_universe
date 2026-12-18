@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
@@ -9,6 +10,7 @@
 class AOUSurveyWorld;
 class AOUAvatarAssistant;
 class AOUBuilderPawn;
+class AOUSurveyCraft;
 class APawn;
 struct FOUSurveySessionState;
 
@@ -39,6 +41,14 @@ public:
     /** Apply a field-kit heal (Y). Bonus when standing on an Established facility tile. */
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void ApplyFieldKitFromInput();
+
+    /** Board or disembark the survey craft (L). Thin flight slice — not a space sim. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ToggleSurveyCraftFromInput();
+
+    /** Craft pawn reports motion each tick while spawned. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector& WorldCm);
 
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void AuthorizePending();
@@ -172,6 +182,15 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetVitalsStatusText() const;
 
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetFlightSnapshot(FOUFlightSnapshot& OutFlight) const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetFlightStatusText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsPilotingSurveyCraft() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     EOUAssistantVisual GetAssistantVisual() const;
 
@@ -200,6 +219,11 @@ protected:
     void HandleHazardOutcome(const FString& Kind, const std::string& Message, bool bDowned);
     bool IsAtEstablishedFacilityTile() const;
     void RescueExplorerPawn(APawn* InExplorer);
+    void EnsureSurveyCraft();
+    bool TryBoardSurveyCraft(FString& OutResult);
+    bool TryDisembarkSurveyCraft(FString& OutResult);
+    float GetCraftAltitudeMeters(const FVector& WorldCm) const;
+    bool IsNearSurveyCraft(const FVector& WorldCm) const;
 
     UPROPERTY()
     TObjectPtr<AOUSurveyWorld> SurveyWorld;
@@ -209,6 +233,9 @@ protected:
 
     UPROPERTY()
     TObjectPtr<AOUBuilderPawn> BuilderPawn;
+
+    UPROPERTY()
+    TObjectPtr<AOUSurveyCraft> SurveyCraft;
 
     UPROPERTY()
     TObjectPtr<APawn> Explorer;
@@ -239,6 +266,8 @@ protected:
 
     FOUSurveySessionState* SessionState = nullptr;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
+    OUFlight::CraftState FlightState = OUFlight::MakeDefault();
+    float FlightGroundRefZCm = 0.f;
     bool bHasExposureTile = false;
     int32 LastExposureTileX = 0;
     int32 LastExposureTileY = 0;

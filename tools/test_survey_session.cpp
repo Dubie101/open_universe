@@ -1,5 +1,6 @@
 #include "Logic/OULogic.h"
 #include "Logic/OUExperiment.h"
+#include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
@@ -536,7 +537,19 @@ void TestInteractionPrompts()
     Expect(Explore.Hints.find("F ask") != std::string::npos, "explore hints include ask");
     Expect(Explore.Hints.find("B PartBuilder") != std::string::npos, "explore hints include PartBuilder");
     Expect(Explore.Hints.find("H dispatch") != std::string::npos, "explore hints include builder dispatch");
+    Expect(Explore.Hints.find("L survey craft") != std::string::npos, "explore hints include survey craft");
     Expect(!Explore.bShowAuthorizeKeys, "explore does not show authorize chips");
+
+    Hints.bNearSurveyCraft = true;
+    OUInteract::PromptFrame NearCraft = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(NearCraft.Primary.find("board") != std::string::npos, "near craft prompts boarding");
+    Expect(NearCraft.Hints.find("L board") != std::string::npos, "near craft hints board");
+    Hints.bNearSurveyCraft = false;
+    Hints.bPilotingCraft = true;
+    OUInteract::PromptFrame Piloting = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(Piloting.Primary.find("Piloting") != std::string::npos, "piloting prompt names piloting");
+    Expect(Piloting.Hints.find("L disembark") != std::string::npos, "piloting hints disembark");
+    Hints.bPilotingCraft = false;
 
     Hints.bHasPendingProposal = true;
     Hints.PendingKind = "DeployPhysicsProbe";
@@ -783,6 +796,45 @@ void TestFieldVitals()
     Expect(Impaired.Focus.find("contaminant-candidate") != std::string::npos, "chemical focus is labeled");
 }
 
+void TestSurveyFlight()
+{
+    OUFlight::CraftState State = OUFlight::MakeDefault();
+    Expect(State.CurrentMode == OUFlight::Mode::Docked, "default flight starts Docked");
+    Expect(State.Propellant == OUFlight::DefaultMaxPropellant, "default propellant is full");
+    Expect(OUFlight::ClassifyBand(10.f) == OUFlight::Band::Surface, "low altitude is Surface");
+    Expect(OUFlight::ClassifyBand(100.f) == OUFlight::Band::Ascent, "mid altitude is Ascent");
+    Expect(OUFlight::ClassifyBand(500.f) == OUFlight::Band::Transit, "high altitude is Transit");
+    Expect(OUFlight::ClassifyBand(1500.f) == OUFlight::Band::SurveyOrbit, "orbit band is SurveyOrbit");
+    Expect(OUFlight::ClaimLimit().find("not a space sim") != std::string::npos, "claim limit rejects space-sim framing");
+    Expect(OUFlight::ClaimLimit().find("not orbital mechanics") != std::string::npos, "claim limit rejects orbital framing");
+
+    std::string Message;
+    Expect(OUFlight::Board(State, Message), "board succeeds from docked");
+    Expect(State.bPiloting, "board sets piloting");
+    Expect(State.BoardCount == 1, "board increments count");
+    Expect(Message.find("Boarded") != std::string::npos, "board message names boarded");
+    Expect(!OUFlight::Board(State, Message), "double board refuses");
+
+    Expect(OUFlight::TickFlight(State, 1.f, 100.f, 1.f, false, 5.f, Message), "ascent tick reports mode change");
+    Expect(State.AltitudeBand == OUFlight::Band::Ascent, "100 m is Ascent band");
+    Expect(State.CurrentMode == OUFlight::Mode::Ascent, "ascent mode while climbing");
+    Expect(State.Propellant < OUFlight::DefaultMaxPropellant, "thrust burns propellant");
+
+    Expect(OUFlight::TickFlight(State, 0.5f, 1500.f, 0.2f, true, 1.f, Message), "orbit entry reports");
+    Expect(State.AltitudeBand == OUFlight::Band::SurveyOrbit, "1500 m is SurveyOrbit");
+    Expect(State.CurrentMode == OUFlight::Mode::SurveyOrbit, "orbit mode while in band");
+    Expect(State.OrbitPassCount == 1, "orbit pass counted once on entry");
+    Expect(OUFlight::FormatHudLine(State).find("FLIGHT") != std::string::npos, "HUD line names FLIGHT");
+    Expect(OUFlight::FormatStatusText(State).find("SURVEY FLIGHT") != std::string::npos, "status text has header");
+
+    Expect(!OUFlight::Disembark(State, Message), "disembark refuses while high");
+    Expect(Message.find("Too high") != std::string::npos, "high disembark explains altitude");
+    Expect(OUFlight::TickFlight(State, 0.2f, 20.f, 0.f, false, -8.f, Message), "descent toward surface reports");
+    Expect(OUFlight::Disembark(State, Message), "disembark succeeds near surface");
+    Expect(!State.bPiloting, "disembark clears piloting");
+    Expect(State.CurrentMode == OUFlight::Mode::Docked, "disembark returns Docked");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -831,6 +883,7 @@ int RunUnitTests()
     TestPartBuilderLoop();
     TestAiBuilderAgent();
     TestFieldVitals();
+    TestSurveyFlight();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
