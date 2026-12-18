@@ -137,11 +137,7 @@ void AOUExplorerPawn::Tick(float DeltaSeconds)
     }
     if (GetActorLocation().Z < -2000.f)
     {
-        SetActorLocation(Mode->GetRescueLocation());
-        if (UCharacterMovementComponent* Move = GetCharacterMovement())
-        {
-            Move->StopMovementImmediately();
-        }
+        Mode->NotifyFallHazard(this);
     }
     Mode->NotifyExplorerMoved(GetActorLocation());
 }

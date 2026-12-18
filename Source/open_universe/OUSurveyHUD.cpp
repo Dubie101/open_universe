@@ -53,6 +53,39 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("SESSION"), FLinearColor(0.58f, 0.74f, 0.66f), 36.f, 288.f, Small, 1.f, false);
     DrawWrapped(Small, Mode ? Mode->GetStatusText() : TEXT("Session not open."), 36.f, 312.f, 398.f, FLinearColor(0.84f, 0.88f, 0.84f), 1.f, 12);
 
+    FOUVitalsSnapshot Vitals;
+    if (Mode)
+    {
+        Mode->GetVitalsSnapshot(Vitals);
+    }
+    else
+    {
+        Vitals.HudLine = TEXT("VITALS unavailable");
+        Vitals.Status = TEXT("Unknown");
+        Vitals.Fraction = 0.f;
+    }
+    const float VitalsY = 536.f;
+    DrawPanel(20.f, VitalsY, 430.f, 72.f, FLinearColor(0.04f, 0.03f, 0.025f, 0.8f));
+    DrawText(TEXT("FIELD VITALS"), FLinearColor(0.82f, 0.7f, 0.5f), 36.f, VitalsY + 8.f, Small, 1.f, false);
+    DrawText(TEXT("sim readiness, not medical"), FLinearColor(0.58f, 0.55f, 0.48f), 160.f, VitalsY + 8.f, Small, 1.f, false);
+    DrawText(Vitals.HudLine, FLinearColor(0.92f, 0.9f, 0.82f), 36.f, VitalsY + 28.f, Small, 1.f, false);
+    const float BarX = 36.f;
+    const float BarY = VitalsY + 48.f;
+    const float BarW = 280.f;
+    const float BarH = 10.f;
+    DrawRect(FLinearColor(0.12f, 0.12f, 0.1f, 0.95f), BarX, BarY, BarW, BarH);
+    FLinearColor Fill(0.32f, 0.62f, 0.4f, 0.95f);
+    if (Vitals.Fraction <= 0.2f || Vitals.bDowned)
+    {
+        Fill = FLinearColor(0.72f, 0.28f, 0.22f, 0.95f);
+    }
+    else if (Vitals.Fraction <= 0.5f)
+    {
+        Fill = FLinearColor(0.78f, 0.58f, 0.22f, 0.95f);
+    }
+    DrawRect(Fill, BarX, BarY, BarW * FMath::Clamp(Vitals.Fraction, 0.f, 1.f), BarH);
+    DrawText(TEXT("Y field kit"), FLinearColor(0.7f, 0.72f, 0.64f), 330.f, VitalsY + 44.f, Small, 0.85f, false);
+
     FOUInteractionPrompt Prompt;
     if (Mode)
     {

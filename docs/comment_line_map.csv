@@ -112,15 +112,31 @@ Source/open_universe/Logic/OUExperiment.h,29,Empty means no prior method capabil
 Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the survey campaign. Not a tech tree.
 Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
 Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
+Source/open_universe/Logic/OUHealth.cpp,35,namespace
+Source/open_universe/Logic/OUHealth.cpp,244,namespace OUHealth
+Source/open_universe/Logic/OUHealth.h,3,Portable explorer field-vitals (HP / damage / heal / downed / rescue).
+Source/open_universe/Logic/OUHealth.h,4,"Framed as simulated survey readiness for the field loop — not medical truth,"
+Source/open_universe/Logic/OUHealth.h,5,"not combat scoring, and not a physical experiment. Unreal-free so the same"
+Source/open_universe/Logic/OUHealth.h,6,rules are exercised by tools/test_survey_session.cpp.
+Source/open_universe/Logic/OUHealth.h,56,Applies damage. Clamps to zero and marks Downed when depleted.
+Source/open_universe/Logic/OUHealth.h,57,Returns false if Amount <= 0 or already Downed (no double-down).
+Source/open_universe/Logic/OUHealth.h,60,Applies a field-kit heal. Refuses when Downed (must rescue/respawn first) or full.
+Source/open_universe/Logic/OUHealth.h,63,"Convenience: FieldKitHeal, plus FacilityRestBonus when bAtEstablishedFacility."
+Source/open_universe/Logic/OUHealth.h,66,Rescue after Downed: restores RespawnHpFraction of MaxHp and clears Downed.
+Source/open_universe/Logic/OUHealth.h,67,Returns false if not currently Downed.
+Source/open_universe/Logic/OUHealth.h,70,Compact single-line for HUD / console.
+Source/open_universe/Logic/OUHealth.h,73,Multi-line vitals panel for SESSION / ou.ShowVitals.
+Source/open_universe/Logic/OUHealth.h,78,namespace OUHealth
 Source/open_universe/Logic/OUInteract.cpp,68,namespace
-Source/open_universe/Logic/OUInteract.cpp,208,namespace OUInteract
+Source/open_universe/Logic/OUInteract.cpp,212,namespace OUInteract
 Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
 Source/open_universe/Logic/OUInteract.h,4,"Builds context-sensitive affordances (authorize/deny, ask, journal, save) from"
 Source/open_universe/Logic/OUInteract.h,5,session hints and the tile underfoot. Unreal-free so the same text is tested
 Source/open_universe/Logic/OUInteract.h,6,"without the engine. This is player UX guidance, not a score and not authority."
-Source/open_universe/Logic/OUInteract.h,75,Build a single HUD/console interaction frame from session state + underfoot tile.
-Source/open_universe/Logic/OUInteract.h,81,Compact multi-line text for console / portable tests.
-Source/open_universe/Logic/OUInteract.h,86,namespace OUInteract
+Source/open_universe/Logic/OUInteract.h,60,"Field vitals below full readiness — suggest Y field kit (simulation, not medical)."
+Source/open_universe/Logic/OUInteract.h,77,Build a single HUD/console interaction frame from session state + underfoot tile.
+Source/open_universe/Logic/OUInteract.h,83,Compact multi-line text for console / portable tests.
+Source/open_universe/Logic/OUInteract.h,88,namespace OUInteract
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -219,19 +235,22 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,365,namespace OUSurveyConsolePrivate
-Source/open_universe/OUSurveyGameMode.cpp,56,namespace
-Source/open_universe/OUSurveyGameMode.cpp,564,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.h,55,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,59,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,63,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,70,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,89,* Toggle the AI builder status panel (K).
-Source/open_universe/OUSurveyGameMode.h,93,* Spawn/dispatch an AI builder pawn to the current tile (H).
-Source/open_universe/OUSurveyGameMode.h,112,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,116,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,150,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyConsole.cpp,404,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyGameMode.cpp,59,namespace
+Source/open_universe/OUSurveyGameMode.cpp,700,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.h,35,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
+Source/open_universe/OUSurveyGameMode.h,39,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
+Source/open_universe/OUSurveyGameMode.h,64,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,68,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,72,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,79,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,98,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,102,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,121,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,125,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,159,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
+Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"

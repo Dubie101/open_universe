@@ -96,3 +96,28 @@ struct FOUInteractionPrompt
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bFeedbackPositive = true;
 };
+
+/** Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth). */
+USTRUCT(BlueprintType)
+struct FOUVitalsSnapshot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float Hp = 100.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float MaxHp = 100.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float Fraction = 1.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Status;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString HudLine;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bDowned = false;
+};

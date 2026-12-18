@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Logic/OUHealth.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -30,6 +31,14 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void NotifyExplorerMoved(const FVector& WorldCm);
+
+    /** Fall below the field: apply fall damage, rescue teleport, respawn if downed. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void NotifyFallHazard(APawn* InExplorer);
+
+    /** Apply a field-kit heal (Y). Bonus when standing on an Established facility tile. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ApplyFieldKitFromInput();
 
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void AuthorizePending();
@@ -157,6 +166,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetStatusText() const;
 
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetVitalsSnapshot(FOUVitalsSnapshot& OutVitals) const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetVitalsStatusText() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     EOUAssistantVisual GetAssistantVisual() const;
 
@@ -179,6 +194,9 @@ protected:
     void EnsureBuilderPawn();
     void TickBuilderAgent();
     void SyncBuilderPawnVisual();
+    void MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool bAnomaly);
+    bool IsAtEstablishedFacilityTile() const;
+    void RescueExplorerPawn(APawn* InExplorer);
 
     UPROPERTY()
     TObjectPtr<AOUSurveyWorld> SurveyWorld;
@@ -216,4 +234,8 @@ protected:
     FTimerHandle BuilderTimer;
 
     FOUSurveySessionState* SessionState = nullptr;
+    OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
+    bool bHasExposureTile = false;
+    int32 LastExposureTileX = 0;
+    int32 LastExposureTileY = 0;
 };

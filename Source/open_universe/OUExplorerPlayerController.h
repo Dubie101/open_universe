@@ -34,4 +34,5 @@ private:
     void DispatchBuilderAgent();
     void RequestReport();
     void PersistSession();
+    void UseFieldKit();
 };

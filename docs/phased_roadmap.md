@@ -103,6 +103,20 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not a full UMG interaction menu, not radial wheels, not multiplayer presence UX.
 
+## Phase 5b — Field vitals / health (slice)
+
+**Implemented**
+
+- Portable `OUHealth` explorer vitals: HP, fall / anomaly-exposure damage, field-kit heal, downed → rescue respawn.
+- Fall below the field applies fall damage then rescues to survey start; downed restores a fraction of max HP.
+- Stepping onto an unresolved anomaly tile applies a one-shot exposure cost (simulation readiness, not a discovery).
+- `Y` / `ou.ApplyFieldKit` heals; Established facility tiles add a labeled rest bonus.
+- HUD **FIELD VITALS** bar + SESSION line; `ou.ShowVitals`; impaired prompts suggest the field kit.
+
+**Not claimed**
+
+- Not medical truth, not combat scoring, not a physical experiment, not a full injury/medicine sim.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

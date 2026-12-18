@@ -57,6 +57,8 @@ struct SessionHints
     bool bCanRequestReport = false;
     bool bJournalHasRecords = false;
     bool bCatalogDirty = false;
+    // Field vitals below full readiness — suggest Y field kit (simulation, not medical).
+    bool bVitalsImpaired = false;
 };
 
 struct PromptFrame

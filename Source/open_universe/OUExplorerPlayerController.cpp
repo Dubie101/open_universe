@@ -33,6 +33,7 @@ void AOUExplorerPlayerController::SetupInputComponent()
     InputComponent->BindAction(TEXT("DispatchBuilderAgent"), IE_Pressed, this, &AOUExplorerPlayerController::DispatchBuilderAgent);
     InputComponent->BindAction(TEXT("RequestReport"), IE_Pressed, this, &AOUExplorerPlayerController::RequestReport);
     InputComponent->BindAction(TEXT("PersistSession"), IE_Pressed, this, &AOUExplorerPlayerController::PersistSession);
+    InputComponent->BindAction(TEXT("UseFieldKit"), IE_Pressed, this, &AOUExplorerPlayerController::UseFieldKit);
 }
 
 AOUSurveyGameMode* AOUExplorerPlayerController::GetSurveyMode() const
@@ -173,5 +174,13 @@ void AOUExplorerPlayerController::PersistSession()
     if (AOUSurveyGameMode* Mode = GetSurveyMode())
     {
         Mode->PersistSessionFromInput();
+    }
+}
+
+void AOUExplorerPlayerController::UseFieldKit()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->ApplyFieldKitFromInput();
     }
 }

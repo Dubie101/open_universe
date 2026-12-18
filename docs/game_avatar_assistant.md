@@ -22,6 +22,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | J | Show or hide the field journal (facilities / hypotheses / parts / recipes) |
 | R | Ask for a field report proposal |
 | P | Save the survey catalog under `Saved/Sessions/` (and committed parts under `Saved/Parts/`) |
+| Y | Apply a field-kit heal (bonus on an Established facility tile) |
 | H | Dispatch an AI builder pawn (Field Tech) to the current tile — walks, assembles a PartBuilder draft, queues CommitModularPart for E/X |
 | K | Show or hide the AI builder status panel |
 | Console `ou.Challenge <reason>` | Challenge with custom text |
@@ -30,6 +31,8 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.LoadSession` | Restore the newest catalog under `Saved/Sessions/` into the live session |
 | Console `ou.ShowProgress` | Print lifecycle / progress status to the log |
 | Console `ou.ShowInteract` | Print the context-sensitive interaction prompt (focus tile, keys, feedback) |
+| Console `ou.ShowVitals` | Print explorer field-vitals (HP / status / last hazard) |
+| Console `ou.ApplyFieldKit` | Same as Y — apply a field-kit heal |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
@@ -42,7 +45,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 
 The bottom HUD is a context-sensitive **interaction prompt**, not a static key dump. When a proposal is waiting, it highlights **E authorize** / **X deny**. Otherwise it shows the tile underfoot and the next useful keys (ask, report, journal, save). Short feedback toasts appear after observe / authorize / deny / challenge / save. Prompts guide input; they are not a score and not physical validation.
 
-Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
+Falling below the field applies simulated fall damage, then returns the explorer to the survey start. If vitals reach zero the explorer is **downed** and rescued with partial readiness restored. Unresolved anomaly tiles apply a small one-shot exposure cost when first stepped on. Press **Y** (or `ou.ApplyFieldKit`) for a field kit; standing on an Established facility tile adds a labeled rest bonus. The HUD **FIELD VITALS** bar tracks readiness. This is playable simulation readiness — not medical truth, not combat scoring, and not a physical experiment.
 
 Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
 
@@ -75,6 +78,7 @@ Implemented:
 - Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Portable interaction prompts (`OUInteract`) with context-sensitive HUD affordances, underfoot focus line, authorize key chips, and outcome feedback toasts; `P` saves the catalog; `ou.ShowInteract` dumps the prompt.
+- Portable field vitals (`OUHealth`): fall / anomaly-exposure damage, field-kit heal (**Y** / `ou.ApplyFieldKit`), downed → rescue respawn; HUD vitals bar; `ou.ShowVitals`. Simulation readiness only.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
 - Portable community scan-detail packs (`OUCommunityPack`) with `ou.ExportCommunityPack` / `ou.ImportCommunityPack` and authorize-gated `MergeCommunityPack`.
@@ -90,6 +94,7 @@ Implemented:
 
 Not implemented, and not claimed:
 
+- No medical simulation, combat system, or claim that field vitals equal physical health measurements.
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
 - No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.
 - No LLM-driven builders, BehaviorTree/AIModule navigation, or auto-authorize of establish/mount chains.
