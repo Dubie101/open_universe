@@ -208,6 +208,19 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not weather/soil science, not validated sensors, not a physical experiment.
 
+## Phase 7f — Playable presentation + packaging (STEP 6)
+
+**Implemented (slice)**
+
+- Packaged sim telemetry block in `ou.ShowSim` / SESSION status.
+- Portable `OUSimPerf` stress envelopes (3×3 / 5×5 / 7×7); `ou.ShowSimPerf`.
+- Survey grid clamp raised to 7 for stress (default play remains 3×3).
+- Perf notes in `docs/packaging.md`.
+
+**Not claimed**
+
+- Not a platform benchmark guarantee, not a finished product, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

@@ -87,7 +87,7 @@ void AOUSurveyWorld::EnsureBuilt()
         return;
     }
     bBuilt = true;
-    GridDim = FMath::Clamp(GridDim, 1, 6);
+    GridDim = FMath::Clamp(GridDim, 1, 7); // STEP 6: allow stress grids up to 7×7
     TileResolution = FMath::Clamp(TileResolution, 8, 64);
     MetersPerVoxel = FMath::Max(1.f, MetersPerVoxel);
 

@@ -374,6 +374,18 @@ Source/open_universe/Logic/OUSimCore.h,131,Pump wall/render delta into zero-or-m
 Source/open_universe/Logic/OUSimCore.h,134,Advance exactly Count fixed steps (tests / deterministic replay).
 Source/open_universe/Logic/OUSimCore.h,142,STEP 4: last batch plan status / Insights marker text.
 Source/open_universe/Logic/OUSimCore.h,168,namespace OUSimCore
+Source/open_universe/Logic/OUSimPerf.cpp,17,namespace
+Source/open_universe/Logic/OUSimPerf.cpp,37,"""STEP"" + dim"
+Source/open_universe/Logic/OUSimPerf.cpp,178,namespace OUSimPerf
+Source/open_universe/Logic/OUSimPerf.h,3,STEP 6 — portable sim presentation / stress envelopes for packaged builds.
+Source/open_universe/Logic/OUSimPerf.h,4,Stresses interest + batch planning beyond the default 3×3 survey grid under a
+Source/open_universe/Logic/OUSimPerf.h,5,"soft budget, and formats telemetry suitable for Shipping HUD / ou.ShowSim."
+Source/open_universe/Logic/OUSimPerf.h,6,Unreal-free. Not a finished product and not a physical experiment.
+Source/open_universe/Logic/OUSimPerf.h,49,Run a portable stress pass: interest snapshot + registered env/builder/stream/mesh
+Source/open_universe/Logic/OUSimPerf.h,50,systems for GridDim×GridDim under FakeSystemCost soft budget.
+Source/open_universe/Logic/OUSimPerf.h,53,"Default envelopes for play (3), stress A (5), stress B (7)."
+Source/open_universe/Logic/OUSimPerf.h,56,Packaged-build telemetry block (safe for Shipping / Development packages).
+Source/open_universe/Logic/OUSimPerf.h,63,namespace OUSimPerf
 Source/open_universe/Logic/OUTwinSim.cpp,114,namespace OUTwinSim
 Source/open_universe/Logic/OUTwinSim.h,3,STEP 2 — deterministic twin integration helpers.
 Source/open_universe/Logic/OUTwinSim.h,4,Tags world-twin contact predictions with OUSimCore step / fingerprint so soft-ground
@@ -403,23 +415,23 @@ Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chao
 Source/open_universe/OUPhysicsProbe.h,29,* Overlay a sim-core settle label (Chaos Z stays; step/fp are simulation labels).
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,485,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyConsole.cpp,506,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
-Source/open_universe/OUSurveyGameMode.cpp,69,namespace
-Source/open_universe/OUSurveyGameMode.cpp,177,"""OU"""
-Source/open_universe/OUSurveyGameMode.cpp,182,0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
-Source/open_universe/OUSurveyGameMode.cpp,192,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
-Source/open_universe/OUSurveyGameMode.cpp,202,Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
-Source/open_universe/OUSurveyGameMode.cpp,212,Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
-Source/open_universe/OUSurveyGameMode.cpp,222,STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
-Source/open_universe/OUSurveyGameMode.cpp,232,STEP 3/4: stream one interest-band tile (Independent stream lane).
-Source/open_universe/OUSurveyGameMode.cpp,242,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
-Source/open_universe/OUSurveyGameMode.cpp,596,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
-Source/open_universe/OUSurveyGameMode.cpp,597,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
-Source/open_universe/OUSurveyGameMode.cpp,870,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,969,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1301,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,70,namespace
+Source/open_universe/OUSurveyGameMode.cpp,178,"""OU"""
+Source/open_universe/OUSurveyGameMode.cpp,183,0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
+Source/open_universe/OUSurveyGameMode.cpp,193,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
+Source/open_universe/OUSurveyGameMode.cpp,203,Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
+Source/open_universe/OUSurveyGameMode.cpp,213,Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
+Source/open_universe/OUSurveyGameMode.cpp,223,STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
+Source/open_universe/OUSurveyGameMode.cpp,233,STEP 3/4: stream one interest-band tile (Independent stream lane).
+Source/open_universe/OUSurveyGameMode.cpp,243,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
+Source/open_universe/OUSurveyGameMode.cpp,597,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+Source/open_universe/OUSurveyGameMode.cpp,598,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
+Source/open_universe/OUSurveyGameMode.cpp,871,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,970,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1302,"If the agent assembled while blocked on another proposal, retry once the path is clear."
 Source/open_universe/OUSurveyGameMode.h,43,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,47,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,51,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
@@ -440,6 +452,7 @@ Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for t
 Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."
 Source/open_universe/OUSurveyTypes.h,207,"* Portable sim-core telemetry for HUD / console (scheduler, not a finished sim game)."
 Source/open_universe/OUSurveyWorld.cpp,53,namespace
+Source/open_universe/OUSurveyWorld.cpp,90,STEP 6: allow stress grids up to 7×7
 Source/open_universe/OUSurveyWorld.cpp,95,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,100,"survey/satellite"");"
 Source/open_universe/OUSurveyWorld.cpp,382,Last argument cooks complex collision from the same triangles the player sees.
@@ -456,4 +469,5 @@ Source/open_universe/OUSurveyWorld.cpp,757,"Soft-ground settle on basin / low-re
 Source/open_universe/OUSurveyWorld.cpp,935,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
 Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
 Source/open_universe/OUSurveyWorld.h,39,"STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed. A force clears the shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have their cached scales invalidated; scale is only recorded when a load is queued or the non-force path skips because the chunk is already loaded/pending."
-Source/open_universe/OUSurveyWorld.h,119,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
+Source/open_universe/OUSurveyWorld.h,72,Default play grid is 3×3. STEP 6 stress envelopes cover 5×5 and 7×7 under soft budget.
+Source/open_universe/OUSurveyWorld.h,120,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.

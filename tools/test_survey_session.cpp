@@ -8,6 +8,7 @@
 #include "Logic/OUInterest.h"
 #include "Logic/OUSimBatch.h"
 #include "Logic/OUFieldModel.h"
+#include "Logic/OUSimPerf.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1126,6 +1127,38 @@ void TestSimBatches()
     Expect(Engine.FormatBatchStatusText().find("SIM BATCHES") != std::string::npos, "batch status text");
 }
 
+void TestSimPerf()
+{
+    const OUSimPerf::Envelope Play = OUSimPerf::StressGrid(OUSimPerf::DefaultPlayGridDim);
+    Expect(Play.TileCount == 9, "3x3 play grid has 9 tiles");
+    Expect(Play.StreamCandidates >= 1, "play grid has stream candidates");
+    Expect(Play.BatchWaves >= 1, "stress registers batch waves");
+
+    const OUSimPerf::Envelope StressA = OUSimPerf::StressGrid(OUSimPerf::StressGridDimA);
+    Expect(StressA.TileCount == 25, "5x5 stress has 25 tiles");
+    Expect(StressA.StreamCandidates > Play.StreamCandidates, "larger grid streams more near/mid tiles");
+
+    const OUSimPerf::Envelope StressB = OUSimPerf::StressGrid(OUSimPerf::StressGridDimB);
+    Expect(StressB.TileCount == 49, "7x7 stress has 49 tiles");
+    Expect(StressB.FarCount >= 1, "7x7 has Far tiles from center focus");
+
+    const OUSimPerf::Report Report = OUSimPerf::BuildDefaultReport();
+    Expect(Report.Envelopes.size() == 3, "default report has 3 envelopes");
+    Expect(Report.StatusText.find("SIM PERF ENVELOPES") != std::string::npos, "status names envelopes");
+    Expect(OUSimPerf::FormatHudLine(Play).find("PERF") != std::string::npos, "perf hud line");
+    Expect(OUSimPerf::ClaimLimit().find("not a physical experiment") != std::string::npos, "perf claim limit");
+
+    OUSimCore::Telemetry Tele;
+    Tele.StepIndex = 12;
+    Tele.Fingerprint = 0xabcull;
+    Tele.LastBatchWaves = 2;
+    Tele.LastMaxParallelWidth = 2;
+    Tele.LastInsightsMarker = "OUSim/Parallel/w2/n2";
+    const std::string Packaged = OUSimPerf::FormatPackagedTelemetry(Tele, nullptr, nullptr);
+    Expect(Packaged.find("PACKAGED SIM TELEMETRY") != std::string::npos, "packaged telemetry header");
+    Expect(Packaged.find("marker=OUSim/Parallel") != std::string::npos, "packaged telemetry keeps insights marker");
+}
+
 void TestFieldModels()
 {
     const auto Fixtures = OUFieldModel::DefaultFixtures();
@@ -1317,6 +1350,7 @@ int RunUnitTests()
     TestSimBatches();
     TestTwinSimIntegration();
     TestFieldModels();
+    TestSimPerf();
     TestSpatialInterest();
     TestWorldTwinContact();
     TestScriptedDemo();
