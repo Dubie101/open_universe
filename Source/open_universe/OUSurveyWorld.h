@@ -38,8 +38,10 @@ public:
     bool LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult);
     /**
      * STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label).
-     * Forces reload when this tile was never streamed or its scale changed so shared chunk
-     * keys and Mid→Near upgrades still refresh (RequestRegion otherwise skips loaded chunks).
+     * Forces reload when this tile was never streamed or its scale changed. A force clears the
+     * shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have
+     * their cached scales invalidated; scale is only recorded when a load is queued or the
+     * non-force path skips because the chunk is already loaded/pending.
      */
     bool StreamTileForInterest(int32 X, int32 Y, float ResolutionScale, bool bForce, FString& OutResult);
     bool ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const;

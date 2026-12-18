@@ -622,21 +622,50 @@ bool AOUSurveyWorld::StreamTileForInterest(int32 X, int32 Y, float ResolutionSca
     }
     // RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
     // Force when this tile was never streamed or its interest scale changed so Mid→Near
-    // upgrades (and demotions) actually refresh, and neighboring tiles that share a chunk
-    // still get a reload when their plan first lands.
+    // upgrades (and demotions) actually refresh. Force clears that shared chunk, so any
+    // other tile whose center maps to the same key must drop its cached scale or it will
+    // skip a needed reload later.
     const float LastScale = InterestStreamScales[Index];
     const bool bNeedsForce = bForce
         || LastScale <= 0.f
         || !FMath::IsNearlyEqual(LastScale, Scale, 0.01f);
-    Volume->RequestRegion(Elevation.Bounds, TargetResolution, bNeedsForce);
-    InterestStreamScales[Index] = Scale;
+    const bool bQueued = Volume->RequestRegion(Elevation.Bounds, TargetResolution, bNeedsForce);
+    if (bNeedsForce)
+    {
+        const FVoxelChunkKey ForcedKey = Volume->WorldToChunkKey(Elevation.Bounds.GetCenter(), 0);
+        for (int32 TY = 0; TY < GridDim; ++TY)
+        {
+            for (int32 TX = 0; TX < GridDim; ++TX)
+            {
+                FGeneratedTile SiblingElevation;
+                FGeneratedTile SiblingSatellite;
+                bool bSiblingSatellite = false;
+                if (!GetTilePair(TX, TY, SiblingElevation, bSiblingSatellite, SiblingSatellite))
+                {
+                    continue;
+                }
+                if (Volume->WorldToChunkKey(SiblingElevation.Bounds.GetCenter(), 0) == ForcedKey)
+                {
+                    InterestStreamScales[TileKey(TX, TY)] = 0.f;
+                }
+            }
+        }
+    }
+    // Only cache scale when a load was queued, or when the non-force path skipped because
+    // the chunk is already loaded/pending (RequestRegion returned false without clearing).
+    // Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
+    if (bQueued || !bNeedsForce)
+    {
+        InterestStreamScales[Index] = Scale;
+    }
     OutResult = FString::Printf(
-        TEXT("Interest stream RequestRegion tile %d,%d targetRes=%.2f m (scale ×%.1f)%s. Streaming policy label — not a completed mesh rebuild."),
+        TEXT("Interest stream RequestRegion tile %d,%d targetRes=%.2f m (scale ×%.1f)%s%s. Streaming policy label — not a completed mesh rebuild."),
         X,
         Y,
         TargetResolution,
         Scale,
-        bNeedsForce ? TEXT(" force") : TEXT(""));
+        bNeedsForce ? TEXT(" force") : TEXT(""),
+        bQueued ? TEXT(" queued") : TEXT(" dropped"));
     return true;
 }
 

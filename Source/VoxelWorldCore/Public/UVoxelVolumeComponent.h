@@ -82,9 +82,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Voxel Volume")
     void UnregisterDataSource(TScriptInterface<IVoxelDataSource> Source);
 
-    /** Request loading / updating of a world region */
+    /** Request loading / updating of a world region. Returns true if at least one async load was queued. */
     UFUNCTION(BlueprintCallable, Category = "Voxel Volume")
-    void RequestRegion(const FBox& WorldBounds, float TargetResolution = 1.0f, bool bForce = false);
+    bool RequestRegion(const FBox& WorldBounds, float TargetResolution = 1.0f, bool bForce = false);
 
     /** Force rebuild of all currently loaded chunks */
     UFUNCTION(BlueprintCallable, Category = "Voxel Volume")

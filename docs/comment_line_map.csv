@@ -38,7 +38,7 @@ Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,74,Runtime API
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,75,---------------------------------------------------------------------
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,77,* Register a data source (sensor)
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,81,* Unregister a data source
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,85,* Request loading / updating of a world region
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,85,* Request loading / updating of a world region. Returns true if at least one async load was queued.
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,89,* Force rebuild of all currently loaded chunks
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,93,* Returns the voxel size at a given LOD
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,97,* Convert world position to chunk key at a given LOD
@@ -385,10 +385,14 @@ Source/open_universe/OUSurveyWorld.cpp,382,Last argument cooks complex collision
 Source/open_universe/OUSurveyWorld.cpp,447,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
 Source/open_universe/OUSurveyWorld.cpp,623,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
 Source/open_universe/OUSurveyWorld.cpp,624,Force when this tile was never streamed or its interest scale changed so Mid→Near
-Source/open_universe/OUSurveyWorld.cpp,625,"upgrades (and demotions) actually refresh, and neighboring tiles that share a chunk"
-Source/open_universe/OUSurveyWorld.cpp,626,still get a reload when their plan first lands.
-Source/open_universe/OUSurveyWorld.cpp,728,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
-Source/open_universe/OUSurveyWorld.cpp,906,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.cpp,625,"upgrades (and demotions) actually refresh. Force clears that shared chunk, so any"
+Source/open_universe/OUSurveyWorld.cpp,626,other tile whose center maps to the same key must drop its cached scale or it will
+Source/open_universe/OUSurveyWorld.cpp,627,skip a needed reload later.
+Source/open_universe/OUSurveyWorld.cpp,654,"Only cache scale when a load was queued, or when the non-force path skipped because"
+Source/open_universe/OUSurveyWorld.cpp,655,the chunk is already loaded/pending (RequestRegion returned false without clearing).
+Source/open_universe/OUSurveyWorld.cpp,656,Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
+Source/open_universe/OUSurveyWorld.cpp,757,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
+Source/open_universe/OUSurveyWorld.cpp,935,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
 Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
-Source/open_universe/OUSurveyWorld.h,39,STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed so shared chunk keys and Mid→Near upgrades still refresh (RequestRegion otherwise skips loaded chunks).
-Source/open_universe/OUSurveyWorld.h,117,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
+Source/open_universe/OUSurveyWorld.h,39,"STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed. A force clears the shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have their cached scales invalidated; scale is only recorded when a load is queued or the non-force path skips because the chunk is already loaded/pending."
+Source/open_universe/OUSurveyWorld.h,119,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.

@@ -25,11 +25,11 @@ void UVoxelVolumeComponent::UnregisterDataSource(TScriptInterface<IVoxelDataSour
     DataSources.Remove(Source);
 }
 
-void UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetResolution, bool bForce)
+bool UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetResolution, bool bForce)
 {
     if (!WorldBounds.IsValid)
     {
-        return;
+        return false;
     }
 
     const FVoxelChunkKey Key = WorldToChunkKey(WorldBounds.GetCenter(), 0);
@@ -50,13 +50,14 @@ void UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetR
     }
     else if (Chunk->LastPacket || PendingLoadKeys.Contains(Key))
     {
-        return;
+        return false;
     }
     if (PendingLoadFutures.Num() >= 8)
     {
-        return;
+        return false;
     }
 
+    bool bQueued = false;
     for (const TScriptInterface<IVoxelDataSource>& Source : DataSources)
     {
         if (!Source || !Source->CanProvideData(WorldBounds))
@@ -74,7 +75,9 @@ void UVoxelVolumeComponent::RequestRegion(const FBox& WorldBounds, float TargetR
         Request.bForceReload = bForce;
         PendingLoadKeys.Add(Key);
         PendingLoadFutures.Add(Source->LoadRegionAsync(Request));
+        bQueued = true;
     }
+    return bQueued;
 }
 
 void UVoxelVolumeComponent::ForceRebuildAll()
