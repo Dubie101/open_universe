@@ -133,7 +133,16 @@ Snapshot BuildSnapshot(
 void EnrichSamplingContext(OUSampling::Context& Ctx, const Snapshot& Field)
 {
     // One-shot quality credit only — do not fold into PriorPassCount (that value is persisted).
-    Ctx.AerialPassBonus = std::max(0, Field.EffectivePassBonus);
+    // Gate on AerialSkim: Surface/Ascent still label ReconSkim in FIELD HUD, but low hover
+    // (<50 m) is GroundWalk and must not receive multipass uncertainty reduction.
+    if (Ctx.PlatformKind == OUSampling::Platform::AerialSkim)
+    {
+        Ctx.AerialPassBonus = std::max(0, Field.EffectivePassBonus);
+    }
+    else
+    {
+        Ctx.AerialPassBonus = 0;
+    }
     if (Field.SurveyMode == AerialSurveyMode::DetailGrid || Field.SurveyMode == AerialSurveyMode::OrbitStack)
     {
         Ctx.bHasDetailLayer = true;

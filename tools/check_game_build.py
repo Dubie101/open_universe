@@ -191,7 +191,7 @@ def main() -> int:
         "Source/open_universe/Logic/OUSimBatch.h": ["BuildPlan", "Affinity", "FormatInsightsMarker", "ParallelBudgetChargeMicros", "ClaimLimit"],
         "Source/open_universe/Logic/OUSimBatch.cpp": ["not a physical experiment", "not a multithreaded runtime", "OUSim/Parallel", "GameThread", "Independent"],
         "Source/open_universe/Logic/OUFieldModel.h": ["AerialSurveyMode", "BuildSnapshot", "EnrichSamplingContext", "FormatParamsTable", "DefaultFixtures", "ClaimLimit"],
-        "Source/open_universe/Logic/OUFieldModel.cpp": ["not a physical experiment", "OrbitStack", "DetailGrid", "ReconSkim", "not weather science", "sampling.groundNoise=", "AerialPassBonus", "SoftGroundSettleForTile"],
+        "Source/open_universe/Logic/OUFieldModel.cpp": ["not a physical experiment", "OrbitStack", "DetailGrid", "ReconSkim", "not weather science", "sampling.groundNoise=", "AerialPassBonus", "SoftGroundSettleForTile", "AerialSkim", "GroundWalk"],
         "Source/open_universe/Logic/OUTwinSim.h": ["TagContact", "FormatAuditDetail", "FormatProbeSettleLabel", "FingerprintHex", "ClaimLimit"],
         "Source/open_universe/Logic/OUTwinSim.cpp": ["not a physical experiment", "simStep", "softSettle", "FormatProbeSettleLabel"],
         "Source/open_universe/Logic/OUInterest.h": ["Band", "MeshMode", "BuildSnapshot", "PlanTile", "FormatHudLine", "ClaimLimit", "DualContouring", "SurfaceNets", "Deferred"],

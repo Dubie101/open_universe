@@ -1168,6 +1168,22 @@ void TestFieldModels()
         0, 2, false, 0.f, OUFlight::Band::Surface, 10.f);
     Expect(std::fabs(SoftLow.SoftGround.SettleMeters - OUSampling::SoftGroundSettleForTile(0, 2)) < 0.001f,
            "low-relief soft settle matches twin");
+
+    // Surface band can label ReconSkim, but GroundWalk (<50 m) must not get aerial pass credit.
+    const OUFieldModel::Snapshot Hover = OUFieldModel::BuildSnapshot(
+        1, 1, true, 20.f, OUFlight::Band::Surface, 65.f);
+    Expect(Hover.SurveyMode == OUFieldModel::AerialSurveyMode::ReconSkim, "surface piloting labels ReconSkim");
+    Expect(Hover.EffectivePassBonus >= 1, "recon skim still reports pass bonus in FIELD");
+    OUSampling::Context HoverCtx;
+    HoverCtx.PlatformKind = OUSampling::ClassifyPlatform(true, 20.f);
+    Expect(HoverCtx.PlatformKind == OUSampling::Platform::GroundWalk, "hover below 50 m is GroundWalk");
+    HoverCtx.PriorPassCount = 0;
+    HoverCtx.AltitudeMeters = 20.f;
+    HoverCtx.TileX = 1;
+    HoverCtx.TileY = 1;
+    HoverCtx.SessionSeconds = 65.f;
+    OUFieldModel::EnrichSamplingContext(HoverCtx, Hover);
+    Expect(HoverCtx.AerialPassBonus == 0, "GroundWalk does not receive AerialPassBonus");
 }
 
 void TestSpatialInterest()

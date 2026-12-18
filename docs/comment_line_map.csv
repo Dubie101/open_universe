@@ -116,7 +116,9 @@ Source/open_universe/Logic/OUFieldModel.cpp,43,Settle matches SoftGroundSettleFo
 Source/open_universe/Logic/OUFieldModel.cpp,51,"Fixture labels: basin (0,1) softer feel than low-relief (0,2); settle stays uniform with twin."
 Source/open_universe/Logic/OUFieldModel.cpp,88,Slow sim-time stacks: every ~30 s of survey time adds a labeled pass credit.
 Source/open_universe/Logic/OUFieldModel.cpp,135,One-shot quality credit only — do not fold into PriorPassCount (that value is persisted).
-Source/open_universe/Logic/OUFieldModel.cpp,201,namespace OUFieldModel
+Source/open_universe/Logic/OUFieldModel.cpp,136,"Gate on AerialSkim: Surface/Ascent still label ReconSkim in FIELD HUD, but low hover"
+Source/open_universe/Logic/OUFieldModel.cpp,137,(<50 m) is GroundWalk and must not receive multipass uncertainty reduction.
+Source/open_universe/Logic/OUFieldModel.cpp,210,namespace OUFieldModel
 Source/open_universe/Logic/OUFieldModel.h,3,STEP 5 — higher-fidelity labeled field models (inspectable parameters).
 Source/open_universe/Logic/OUFieldModel.h,4,Bundles sampling / atmosphere / soft-ground knobs and multi-pass aerial survey
 Source/open_universe/Logic/OUFieldModel.h,5,modes keyed to sim time + craft band. Procedural fixtures only unless real
