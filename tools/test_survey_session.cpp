@@ -4,6 +4,7 @@
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
 #include "Logic/OUScanLayers.h"
+#include "Logic/OUCommunityPack.h"
 #include "Logic/OUSessionPersist.h"
 #include "Logic/OUWorldTwin.h"
 
@@ -416,6 +417,76 @@ void TestScanLayers()
     Expect(Coverage.BaseTiles == 1 && Coverage.DetailTiles == 1 && Coverage.TilesWithBoth == 1, "coverage counts both layers");
 }
 
+void TestCommunityPacks()
+{
+    std::vector<OUScanLayers::LayerRecord> SourceLayers;
+    std::string Limit;
+    Expect(OUScanLayers::EnsureBaseLayer(SourceLayers, 1, 2, 0, 16, 4, "exporter.base", Limit), "exporter base");
+    OUScanLayers::LayerRecord Detail;
+    Expect(OUScanLayers::ContributeDetail(SourceLayers, 1, 2, 0, 32, 16, "exporter.detail", Detail, Limit), "exporter detail");
+
+    const OUCommunityPack::Pack Built = OUCommunityPack::BuildFromLayers(
+        SourceLayers,
+        "pack.test.detail",
+        "Test pack",
+        "tester",
+        "2026-04-01T00:00:00Z",
+        "unit fixture");
+    Expect(Built.Format == "ou_community_pack_v1", "pack format tag");
+    Expect(Built.Layers.size() == 2, "pack includes detail plus matching base context");
+    Expect(OUCommunityPack::DescribePack(Built).find("pack.test.detail") != std::string::npos, "describe names pack id");
+    Expect(OUCommunityPack::ClaimLimit().find("not an online workshop") != std::string::npos, "pack claim limit");
+
+    const std::string Json = OUCommunityPack::SerializePack(Built);
+    Expect(Json.find("\"format\":\"ou_community_pack_v1\"") != std::string::npos, "serialized format");
+    Expect(Json.find("\"pack_id\":\"pack.test.detail\"") != std::string::npos, "serialized pack id");
+
+    OUCommunityPack::Pack Parsed;
+    std::string ParseError;
+    Expect(OUCommunityPack::ParsePack(Json, Parsed, ParseError), "parse round-trip");
+    Expect(Parsed.PackId == "pack.test.detail" && Parsed.Layers.size() == 2, "parsed pack fields");
+
+    OUCommunityPack::Pack Bogus;
+    Expect(!OUCommunityPack::ParsePack("{\"format\":\"wrong\"}", Bogus, ParseError), "rejects wrong format");
+
+    // Recipient has base only — merge should add detail, not replace base.
+    std::vector<OUScanLayers::LayerRecord> Recipient;
+    Expect(OUScanLayers::EnsureBaseLayer(Recipient, 1, 2, 0, 16, 4, "local.base", Limit), "recipient base");
+    OUCommunityPack::MergeResult Merge;
+    Expect(OUCommunityPack::MergePack(Parsed, Recipient, Merge, Limit), "merge detail onto local base");
+    Expect(Merge.DetailsAdded == 1 && Merge.BasesAdded == 0, "detail added, local base kept");
+    Expect(OUScanLayers::HasDetail(Recipient, 1, 2, 0), "recipient has detail after merge");
+    Expect(OUScanLayers::FindBase(Recipient, 1, 2, 0)->SourceLabel == "local.base", "local base not replaced");
+
+    // Second merge of the same detail must skip.
+    OUCommunityPack::MergeResult Second;
+    Expect(!OUCommunityPack::MergePack(Parsed, Recipient, Second, Limit), "second merge refuses when nothing new");
+    Expect(Second.Skipped >= 1, "second merge reports skips");
+
+    // Empty-grid recipient can accept pack base context + detail.
+    std::vector<OUScanLayers::LayerRecord> EmptyRecipient;
+    OUCommunityPack::MergeResult EmptyMerge;
+    Expect(OUCommunityPack::MergePack(Parsed, EmptyRecipient, EmptyMerge, Limit), "merge onto empty session");
+    Expect(EmptyMerge.BasesAdded == 1 && EmptyMerge.DetailsAdded == 1, "base context and detail imported");
+
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "community-pack-session");
+    std::string StageError;
+    Expect(Session.StageCommunityPack(Parsed, StageError), "session stages pack");
+    Expect(Session.HasStagedCommunityPack(), "staged flag");
+    const std::vector<OULogic::Line> AskLines = Session.Ask();
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::MergeCommunityPack,
+        "Ask proposes MergeCommunityPack while staged");
+    const OULogic::DecisionResult Decision = Session.Authorize();
+    Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::MergeCommunityPack, "authorize merge token");
+    const std::vector<OULogic::Line> Executed = Session.NoteExecuted(Decision.Token, "marker placed", true);
+    Expect(Session.GetProgress().bCommunityPackMergeExecuted, "merge executed on session");
+    Expect(!Session.HasStagedCommunityPack(), "staging cleared after successful merge");
+    Expect(OUScanLayers::HasDetail(Session.ScanLayers(), 1, 2, 0), "session scan layers gained detail");
+    (void)AskLines;
+    (void)Executed;
+}
+
 void TestExperimentRecipes()
 {
     const std::vector<OUExperiment::RecipeDefinition> Recipes = OUExperiment::DefaultRecipes();
@@ -489,6 +560,7 @@ int RunUnitTests()
     TestResearchAndPartRegistry();
     TestExperimentRecipes();
     TestScanLayers();
+    TestCommunityPacks();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

@@ -326,6 +326,9 @@ void AOUSurveyGameMode::AuthorizePending()
         case OULogic::ProposalKind::ContributeScanDetail:
             bSucceeded = SurveyWorld->PlaceScanDetailMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
+        case OULogic::ProposalKind::MergeCommunityPack:
+            bSucceeded = SurveyWorld->PlaceCommunityPackMergeMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::ExportMesh:
         {
             FString MeshPath;
@@ -361,6 +364,7 @@ void AOUSurveyGameMode::AuthorizePending()
             || Decision.Token.Kind == OULogic::ProposalKind::MountPartOnFacility
             || Decision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe
             || Decision.Token.Kind == OULogic::ProposalKind::ContributeScanDetail
+            || Decision.Token.Kind == OULogic::ProposalKind::MergeCommunityPack
             || Decision.Token.Kind == OULogic::ProposalKind::FileFieldReport))
     {
         FString PersistPath;
@@ -554,6 +558,91 @@ FString AOUSurveyGameMode::GetScanLayerSummary() const
         return TEXT("Session not open.");
     }
     return Utf8ToFString(SessionState->Session.ScanLayerCatalogText());
+}
+
+bool AOUSurveyGameMode::ExportCommunityPackFile(FString& OutPath, FString& OutResult)
+{
+    EnsureSession();
+    const FString Directory = FPaths::ProjectSavedDir() / TEXT("CommunityPacks");
+    IFileManager::Get().MakeDirectory(*Directory, true);
+    const FString SessionId = Utf8ToFString(SessionState->Session.GetSessionId());
+    OutPath = Directory / FString::Printf(TEXT("pack_%s.json"), *SessionId);
+    const std::string Json = SessionState->Session.ExportCommunityPackJson(
+        FStringToUtf8(FString::Printf(TEXT("pack.%s"), *SessionId)),
+        "Survey scan detail pack",
+        FStringToUtf8(FString::Printf(TEXT("session:%s"), *SessionId)),
+        FStringToUtf8(FDateTime::UtcNow().ToIso8601()),
+        "Exported local higher-quality scan detail overlays with base context.");
+    if (Json.find("\"layers\":[]") != std::string::npos)
+    {
+        OutResult = TEXT("No detail overlays are available to export into a community pack yet.");
+        return false;
+    }
+    const bool bOk = FFileHelper::SaveStringToFile(Utf8ToFString(Json), *OutPath);
+    if (!bOk)
+    {
+        OutResult = TEXT("Failed to write the community pack under Saved/CommunityPacks.");
+        return false;
+    }
+    OutResult = FString::Printf(
+        TEXT("Wrote community scan-detail pack to %s. %s"),
+        *OutPath,
+        UTF8_TO_TCHAR(OUCommunityPack::ClaimLimit().c_str()));
+    return true;
+}
+
+bool AOUSurveyGameMode::ImportCommunityPackFile(FString& OutPath, FString& OutResult)
+{
+    EnsureSession();
+    const FString Directory = FPaths::ProjectSavedDir() / TEXT("CommunityPacks");
+    TArray<FString> PackFiles;
+    IFileManager::Get().FindFiles(PackFiles, *(Directory / TEXT("pack_*.json")), true, false);
+    if (PackFiles.Num() == 0)
+    {
+        OutPath.Empty();
+        OutResult = TEXT("No community packs were found under Saved/CommunityPacks.");
+        return false;
+    }
+
+    FString NewestPath;
+    FDateTime NewestTime = FDateTime::MinValue();
+    for (const FString& FileName : PackFiles)
+    {
+        const FString FullPath = Directory / FileName;
+        const FDateTime Stamp = IFileManager::Get().GetTimeStamp(*FullPath);
+        if (Stamp > NewestTime)
+        {
+            NewestTime = Stamp;
+            NewestPath = FullPath;
+        }
+    }
+
+    FString Json;
+    if (!FFileHelper::LoadFileToString(Json, *NewestPath))
+    {
+        OutPath = NewestPath;
+        OutResult = FString::Printf(TEXT("Failed to read community pack at %s."), *NewestPath);
+        return false;
+    }
+
+    std::string StageError;
+    if (!SessionState->Session.StageCommunityPackJson(FStringToUtf8(Json), StageError))
+    {
+        OutPath = NewestPath;
+        OutResult = FString::Printf(
+            TEXT("Failed to stage community pack at %s: %s"),
+            *NewestPath,
+            *Utf8ToFString(StageError));
+        return false;
+    }
+
+    OutPath = NewestPath;
+    OutResult = FString::Printf(
+        TEXT("Staged community pack from %s. Authorize Iona's merge proposal (E) to apply overlays locally. %s"),
+        *NewestPath,
+        UTF8_TO_TCHAR(OUCommunityPack::ClaimLimit().c_str()));
+    EnqueueSpeech(ToSpeech(SessionState->Session.Ask()), true);
+    return true;
 }
 
 FString AOUSurveyGameMode::GetFieldJournalText() const

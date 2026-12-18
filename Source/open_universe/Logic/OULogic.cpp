@@ -153,6 +153,8 @@ const char* ToString(ProposalKind Kind)
         return "RunExperimentRecipe";
     case ProposalKind::ContributeScanDetail:
         return "ContributeScanDetail";
+    case ProposalKind::MergeCommunityPack:
+        return "MergeCommunityPack";
     case ProposalKind::ExportMesh:
         return "ExportMesh";
     case ProposalKind::RebuildVolume:
@@ -596,6 +598,76 @@ std::string SurveySession::ScanLayerCatalogText() const
     return Stream.str();
 }
 
+OUCommunityPack::Pack SurveySession::ExportCommunityPack(
+    const std::string& PackId,
+    const std::string& Title,
+    const std::string& AuthorLabel,
+    const std::string& CreatedAtUtc,
+    const std::string& Notes) const
+{
+    return OUCommunityPack::BuildFromLayers(
+        ScanLayerRecords,
+        PackId.empty() ? ("pack." + SessionId) : PackId,
+        Title,
+        AuthorLabel.empty() ? ("session:" + SessionId) : AuthorLabel,
+        CreatedAtUtc,
+        Notes);
+}
+
+std::string SurveySession::ExportCommunityPackJson(
+    const std::string& PackId,
+    const std::string& Title,
+    const std::string& AuthorLabel,
+    const std::string& CreatedAtUtc,
+    const std::string& Notes) const
+{
+    return OUCommunityPack::SerializePack(ExportCommunityPack(PackId, Title, AuthorLabel, CreatedAtUtc, Notes));
+}
+
+bool SurveySession::StageCommunityPack(const OUCommunityPack::Pack& Pack, std::string& OutError)
+{
+    if (Pack.Layers.empty())
+    {
+        OutError = "Community pack has no layers to stage.";
+        return false;
+    }
+    StagedPack = Pack;
+    bHasStagedPack = true;
+    // Each newly staged pack gets a fresh authorize-gated merge decision.
+    bCommunityPackMergeDecided = false;
+    bCommunityPackMergeAuthorized = false;
+    bCommunityPackMergeExecuted = false;
+    OutError.clear();
+    Audit("investigator", "stage", "community_pack", OUCommunityPack::DescribePack(Pack), true, false, "");
+    return true;
+}
+
+bool SurveySession::StageCommunityPackJson(const std::string& Json, std::string& OutError)
+{
+    OUCommunityPack::Pack Pack;
+    if (!OUCommunityPack::ParsePack(Json, Pack, OutError))
+    {
+        return false;
+    }
+    return StageCommunityPack(Pack, OutError);
+}
+
+bool SurveySession::HasStagedCommunityPack() const
+{
+    return bHasStagedPack;
+}
+
+const OUCommunityPack::Pack* SurveySession::StagedCommunityPack() const
+{
+    return bHasStagedPack ? &StagedPack : nullptr;
+}
+
+void SurveySession::ClearStagedCommunityPack()
+{
+    StagedPack = OUCommunityPack::Pack();
+    bHasStagedPack = false;
+}
+
 std::string SurveySession::FieldJournalText() const
 {
     std::ostringstream Stream;
@@ -657,6 +729,8 @@ std::string SurveySession::FieldJournalText() const
         Stream << "  - " << OUScanLayers::ToString(Layer.Kind) << " " << Layer.Id
                << " res " << Layer.Resolution << "\n";
     }
+    Stream << "Community pack staged: " << (bHasStagedPack ? StagedPack.PackId : "none")
+           << " | merges " << CommunityPackMergeCount << "\n";
     Stream << "Claims stay proportional: authorized survey records are not discoveries, "
               "not tech unlocks, and not independent physical replication.";
     return Stream.str();
@@ -1016,6 +1090,11 @@ Progress SurveySession::GetProgress() const
         State.ScanDetailTiles = Coverage.DetailTiles;
         State.ScanTilesWithBoth = Coverage.TilesWithBoth;
     }
+    State.bCommunityPackMergeDecided = bCommunityPackMergeDecided;
+    State.bCommunityPackMergeAuthorized = bCommunityPackMergeAuthorized;
+    State.bCommunityPackMergeExecuted = bCommunityPackMergeExecuted;
+    State.CommunityPackMerges = CommunityPackMergeCount;
+    State.bCommunityPackStaged = bHasStagedPack;
     State.bCatalogPersisted = bCatalogPersisted;
     for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
     {
@@ -1256,6 +1335,13 @@ std::string SurveySession::ProgressText() const
            << " | base " << State.ScanBaseTiles
            << " detail " << State.ScanDetailTiles
            << " both " << State.ScanTilesWithBoth << "\n";
+    Stream << "Community pack " << (State.bCommunityPackStaged ? "staged" : "not staged")
+           << " | merge " << (State.bCommunityPackMergeDecided
+               ? (State.bCommunityPackMergeAuthorized
+                   ? (State.bCommunityPackMergeExecuted ? "merged" : "authorized, awaiting execute")
+                   : "denied")
+               : (State.bCommunityPackStaged ? "not decided" : "not required"))
+           << " | merges " << State.CommunityPackMerges << "\n";
     Stream << "Catalog " << (State.bCatalogPersisted ? "persisted" : "not persisted") << "\n";
     Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
@@ -1394,6 +1480,10 @@ std::string SurveySession::BuildReport() const
     }
     Stream << OUScanLayers::DescribeCoverage(OUScanLayers::Summarize(ScanLayerRecords)) << "\n";
     Stream << OUScanLayers::ClaimLimit() << "\n";
+    Stream << "\nCOMMUNITY PACKS\n";
+    Stream << "Staged pack: " << (bHasStagedPack ? OUCommunityPack::DescribePack(StagedPack) : "none") << "\n";
+    Stream << "Authorized merges this session: " << CommunityPackMergeCount << "\n";
+    Stream << OUCommunityPack::ClaimLimit() << "\n";
     Stream << "\nPERSISTENCE\n";
     Stream << "Catalog persisted: " << (bCatalogPersisted ? "yes" : "no") << "\n";
     Stream << OUSessionPersist::ClaimLimit() << "\n";
@@ -1471,6 +1561,14 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
             "This records an authorized detail layer over the coarse base map for this tile. "
             "The base layer stays on record. This is not GIS ground truth and not a physical experiment.";
         break;
+    case ProposalKind::MergeCommunityPack:
+        Item.Summary = bHasStagedPack
+            ? ("Merge staged community pack '" + StagedPack.PackId + "' (" + StagedPack.Title + ") into local scan layers.")
+            : "Merge a staged community scan-detail pack into local scan layers.";
+        Item.Consequence =
+            "This authorize-merges shareable detail overlays onto the local foundation map. "
+            "Existing local detail is not overwritten. This is not an online workshop sync and not a physical experiment.";
+        break;
     case ProposalKind::ExportMesh:
         Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This writes a mesh and metadata file for the tile. It does not claim the mesh is a validated sensor product.";
@@ -1491,6 +1589,12 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
 
 Proposal SurveySession::NextProposal() const
 {
+    // Staged community packs surface immediately so import → Ask → authorize works
+    // without waiting out the facility / recipe chain.
+    if (bHasStagedPack && !bCommunityPackMergeDecided)
+    {
+        return MakeProposal(ProposalKind::MergeCommunityPack, FindLast());
+    }
     for (const TileRecord& Tile : Tiles)
     {
         if (Tile.InterpretationData.bAnomalyCandidate && !Tile.bPreserveDecided)
@@ -1833,6 +1937,11 @@ std::vector<Line> SurveySession::Ask()
     {
         Lines.push_back(Speak(LineKind::Limit, "I have no tile on record yet. Walk onto a surveyed tile and I will separate the observation from any interpretation."));
         Lines.push_back(Speak(LineKind::Limit, "I am not an authority on what is true."));
+        if (bHasStagedPack)
+        {
+            Lines.push_back(Speak(LineKind::System, "A community scan-detail pack is staged: " + OUCommunityPack::DescribePack(StagedPack)));
+            ConsiderProposal(Lines);
+        }
         return Lines;
     }
     const TileRecord* Tile = FindLast();
@@ -1864,6 +1973,11 @@ std::vector<Line> SurveySession::Ask()
     {
         Lines.push_back(Speak(LineKind::System, "Field journal is available (J in play, or ou.ShowJournal). It lists facilities, hypotheses, parts, mounts, and recipes as records, not scores."));
     }
+    if (bHasStagedPack)
+    {
+        Lines.push_back(Speak(LineKind::System, "A community scan-detail pack is staged: " + OUCommunityPack::DescribePack(StagedPack)));
+    }
+    ConsiderProposal(Lines);
     return Lines;
 }
 
@@ -1995,6 +2109,10 @@ void SurveySession::MarkAuthorized(const Proposal& Item)
         bScanDetailDecided = true;
         bScanDetailAuthorized = true;
         break;
+    case ProposalKind::MergeCommunityPack:
+        bCommunityPackMergeDecided = true;
+        bCommunityPackMergeAuthorized = true;
+        break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
         bExportAuthorized = true;
@@ -2064,6 +2182,11 @@ void SurveySession::MarkDenied(const Proposal& Item)
     case ProposalKind::ContributeScanDetail:
         bScanDetailDecided = true;
         bScanDetailAuthorized = false;
+        break;
+    case ProposalKind::MergeCommunityPack:
+        bCommunityPackMergeDecided = true;
+        bCommunityPackMergeAuthorized = false;
+        ClearStagedCommunityPack();
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -2459,6 +2582,39 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         }
         bScanDetailExecuted = bDetailOk;
         bEffectiveSucceeded = bDetailOk;
+    }
+    else if (Kind == ProposalKind::MergeCommunityPack)
+    {
+        bool bMergeOk = false;
+        std::string MergeLimit = OUCommunityPack::ClaimLimit();
+        if (bSucceeded && bHasStagedPack)
+        {
+            OUCommunityPack::MergeResult Merge;
+            bMergeOk = OUCommunityPack::MergePack(StagedPack, ScanLayerRecords, Merge, MergeLimit);
+            if (bMergeOk)
+            {
+                ++CommunityPackMergeCount;
+                EffectiveOutcome = Outcome + " " + MergeLimit
+                    + " bases_added=" + std::to_string(Merge.BasesAdded)
+                    + " details_added=" + std::to_string(Merge.DetailsAdded)
+                    + " skipped=" + std::to_string(Merge.Skipped);
+                ClearStagedCommunityPack();
+            }
+            else
+            {
+                EffectiveOutcome = "Community pack merge refused. " + MergeLimit;
+            }
+        }
+        else if (!bSucceeded)
+        {
+            EffectiveOutcome = Outcome;
+        }
+        else
+        {
+            EffectiveOutcome = "Community pack merge refused: no staged pack is available.";
+        }
+        bCommunityPackMergeExecuted = bMergeOk;
+        bEffectiveSucceeded = bMergeOk;
     }
     else if (Kind == ProposalKind::ExportMesh)
     {

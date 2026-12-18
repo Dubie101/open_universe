@@ -6,7 +6,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 | Track | Status |
 |---|---|
-| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers |
+| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers, shareable community detail packs |
 | **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note, experiment recipes + method capabilities; not a tech tree |
 | **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence; UObject PartBuilder UI still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
@@ -35,7 +35,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Portable `OUScanLayers`: coarse **Base** foundation per measured tile; authorize-gated **Detail** overlay (`ContributeScanDetail`) at strictly higher resolution.
 - Base is recorded on observe; detail does not delete the base. Journal / `ou.ListScanLayers` show coverage.
-- Community pack sharing of detail overlays is a later slice.
+- Portable `OUCommunityPack` (`ou_community_pack_v1`): export local detail (+ base context) under `Saved/CommunityPacks/`; import stages a pack; authorize-gated `MergeCommunityPack` applies overlays locally (`ou.ExportCommunityPack` / `ou.ImportCommunityPack`). Not an online workshop.
 
 ## Phase 2 — Research system (done, slice)
 
