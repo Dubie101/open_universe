@@ -57,7 +57,7 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("PROPOSAL"), FLinearColor(0.93f, 0.78f, 0.32f), 36.f, Height - 116.f, Small, 1.f, false);
     DrawWrapped(Font, Mode ? Mode->GetProposalPrompt() : TEXT("No proposal waiting."), 36.f, Height - 94.f, Width - 72.f, FLinearColor(0.96f, 0.94f, 0.84f), 0.9f, 2);
     DrawText(TEXT("WASD move   Mouse look   Shift hold fly   Space up/jump   Ctrl down"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 46.f, Small, 0.9f, false);
-    DrawText(TEXT("E authorize   X deny   F ask   C challenge   V dismiss   T audit   R report"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 28.f, Small, 0.9f, false);
+    DrawText(TEXT("E authorize   X deny   F ask   C challenge   V dismiss   T audit   J journal   R report"), FLinearColor(0.74f, 0.75f, 0.66f), 36.f, Height - 28.f, Small, 0.9f, false);
 
     DrawRect(FLinearColor(0.92f, 0.9f, 0.78f, 0.85f), Width * 0.5f - 2.f, Height * 0.5f - 2.f, 4.f, 4.f);
 
@@ -115,6 +115,24 @@ void AOUSurveyHUD::DrawHUD()
     }
     DrawText(TEXT("green measured  amber unresolved"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 188.f, Small, 0.75f, false);
     DrawText(TEXT("orange harness  white border you"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 200.f, Small, 0.75f, false);
+
+    if (Mode && Mode->IsJournalVisible())
+    {
+        const float JournalX = Width - 430.f;
+        const float JournalY = 246.f;
+        DrawPanel(JournalX, JournalY, 412.f, FMath::Min(340.f, Height - JournalY - 140.f), FLinearColor(0.02f, 0.03f, 0.035f, 0.9f));
+        DrawText(TEXT("FIELD JOURNAL"), FLinearColor(0.62f, 0.78f, 0.84f), JournalX + 16.f, JournalY + 10.f, Small, 1.f, false);
+        DrawText(TEXT("record, not a score"), FLinearColor(0.55f, 0.62f, 0.58f), JournalX + 150.f, JournalY + 10.f, Small, 1.f, false);
+        DrawWrapped(
+            Small,
+            Mode->GetFieldJournalText(),
+            JournalX + 16.f,
+            JournalY + 34.f,
+            380.f,
+            FLinearColor(0.86f, 0.9f, 0.88f),
+            0.9f,
+            16);
+    }
 
     if (Mode && Mode->IsAuditVisible())
     {

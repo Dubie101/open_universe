@@ -22,6 +22,7 @@ void AOUExplorerPlayerController::SetupInputComponent()
     InputComponent->BindAction(TEXT("Challenge"), IE_Pressed, this, &AOUExplorerPlayerController::Challenge);
     InputComponent->BindAction(TEXT("ToggleAvatar"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleAvatar);
     InputComponent->BindAction(TEXT("ToggleAudit"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleAudit);
+    InputComponent->BindAction(TEXT("ToggleJournal"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleJournal);
     InputComponent->BindAction(TEXT("RequestReport"), IE_Pressed, this, &AOUExplorerPlayerController::RequestReport);
 }
 
@@ -75,6 +76,14 @@ void AOUExplorerPlayerController::ToggleAudit()
     if (AOUSurveyGameMode* Mode = GetSurveyMode())
     {
         Mode->ToggleAudit();
+    }
+}
+
+void AOUExplorerPlayerController::ToggleJournal()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->ToggleJournal();
     }
 }
 

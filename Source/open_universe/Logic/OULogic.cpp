@@ -576,6 +576,65 @@ std::string SurveySession::ExperimentCatalogText() const
     return Stream.str();
 }
 
+std::string SurveySession::FieldJournalText() const
+{
+    std::ostringstream Stream;
+    Stream << "FIELD JOURNAL (record, not a score)\n";
+    Stream << "Session " << SessionId << "\n";
+    Stream << "Facilities: " << FacilityRecords.size();
+    int EstablishedFacilities = 0;
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        if (Facility.Kind == OULifecycle::RecordKind::Facility
+            && Facility.Status == OULifecycle::EstablishmentStatus::Established)
+        {
+            ++EstablishedFacilities;
+        }
+    }
+    Stream << " (established " << EstablishedFacilities << ")\n";
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        if (Facility.Kind == OULifecycle::RecordKind::Facility)
+        {
+            Stream << "  - " << Facility.Id << " " << OULifecycle::ToString(Facility.Status)
+                   << " @ z" << Facility.Zoom << "/x" << Facility.TileX << "/y" << Facility.TileY << "\n";
+        }
+    }
+    Stream << "Hypotheses: " << HypothesisRecords.size() << "\n";
+    for (const OUResearch::Hypothesis& Item : HypothesisRecords)
+    {
+        Stream << "  - " << Item.Id << " [" << OUResearch::ToString(Item.Status) << "] "
+               << Item.Statement << "\n";
+    }
+    Stream << "Parts: " << Parts.AllCommitted().size()
+           << " mounts " << Parts.AllMounts().size() << "\n";
+    for (const OUPartRegistry::CommittedPart& Part : Parts.AllCommitted())
+    {
+        Stream << "  - " << Part.Definition.PartId << " "
+               << OULifecycle::ToString(Part.Lifecycle.Status)
+               << " sockets " << Part.Definition.Sockets.size() << "\n";
+    }
+    for (const OUPartRegistry::MountRecord& Mount : Parts.AllMounts())
+    {
+        Stream << "  - mount " << Mount.MountId << " " << Mount.PartId
+               << " -> " << Mount.FacilityId << ":" << Mount.SocketName << "\n";
+    }
+    const OUExperiment::SurveyContext Context = BuildExperimentContext();
+    Stream << "Recipes:\n";
+    for (const OUExperiment::RecipeDefinition& Recipe : Recipes)
+    {
+        const OUExperiment::RecipeAvailability Status =
+            OUExperiment::EvaluateRecipe(Recipe, Context, ExperimentRunRecords);
+        Stream << "  - " << Recipe.Id << " [" << OUExperiment::ToString(Status) << "] "
+               << Recipe.Title << "\n";
+    }
+    Stream << "Runs: " << ExperimentRunRecords.size()
+           << " | " << OUExperiment::DescribeCapabilities(CapabilityRecords) << "\n";
+    Stream << "Claims stay proportional: authorized survey records are not discoveries, "
+              "not tech unlocks, and not independent physical replication.";
+    return Stream.str();
+}
+
 OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedAtUtc) const
 {
     OUSessionPersist::Catalog Catalog;
@@ -1492,7 +1551,11 @@ Proposal SurveySession::NextProposal() const
             return MakeProposal(ProposalKind::MountPartOnFacility, MountTile);
         }
     }
-    if (bPartMountAuthorized && bPartMountExecuted && !bExperimentRunDecided)
+    // Chain available recipes after a successful mount. A denial stops further recipe proposals;
+    // a completed authorize+execute frees the next Available recipe (e.g. site consistency).
+    const bool bExperimentChainOpen = !bExperimentRunDecided
+        || (bExperimentRunAuthorized && bExperimentRunExecuted);
+    if (bPartMountAuthorized && bPartMountExecuted && bExperimentChainOpen)
     {
         const OUExperiment::RecipeDefinition* Recipe = NextAvailableRecipe();
         if (Recipe != nullptr)
@@ -1653,6 +1716,10 @@ std::vector<Line> SurveySession::Ask()
         {
             Lines.push_back(Speak(LineKind::System, "Still open: " + Missing));
         }
+    }
+    if (!HypothesisRecords.empty() || !Parts.AllCommitted().empty() || !ExperimentRunRecords.empty())
+    {
+        Lines.push_back(Speak(LineKind::System, "Field journal is available (J in play, or ou.ShowJournal). It lists facilities, hypotheses, parts, mounts, and recipes as records, not scores."));
     }
     return Lines;
 }
@@ -2297,7 +2364,7 @@ DemoResult RunScriptedDemo()
         }
 
         int Guard = 0;
-        while (Session.Pending() != nullptr && Guard++ < 40)
+        while (Session.Pending() != nullptr && Guard++ < 56)
         {
             const ProposalKind Kind = Session.Pending()->Kind;
             if (Kind == ProposalKind::FileFieldReport)
@@ -2349,7 +2416,7 @@ DemoResult RunScriptedDemo()
     }
 
     int Guard = 0;
-    while (!Session.GetProgress().bReportFiled && Guard++ < 48)
+    while (!Session.GetProgress().bReportFiled && Guard++ < 64)
     {
         if (Session.Pending() == nullptr)
         {

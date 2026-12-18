@@ -40,8 +40,8 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Hypotheses link to observation fingerprints; report section keeps observation ≠ interpretation.
 - Portable experiment recipes in `Source/open_universe/Logic/OUExperiment.*` with Locked / Available / Completed evaluation.
 - Authorize-gated `RunExperimentRecipe` after a successful part mount; awards inspectable **method capability** labels (not tech-tree unlocks).
-- Built-in recipes: `recipe.field_instrument_check` → `method.instrument_baseline`; `recipe.site_consistency_pass` → `method.site_consistency` (requires baseline + replication note).
-- Console `ou.ListRecipes`; catalog persistence for runs + capabilities; report section `EXPERIMENT RECIPES`.
+- Built-in recipes: `recipe.field_instrument_check` → `method.instrument_baseline`; `recipe.site_consistency_pass` → `method.site_consistency` (requires baseline + replication note; chained after a successful baseline run).
+- Console `ou.ListRecipes` / `ou.ShowJournal`; HUD field journal (`J`); catalog persistence + start/`ou.LoadSession` restore for runs + capabilities; report section `EXPERIMENT RECIPES`.
 - Report readiness requires the research goal (hypothesis decided; if authorized, replication note decided) and, when a mount was authorized, an experiment recipe decision.
 
 **Out of scope until a later slice**

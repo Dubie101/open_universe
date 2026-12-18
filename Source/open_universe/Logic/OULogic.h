@@ -306,6 +306,8 @@ public:
     const std::vector<OUExperiment::RecipeRun>& ExperimentRuns() const;
     const std::vector<std::string>& MethodCapabilities() const;
     std::string ExperimentCatalogText() const;
+    // Compact research/parts/experiment journal for HUD and console (record, not a score).
+    std::string FieldJournalText() const;
 
 private:
     IClock* Clock = nullptr;

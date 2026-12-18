@@ -114,8 +114,8 @@ def main() -> int:
         "Source/open_universe/open_universe.Build.cs": ["ProceduralMeshComponent", "InputCore"],
         "Config/DefaultEngine.ini": ["/Engine/Maps/Entry", "/Script/open_universe.OUSurveyGameMode", "r.DefaultFeature.AutoExposure=0", "DefaultGravityZ=-980.0"],
         "Config/DefaultInput.ini": ["DefaultPlayerInputClass=/Script/Engine.PlayerInput", "Authorize", "MoveForward", "Boost"],
-        "Source/open_universe/Logic/OULogic.h": ["AssistantName", "AuthorizationPhrase", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe", "ExportCatalogJson"],
-        "Source/open_universe/Logic/OULogic.cpp": ["I am Iona", "This will not run unless you authorize it.", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe"],
+        "Source/open_universe/Logic/OULogic.h": ["AssistantName", "AuthorizationPhrase", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe", "ExportCatalogJson", "FieldJournalText"],
+        "Source/open_universe/Logic/OULogic.cpp": ["I am Iona", "This will not run unless you authorize it.", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe", "FIELD JOURNAL"],
         "Source/open_universe/Logic/OUWorldTwin.h": ["ClaimKind", "PredictContact", "SimulatedGravityMetersPerSecond2"],
         "Source/open_universe/Logic/OUWorldTwin.cpp": ["Simulated Chaos contact", "cannot invent a contact height", "not a physical experiment"],
         "Source/open_universe/Logic/OULifecycle.h": ["EstablishmentStatus", "Prototype", "Established", "PromoteToEstablished", "MakePrototypePart"],
@@ -129,10 +129,13 @@ def main() -> int:
         "Source/open_universe/Logic/OUExperiment.h": ["RecipeDefinition", "AuthorizeAndRecordRun", "DefaultRecipes", "ClaimLimit"],
         "Source/open_universe/Logic/OUExperiment.cpp": ["not a physical experiment", "recipe.field_instrument_check", "method.instrument_baseline", "not a tech unlock"],
         "docs/phased_roadmap.md": ["World twin + real physics", "EstablishFieldFacility", "authorize-before-act", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "MountPartOnFacility", "RunExperimentRecipe"],
-        "Source/open_universe/OUSurveyGameMode.cpp": ["NoteExecuted", "iona_", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe", "PersistSessionCatalog"],
+        "Source/open_universe/OUSurveyGameMode.cpp": ["NoteExecuted", "iona_", "DeployPhysicsProbe", "EstablishFieldFacility", "FileResearchHypothesis", "CommitModularPart", "EstablishModularPart", "RecordReplicationNote", "MountPartOnFacility", "RunExperimentRecipe", "PersistSessionCatalog", "RestoreSessionCatalog", "ToggleJournal"],
         "Source/open_universe/OUSurveyWorld.cpp": ["ForceRebuildAll was called.", "labeled calibration spike", "DeployPhysicsProbe", "complex-as-simple", "EstablishFieldFacility", "PlaceResearchHypothesisMarker", "PlaceModularPartMarker", "EstablishModularPartMarker", "PlacePartMountMarker", "PlaceExperimentRecipeMarker"],
         "Source/open_universe/OUPhysicsProbe.cpp": ["Chaos simulation", "Not a physical experiment"],
-        "Source/open_universe/OUSurveyConsole.cpp": ["ou.RunRulesDemo", "ou.Challenge", "ou.SaveSession", "ou.ShowProgress", "ou.ListParts", "ou.ListRecipes"],
+        "Source/open_universe/OUSurveyConsole.cpp": ["ou.RunRulesDemo", "ou.Challenge", "ou.SaveSession", "ou.ShowProgress", "ou.ListParts", "ou.ListRecipes", "ou.ShowJournal", "ou.LoadSession"],
+        "Source/open_universe/OUSurveyHUD.cpp": ["FIELD JOURNAL", "J journal"],
+        "Config/DefaultInput.ini": ["ToggleJournal", "Key=J"],
+        "Source/open_universe/OUExplorerPlayerController.cpp": ["ToggleJournal"],
     }
 
     for relative, needles in checks.items():

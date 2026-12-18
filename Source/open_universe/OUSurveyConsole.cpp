@@ -130,6 +130,40 @@ void ListRecipesCommand()
     }
 }
 
+void ShowJournalCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowJournal needs a running survey game."));
+        return;
+    }
+    const FString Journal = Mode->GetFieldJournalText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Journal);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(170, 190, 210), Journal.Left(240));
+    }
+}
+
+void LoadSessionCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.LoadSession needs a running survey game."));
+        return;
+    }
+    FString Path;
+    FString Result;
+    const bool bOk = Mode->RestoreSessionCatalog(Path, Result);
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Result);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 10.f, bOk ? FColor(180, 220, 170) : FColor(220, 120, 90), Result);
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -156,12 +190,22 @@ void RegisterSurveyConsole()
         TEXT("ou.ListRecipes"),
         TEXT("List experiment recipes, runs, and method capabilities for the live survey session."),
         FConsoleCommandDelegate::CreateStatic(&ListRecipesCommand));
+    static FAutoConsoleCommand ShowJournalConsoleCommand(
+        TEXT("ou.ShowJournal"),
+        TEXT("Print the field journal (facilities, hypotheses, parts, mounts, recipes) to the log."),
+        FConsoleCommandDelegate::CreateStatic(&ShowJournalCommand));
+    static FAutoConsoleCommand LoadSessionConsoleCommand(
+        TEXT("ou.LoadSession"),
+        TEXT("Restore the newest portable survey catalog under Saved/Sessions into the live session."),
+        FConsoleCommandDelegate::CreateStatic(&LoadSessionCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
     (void)ShowProgressConsoleCommand;
     (void)ListPartsConsoleCommand;
     (void)ListRecipesConsoleCommand;
+    (void)ShowJournalConsoleCommand;
+    (void)LoadSessionConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

@@ -23,5 +23,6 @@ private:
     void Challenge();
     void ToggleAvatar();
     void ToggleAudit();
+    void ToggleJournal();
     void RequestReport();
 };

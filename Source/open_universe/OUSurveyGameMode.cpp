@@ -121,10 +121,18 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, and mounting the part on the facility. Hypotheses are interpretations linked to observation fingerprints. They are not discoveries, tech unlocks, or independent lab replication. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
+
+    FString RestorePath;
+    FString RestoreResult;
+    if (RestoreSessionCatalog(RestorePath, RestoreResult))
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(FStringToUtf8(RestoreResult))), false);
+    }
+
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().SetTimer(SpeechTimer, this, &AOUSurveyGameMode::AdvanceSpeech, 5.5f, true);
@@ -387,6 +395,11 @@ void AOUSurveyGameMode::ToggleAudit()
     bAuditVisible = !bAuditVisible;
 }
 
+void AOUSurveyGameMode::ToggleJournal()
+{
+    bJournalVisible = !bJournalVisible;
+}
+
 void AOUSurveyGameMode::AskAssistant()
 {
     EnsureSession();
@@ -437,6 +450,59 @@ bool AOUSurveyGameMode::PersistSessionCatalog(FString& OutPath, FString& OutResu
     return true;
 }
 
+bool AOUSurveyGameMode::RestoreSessionCatalog(FString& OutPath, FString& OutResult)
+{
+    EnsureSession();
+    const FString SessionDirectory = FPaths::ProjectSavedDir() / TEXT("Sessions");
+    TArray<FString> CatalogFiles;
+    IFileManager::Get().FindFiles(CatalogFiles, *(SessionDirectory / TEXT("catalog_*.json")), true, false);
+    if (CatalogFiles.Num() == 0)
+    {
+        OutPath.Empty();
+        OutResult = TEXT("No saved survey catalog was found under Saved/Sessions.");
+        return false;
+    }
+
+    FString NewestPath;
+    FDateTime NewestTime = FDateTime::MinValue();
+    for (const FString& FileName : CatalogFiles)
+    {
+        const FString FullPath = SessionDirectory / FileName;
+        const FDateTime Stamp = IFileManager::Get().GetTimeStamp(*FullPath);
+        if (Stamp > NewestTime)
+        {
+            NewestTime = Stamp;
+            NewestPath = FullPath;
+        }
+    }
+
+    FString Json;
+    if (!FFileHelper::LoadFileToString(Json, *NewestPath))
+    {
+        OutPath = NewestPath;
+        OutResult = FString::Printf(TEXT("Failed to read survey catalog at %s."), *NewestPath);
+        return false;
+    }
+
+    std::string ImportError;
+    if (!SessionState->Session.ImportCatalogJson(FStringToUtf8(Json), ImportError))
+    {
+        OutPath = NewestPath;
+        OutResult = FString::Printf(
+            TEXT("Failed to import survey catalog at %s: %s"),
+            *NewestPath,
+            *Utf8ToFString(ImportError));
+        return false;
+    }
+
+    OutPath = NewestPath;
+    OutResult = FString::Printf(
+        TEXT("Restored survey catalog from %s into this session. Tile observations still need a live walk of the grid. %s"),
+        *NewestPath,
+        UTF8_TO_TCHAR(OUSessionPersist::ClaimLimit().c_str()));
+    return true;
+}
+
 FString AOUSurveyGameMode::GetPartsSummary() const
 {
     if (SessionState == nullptr)
@@ -477,9 +543,23 @@ FString AOUSurveyGameMode::GetExperimentSummary() const
     return Utf8ToFString(SessionState->Session.ExperimentCatalogText());
 }
 
+FString AOUSurveyGameMode::GetFieldJournalText() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.FieldJournalText());
+}
+
 bool AOUSurveyGameMode::IsAuditVisible() const
 {
     return bAuditVisible;
+}
+
+bool AOUSurveyGameMode::IsJournalVisible() const
+{
+    return bJournalVisible;
 }
 
 bool AOUSurveyGameMode::IsAssistantPresent() const

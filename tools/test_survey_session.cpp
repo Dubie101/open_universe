@@ -211,6 +211,16 @@ void TestAuthorizationGates()
     Expect(Session.MethodCapabilities()[0] == "method.instrument_baseline", "capability is instrument baseline");
     Expect(Session.GetProgress().bExperimentGoalMet, "experiment goal is met after recipe decision");
     Expect(Session.ExperimentCatalogText().find("recipe.field_instrument_check") != std::string::npos, "catalog text names the field instrument recipe");
+    Expect(Session.FieldJournalText().find("FIELD JOURNAL") != std::string::npos, "field journal header is present");
+    Expect(Session.FieldJournalText().find("hypothesis.survey_followup") != std::string::npos, "field journal lists the hypothesis");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RunExperimentRecipe, "after baseline recipe, site consistency is proposed");
+    const OULogic::DecisionResult ConsistencyDecision = Session.Authorize();
+    Expect(ConsistencyDecision.Token.bValid && ConsistencyDecision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe, "authorize returns the site-consistency recipe token");
+    Session.NoteExecuted(ConsistencyDecision.Token, "site consistency marker placed", true);
+    Expect(Session.ExperimentRuns().size() == 2, "second recipe run is recorded");
+    Expect(Session.MethodCapabilities().size() == 2, "site consistency capability is awarded");
+    Expect(OUExperiment::HasCapability(Session.MethodCapabilities(), "method.site_consistency"), "site consistency method is on record");
 
     const std::string CatalogJson = Session.ExportCatalogJson("2026-01-01T00:00:00Z");
     Expect(CatalogJson.find("ou_session_catalog_v1") != std::string::npos, "catalog json names the format");
@@ -224,10 +234,11 @@ void TestAuthorizationGates()
     Expect(Restored.MountedParts().size() == 1, "import restores mounts");
     Expect(Restored.Facilities().size() == 1, "import restores facilities");
     Expect(Restored.Hypotheses().size() == 1, "import restores hypotheses");
-    Expect(Restored.ExperimentRuns().size() == 1, "import restores experiment runs");
-    Expect(Restored.MethodCapabilities().size() == 1, "import restores method capabilities");
+    Expect(Restored.ExperimentRuns().size() == 2, "import restores experiment runs");
+    Expect(Restored.MethodCapabilities().size() == 2, "import restores method capabilities");
+    Expect(Restored.FieldJournalText().find("method.site_consistency") != std::string::npos, "restored journal names site consistency");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount/experiment, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount/experiment chain, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
