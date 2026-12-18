@@ -615,13 +615,28 @@ bool AOUSurveyWorld::StreamTileForInterest(int32 X, int32 Y, float ResolutionSca
     }
     const float Scale = FMath::Max(1.f, ResolutionScale);
     const float TargetResolution = MetersPerVoxel * Scale;
-    Volume->RequestRegion(Elevation.Bounds, TargetResolution, bForce);
+    const int32 Index = TileKey(X, Y);
+    if (InterestStreamScales.Num() != GridDim * GridDim)
+    {
+        InterestStreamScales.Init(0.f, GridDim * GridDim);
+    }
+    // RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
+    // Force when this tile was never streamed or its interest scale changed so Mid→Near
+    // upgrades (and demotions) actually refresh, and neighboring tiles that share a chunk
+    // still get a reload when their plan first lands.
+    const float LastScale = InterestStreamScales[Index];
+    const bool bNeedsForce = bForce
+        || LastScale <= 0.f
+        || !FMath::IsNearlyEqual(LastScale, Scale, 0.01f);
+    Volume->RequestRegion(Elevation.Bounds, TargetResolution, bNeedsForce);
+    InterestStreamScales[Index] = Scale;
     OutResult = FString::Printf(
-        TEXT("Interest stream RequestRegion tile %d,%d targetRes=%.2f m (scale ×%.1f). Streaming policy label — not a completed mesh rebuild."),
+        TEXT("Interest stream RequestRegion tile %d,%d targetRes=%.2f m (scale ×%.1f)%s. Streaming policy label — not a completed mesh rebuild."),
         X,
         Y,
         TargetResolution,
-        Scale);
+        Scale,
+        bNeedsForce ? TEXT(" force") : TEXT(""));
     return true;
 }
 

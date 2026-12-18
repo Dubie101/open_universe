@@ -383,7 +383,12 @@ Source/open_universe/OUSurveyWorld.cpp,95,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,100,"survey/satellite"");"
 Source/open_universe/OUSurveyWorld.cpp,382,Last argument cooks complex collision from the same triangles the player sees.
 Source/open_universe/OUSurveyWorld.cpp,447,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
-Source/open_universe/OUSurveyWorld.cpp,713,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
-Source/open_universe/OUSurveyWorld.cpp,891,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.cpp,623,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
+Source/open_universe/OUSurveyWorld.cpp,624,Force when this tile was never streamed or its interest scale changed so Mid→Near
+Source/open_universe/OUSurveyWorld.cpp,625,"upgrades (and demotions) actually refresh, and neighboring tiles that share a chunk"
+Source/open_universe/OUSurveyWorld.cpp,626,still get a reload when their plan first lands.
+Source/open_universe/OUSurveyWorld.cpp,728,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
+Source/open_universe/OUSurveyWorld.cpp,906,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
 Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
-Source/open_universe/OUSurveyWorld.h,39,* STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label).
+Source/open_universe/OUSurveyWorld.h,39,STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed so shared chunk keys and Mid→Near upgrades still refresh (RequestRegion otherwise skips loaded chunks).
+Source/open_universe/OUSurveyWorld.h,117,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
