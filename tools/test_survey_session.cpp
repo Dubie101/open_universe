@@ -1,5 +1,7 @@
 #include "Logic/OULogic.h"
 #include "Logic/OULifecycle.h"
+#include "Logic/OUPartRegistry.h"
+#include "Logic/OUResearch.h"
 #include "Logic/OUWorldTwin.h"
 
 #include <cmath>
@@ -150,7 +152,38 @@ void TestAuthorizationGates()
     Expect(Session.Facilities().size() == 1 && Session.Facilities()[0].Status == OULifecycle::EstablishmentStatus::Established, "execution promotes Prototype to Established");
     Expect(Session.GetProgress().FacilitiesEstablished == 1, "progress counts established facilities");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after facility establish, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::FileResearchHypothesis, "after facility establish, the next proposal files a research hypothesis");
+    const OULogic::DecisionResult ResearchDecision = Session.Authorize();
+    Expect(ResearchDecision.Token.bValid && ResearchDecision.Token.Kind == OULogic::ProposalKind::FileResearchHypothesis, "authorize returns the research hypothesis token");
+    Expect(Session.GetProgress().bResearchHypothesisAuthorized, "research authorization is recorded before execution");
+    Expect(Session.Hypotheses().size() == 1 && Session.Hypotheses()[0].Status == OUResearch::HypothesisStatus::Open, "authorize creates an Open hypothesis");
+    Expect(!Session.GetProgress().bResearchHypothesisExecuted, "authorization alone does not file the hypothesis");
+
+    Session.NoteExecuted(ResearchDecision.Token, "hypothesis marker placed", true);
+    Expect(Session.GetProgress().bResearchHypothesisExecuted, "execution marks research hypothesis filed");
+    Expect(Session.Hypotheses()[0].bFiledExecuted, "hypothesis record marks filed executed");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart, "after research, the next proposal commits a modular part");
+    const OULogic::DecisionResult PartDecision = Session.Authorize();
+    Expect(PartDecision.Token.bValid && PartDecision.Token.Kind == OULogic::ProposalKind::CommitModularPart, "authorize returns the modular part token");
+    Expect(Session.GetProgress().bPartCommitAuthorized, "part authorization is recorded before execution");
+    Expect(Session.CommittedParts().empty(), "authorization alone does not commit the part");
+
+    Session.NoteExecuted(PartDecision.Token, "part marker placed", true);
+    Expect(Session.GetProgress().bPartCommitExecuted, "execution marks part commit");
+    Expect(Session.CommittedParts().size() == 1, "execution commits one Prototype part");
+    Expect(Session.CommittedParts()[0].Lifecycle.Status == OULifecycle::EstablishmentStatus::Prototype, "committed part stays Prototype");
+    Expect(Session.GetProgress().PartsPrototype == 1, "progress counts Prototype parts");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RecordReplicationNote, "after part commit, the next proposal records a replication note");
+    const OULogic::DecisionResult ReplicationDecision = Session.Authorize();
+    Expect(ReplicationDecision.Token.bValid && ReplicationDecision.Token.Kind == OULogic::ProposalKind::RecordReplicationNote, "authorize returns the replication note token");
+    Session.NoteExecuted(ReplicationDecision.Token, "replication marker placed", true);
+    Expect(Session.GetProgress().bReplicationNoteExecuted, "execution marks replication note");
+    Expect(Session.Hypotheses()[0].Status == OUResearch::HypothesisStatus::ReplicationNoted, "replication note updates hypothesis status");
+    Expect(Session.GetProgress().bResearchGoalMet, "research goal is met after replication note");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/replication, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
@@ -238,6 +271,52 @@ void TestLifecyclePromotion()
 
     OULifecycle::LifecycleRecord Blank;
     Expect(!OULifecycle::PromoteToEstablished(Blank, Limit), "unspecified status is not auto-promoted");
+
+    OULifecycle::LifecycleRecord Part = OULifecycle::MakePrototypePart("part.test", "Test mount", 2, 3);
+    Expect(Part.Kind == OULifecycle::RecordKind::Part, "part record kind is Part");
+    Expect(Part.Status == OULifecycle::EstablishmentStatus::Prototype, "new part starts as Prototype");
+}
+
+void TestResearchAndPartRegistry()
+{
+    OUResearch::Hypothesis Hypothesis = OUResearch::MakeOpenHypothesis(
+        "hypothesis.test",
+        "Follow-up measurement is warranted.",
+        "fingerprint-abc",
+        1,
+        1);
+    Expect(Hypothesis.Status == OUResearch::HypothesisStatus::Open, "new hypothesis starts Open");
+    Expect(OUResearch::DescribeHypothesis(Hypothesis).find("Follow-up") != std::string::npos, "describe includes statement");
+
+    std::string Limit;
+    Expect(!OUResearch::AddReplicationNote(Hypothesis, "too early", Limit), "replication before filed authorize is refused");
+    Hypothesis.bFiledAuthorized = true;
+    Hypothesis.bFiledExecuted = true;
+    Expect(OUResearch::AddReplicationNote(Hypothesis, "re-inspected fingerprint", Limit), "replication note accepted after filed");
+    Expect(Hypothesis.Status == OUResearch::HypothesisStatus::ReplicationNoted, "status becomes ReplicationNoted");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "research claim limit stays proportional");
+
+    Expect(OUResearch::ChallengeHypothesis(Hypothesis, "range may be sampling noise", Limit), "challenge accepted");
+    Expect(Hypothesis.Status == OUResearch::HypothesisStatus::Challenged, "challenge updates status");
+    Expect(Hypothesis.Challenges.size() == 1, "challenge text is preserved");
+
+    OUPartRegistry::Registry Parts;
+    Parts.BeginPart("part.mount", "Mount", 0, 0);
+    Parts.SetMeshLabel("engine.basic_cylinder");
+    Parts.AddSocket("mount", "instrument", "socket note");
+    const OUPartRegistry::ValidationReport Ready = Parts.Validate();
+    Expect(Ready.bReady, "valid draft is ready");
+
+    OUPartRegistry::CommitToken Token;
+    Expect(Parts.RequestCommit("unit commit", Token) && Token.bValid, "request commit yields a token");
+    OUPartRegistry::CommittedPart Committed;
+    Expect(Parts.AuthorizeAndCommit(Token, Committed, Limit), "authorize commits the part");
+    Expect(Committed.Lifecycle.Status == OULifecycle::EstablishmentStatus::Prototype, "committed part stays Prototype");
+    Expect(Parts.HasCommittedPart("part.mount"), "registry retains the committed part");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "part claim limit stays proportional");
+
+    OUPartRegistry::CommitToken Bogus = Token;
+    Expect(!Parts.AuthorizeAndCommit(Bogus, Committed, Limit), "spent token cannot commit again");
 }
 
 void TestWorldTwinContact()
@@ -280,6 +359,7 @@ int RunUnitTests()
     TestAuthorizationGates();
     TestDismissAndReportGate();
     TestLifecyclePromotion();
+    TestResearchAndPartRegistry();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

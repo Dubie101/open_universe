@@ -708,7 +708,67 @@ bool AOUSurveyWorld::EstablishFieldFacility(int32 X, int32 Y, FString& OutResult
         LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
         FVector(0.55f, 0.55f, 0.35f));
     OutResult = FString::Printf(
-        TEXT("Placed a labeled survey staging pad marker at tile %d,%d. Lifecycle: Prototype promoted to Established by authorization. PartBuilder is not integrated. This is not engineering validation and not a physical experiment."),
+        TEXT("Placed a labeled survey staging pad marker at tile %d,%d. Lifecycle: Prototype promoted to Established by authorization. This is not engineering validation and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
+bool AOUSurveyWorld::PlaceResearchHypothesisMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No research marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 220.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Research hypothesis\nOpen claim filed\nTile %d,%d\nInterpretation ≠ observation\nNot a discovery"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cone.Cone")),
+        FVector(0.35f, 0.35f, 0.55f));
+    OutResult = FString::Printf(
+        TEXT("Placed a research hypothesis marker at tile %d,%d. The hypothesis is an authorized interpretation linked to an observation fingerprint. It is not a discovery and not independent replication."),
+        X,
+        Y);
+    return true;
+}
+
+bool AOUSurveyWorld::PlaceModularPartMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No modular part marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 180.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Modular part\nInstrument mount\nPrototype commit\nTile %d,%d\nNot Established"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")),
+        FVector(0.28f, 0.28f, 0.7f));
+    OutResult = FString::Printf(
+        TEXT("Placed a Prototype instrument-mount marker at tile %d,%d. Portable PartBuilder registry committed the part. This is not a cooked asset pack and not engineering validation."),
+        X,
+        Y);
+    return true;
+}
+
+bool AOUSurveyWorld::PlaceReplicationNoteMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No replication marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 260.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Replication note\nSession re-inspect\nTile %d,%d\nNot independent lab replication"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere")),
+        FVector(0.3f, 0.3f, 0.3f));
+    OutResult = FString::Printf(
+        TEXT("Placed a replication-note marker at tile %d,%d. This records a session re-inspection note on the filed hypothesis. It is not independent physical replication."),
         X,
         Y);
     return true;

@@ -7,8 +7,8 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 | Track | Status |
 |---|---|
 | **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe |
-| **B. Research system** | Planned — scientific-method progress (observation ≠ interpretation), not a generic tech tree |
-| **C. Field facilities + PartBuilder modular parts** | Planned — thin lifecycle hooks first; PartBuilder UI not in this phase |
+| **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note; not a tech tree |
+| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish + portable PartBuilder registry commit; PartBuilder UI still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
 
 ## Phase 0 — Foundations (done)
@@ -31,34 +31,31 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Not GIS ground truth. Not a lab measurement of materials or gravity.
 - Not a full digital twin of Earth or a validated sensor product.
 
-## Phase 2 — Research system (next)
+## Phase 2 — Research system (done, slice)
 
-**Intent**
+**Implemented**
 
-- Treat “research” as inspectable method: hypotheses, challenges, replication notes, uncertainty visible.
-- Reuse `OULogic` lines (Observation / Interpretation / Uncertainty / Proposal) rather than silent unlock flags.
-- Progress goals remain survey/research milestones, not prestige scores.
+- Portable research records in `Source/open_universe/Logic/OUResearch.*` (Open / Challenged / ReplicationNoted / Withdrawn).
+- Authorize-gated `FileResearchHypothesis` and `RecordReplicationNote` in the survey loop.
+- Hypotheses link to observation fingerprints; report section keeps observation ≠ interpretation.
+- Report readiness requires the research goal (hypothesis decided; if authorized, replication note decided).
 
 **Out of scope until a later slice**
 
 - Full experiment recipe UI, multiplayer replication orchestration, or claiming independent physical replication from in-engine runs alone.
 
-## Phase 3 — Field facilities + PartBuilder (scaffolding → playable)
+## Phase 3 — Field facilities + PartBuilder (thin playable slice)
 
-**Intent**
+**Implemented**
 
-- Field facilities as placeable / markable survey infrastructure (pads, shelters, instrument mounts).
-- Modular parts via PartBuilder (currently WIP under `Asset/`; not integrated into the Unreal module tree).
-- Every consequential place/commit/establish action stays authorize-gated and auditable.
-
-**Near-term hooks (thin)**
-
-- Portable **Prototype vs Established** lifecycle status on facility/part records (`OULifecycle`) — **implemented stub**.
-- One authorize-gated consequential stub in the survey loop: `EstablishFieldFacility` — **implemented** (marker + session record; no PartBuilder UI).
+- Portable **Prototype vs Established** lifecycle (`OULifecycle`) including `MakePrototypePart`.
+- Authorize-gated `EstablishFieldFacility` (marker + session record).
+- Portable PartBuilder core `OUPartRegistry` + authorize-gated `CommitModularPart` (Prototype instrument mount; world marker).
+- Report readiness requires the part-commit decision.
 
 **Later**
 
-- Promote PartBuilder into `Source/open_universe/Asset/`, finish import, persist commits, spawn socketed actors.
+- Promote UObject PartBuilder under `Asset/` into `Source/open_universe/Asset/`, finish import, persist commits, spawn socketed actors.
 - Optional density volumes + VoxelMeshing for voxel-native prototypes.
 
 ## Phase 4 — Prototype → Established lifecycle
@@ -83,8 +80,8 @@ All consequential kinds remain behind `OULogic` proposals and single-use tokens:
 |---|---|
 | LoadRegion, PreserveAnomaly, ExportMesh, RebuildVolume, FileFieldReport | Phase 0 |
 | DeployPhysicsProbe | Phase 1 |
-| EstablishFieldFacility (stub) | Phase 3/4 hooks |
-| PartBuilder commit (future) | Phase 3 |
+| FileResearchHypothesis, RecordReplicationNote | Phase 2 |
+| EstablishFieldFacility, CommitModularPart | Phase 3/4 hooks |
 
 Unauthenticated execution paths must refuse and audit.
 

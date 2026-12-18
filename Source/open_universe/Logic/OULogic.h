@@ -5,6 +5,8 @@
 // This header is Unreal-free so the same rules can be tested without the engine.
 
 #include "OULifecycle.h"
+#include "OUPartRegistry.h"
+#include "OUResearch.h"
 
 #include <cstdint>
 #include <string>
@@ -31,6 +33,9 @@ enum class ProposalKind
     PreserveAnomaly,
     DeployPhysicsProbe,
     EstablishFieldFacility,
+    FileResearchHypothesis,
+    CommitModularPart,
+    RecordReplicationNote,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -172,12 +177,28 @@ struct Progress
     bool bFacilityEstablishExecuted = false;
     int FacilitiesPrototype = 0;
     int FacilitiesEstablished = 0;
+    bool bResearchHypothesisDecided = false;
+    bool bResearchHypothesisAuthorized = false;
+    bool bResearchHypothesisExecuted = false;
+    int HypothesesOpen = 0;
+    int HypothesesChallenged = 0;
+    int HypothesesReplicationNoted = 0;
+    bool bPartCommitDecided = false;
+    bool bPartCommitAuthorized = false;
+    bool bPartCommitExecuted = false;
+    int PartsPrototype = 0;
+    int PartsCommitted = 0;
+    bool bReplicationNoteDecided = false;
+    bool bReplicationNoteAuthorized = false;
+    bool bReplicationNoteExecuted = false;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
     int TargetMeasuredTiles = 6;
     int ExportThreshold = 4;
     bool bAnomalyGoalMet = false;
     bool bSurveyCountMet = false;
+    bool bResearchGoalMet = false;
+    bool bPartGoalMet = false;
     bool bReadyForReport = false;
 };
 
@@ -251,6 +272,8 @@ public:
     const std::string& GetSessionId() const;
     int MissedWhileDismissed() const;
     const std::vector<OULifecycle::LifecycleRecord>& Facilities() const;
+    const std::vector<OUResearch::Hypothesis>& Hypotheses() const;
+    const std::vector<OUPartRegistry::CommittedPart>& CommittedParts() const;
 
 private:
     IClock* Clock = nullptr;
@@ -258,6 +281,8 @@ private:
     std::vector<TileRecord> Tiles;
     std::vector<AuditRecord> Records;
     std::vector<OULifecycle::LifecycleRecord> FacilityRecords;
+    std::vector<OUResearch::Hypothesis> HypothesisRecords;
+    OUPartRegistry::Registry Parts;
     Proposal PendingProposal;
     ActionToken OpenToken;
     bool bPresent = true;
@@ -273,6 +298,15 @@ private:
     bool bFacilityEstablishDecided = false;
     bool bFacilityEstablishAuthorized = false;
     bool bFacilityEstablishExecuted = false;
+    bool bResearchHypothesisDecided = false;
+    bool bResearchHypothesisAuthorized = false;
+    bool bResearchHypothesisExecuted = false;
+    bool bPartCommitDecided = false;
+    bool bPartCommitAuthorized = false;
+    bool bPartCommitExecuted = false;
+    bool bReplicationNoteDecided = false;
+    bool bReplicationNoteAuthorized = false;
+    bool bReplicationNoteExecuted = false;
     bool bReportFiled = false;
     int NextProposalId = 1;
     int NextNonce = 1;

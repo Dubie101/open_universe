@@ -121,6 +121,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, and recording a replication note. Hypotheses are interpretations linked to observation fingerprints. They are not discoveries, tech unlocks, or independent lab replication.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -295,6 +296,15 @@ void AOUSurveyGameMode::AuthorizePending()
             break;
         case OULogic::ProposalKind::EstablishFieldFacility:
             bSucceeded = SurveyWorld->EstablishFieldFacility(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
+        case OULogic::ProposalKind::FileResearchHypothesis:
+            bSucceeded = SurveyWorld->PlaceResearchHypothesisMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
+        case OULogic::ProposalKind::CommitModularPart:
+            bSucceeded = SurveyWorld->PlaceModularPartMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
+        case OULogic::ProposalKind::RecordReplicationNote:
+            bSucceeded = SurveyWorld->PlaceReplicationNoteMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
         case OULogic::ProposalKind::ExportMesh:
         {

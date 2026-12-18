@@ -27,7 +27,9 @@ Falling below the field returns the explorer to the survey start. That rescue is
 
 After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
 
-After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation. See `docs/phased_roadmap.md`.
+After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
+
+After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **RecordReplicationNote** if the hypothesis was authorized. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
 ## What Iona will and will not do
 
@@ -50,11 +52,14 @@ Implemented:
 - Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
-- Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record; no PartBuilder UI).
+- Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
+- Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
+- Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart` (Prototype part + world marker; not the UObject PartBuilder UI under `Asset/`).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:
 
+- No tech tree, no silent unlock flags, and no claim that in-engine replication notes equal independent physical replication.
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
 - No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
 - The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
