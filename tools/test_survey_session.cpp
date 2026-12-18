@@ -1155,10 +1155,19 @@ void TestFieldModels()
     Ctx.TileY = 1;
     Ctx.SessionSeconds = 65.f;
     OUFieldModel::EnrichSamplingContext(Ctx, Orbit);
-    Expect(Ctx.PriorPassCount >= Orbit.EffectivePassBonus, "enrich adds pass bonus");
+    Expect(Ctx.PriorPassCount == 0, "enrich leaves PriorPassCount for persistence");
+    Expect(Ctx.AerialPassBonus == Orbit.EffectivePassBonus, "enrich sets one-shot AerialPassBonus");
     Expect(Ctx.bHasDetailLayer, "orbit/detail modes mark detail layer");
     const OUSampling::Quality Q = OUSampling::Evaluate(Ctx);
-    Expect(Q.PassCount >= 1, "evaluate still produces quality");
+    Expect(Q.PassCount == 1, "evaluate PassCount is visit count only");
+
+    // Soft settle in FIELD params matches twin SoftGroundSettleForTile.
+    Expect(std::fabs(Soft.SoftGround.SettleMeters - OUSampling::SoftGroundSettleForTile(0, 1)) < 0.001f,
+           "field soft settle matches SoftGroundSettleForTile");
+    const OUFieldModel::Snapshot SoftLow = OUFieldModel::BuildSnapshot(
+        0, 2, false, 0.f, OUFlight::Band::Surface, 10.f);
+    Expect(std::fabs(SoftLow.SoftGround.SettleMeters - OUSampling::SoftGroundSettleForTile(0, 2)) < 0.001f,
+           "low-relief soft settle matches twin");
 }
 
 void TestSpatialInterest()
