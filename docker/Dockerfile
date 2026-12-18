@@ -10,7 +10,8 @@ FROM ubuntu:22.04 AS ue-prereqs
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates=20261130ubuntu0.22.04.1 \
-    curl=7.81.0-1ubuntu1.30 \
+    curl=7.81.0-1ubuntu1.32 \
+    libcurl4=7.81.0-1ubuntu1.32 \
     git=1:2.34.1-1ubuntu1.20 \
     unzip=6.0-26ubuntu3.2 \
     zip=3.0-12ubuntu0.1 \
