@@ -749,6 +749,11 @@ std::string SurveySession::PartBuilderPanelText() const
     return OUPartBuilder::FormatPanelText(Frame);
 }
 
+std::string SurveySession::BuilderAgentStatusText() const
+{
+    return OUBuilderAgent::FormatPanelText(OUBuilderAgent::BuildPanel(Builder));
+}
+
 const OUPartRegistry::PartDraft& SurveySession::CurrentPartDraft() const
 {
     return Parts.Current();
@@ -772,6 +777,28 @@ int SurveySession::PartBuilderMeshPresetIndex() const
 int SurveySession::PartBuilderNextSocketPresetIndex() const
 {
     return PartNextSocketPresetIndex;
+}
+
+bool SurveySession::HasBuilderAgent() const
+{
+    return Builder.bActive;
+}
+
+const OUBuilderAgent::Agent& SurveySession::CurrentBuilderAgent() const
+{
+    return Builder;
+}
+
+bool SurveySession::IsBuilderAgentTraveling() const
+{
+    return Builder.bActive
+        && (Builder.CurrentStep == OUBuilderAgent::Step::Assigned
+            || Builder.CurrentStep == OUBuilderAgent::Step::Traveling);
+}
+
+bool SurveySession::IsBuilderAgentWaitingAuth() const
+{
+    return Builder.bActive && Builder.CurrentStep == OUBuilderAgent::Step::WaitingAuth;
 }
 
 OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedAtUtc) const
@@ -1570,7 +1597,7 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
             Item.Summary = "Commit Prototype modular part '" + Parts.Current().DisplayName + "' (" + Parts.Current().PartId
                 + ") at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " from the in-game PartBuilder draft.";
             Item.Consequence =
-                "This authorize-commits the player-assembled PartBuilder draft as a Prototype part record. "
+                "This authorize-commits the assembled PartBuilder draft (player or AI builder) as a Prototype part record. "
                 "It does not cook assets, import CAD, or promote the part to Established.";
         }
         else
@@ -1579,7 +1606,7 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
                 + " via the portable PartBuilder registry.";
             Item.Consequence =
                 "This authorize-commits a Prototype part record with sockets and a mesh label. "
-                "It does not cook assets or promote the part to Established. Open PartBuilder (B) to assemble a custom draft first.";
+                "It does not cook assets or promote the part to Established. Open PartBuilder (B) or dispatch an AI builder (H) first.";
         }
         break;
     case ProposalKind::EstablishModularPart:
@@ -2235,6 +2262,276 @@ std::vector<Line> SurveySession::ProposePartCommit()
     return Lines;
 }
 
+std::vector<Line> SurveySession::DispatchBuilderAgent(const std::string& AgentId, int TileX, int TileY, int Zoom)
+{
+    std::vector<Line> Lines;
+    if (bPartCommitDecided || !Parts.AllCommitted().empty())
+    {
+        OUBuilderAgent::Assign(
+            Builder,
+            AgentId.empty() ? OUBuilderAgent::DefaultAgentId() : AgentId,
+            OUBuilderAgent::DefaultDisplayName(),
+            TileX,
+            TileY,
+            Zoom);
+        OUBuilderAgent::MarkBlocked(
+            Builder,
+            "A modular part commit is already decided or on record for this session.");
+        Lines.push_back(Speak(LineKind::System, Builder.Status));
+        Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+        return Lines;
+    }
+    if (OpenToken.bValid || PendingProposal.Kind == ProposalKind::CommitModularPart)
+    {
+        OUBuilderAgent::Assign(
+            Builder,
+            AgentId.empty() ? OUBuilderAgent::DefaultAgentId() : AgentId,
+            OUBuilderAgent::DefaultDisplayName(),
+            TileX,
+            TileY,
+            Zoom);
+        OUBuilderAgent::MarkBlocked(
+            Builder,
+            "Finish the open CommitModularPart decision before dispatching a builder.");
+        Lines.push_back(Speak(LineKind::System, Builder.Status));
+        Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+        return Lines;
+    }
+
+    OUBuilderAgent::Assign(
+        Builder,
+        AgentId.empty() ? OUBuilderAgent::DefaultAgentId() : AgentId,
+        OUBuilderAgent::DefaultDisplayName(),
+        TileX,
+        TileY,
+        Zoom);
+    Builder.CurrentStep = OUBuilderAgent::Step::Traveling;
+    Builder.Status = Builder.DisplayName + " traveling to z" + std::to_string(Zoom) + "/x"
+        + std::to_string(TileX) + "/y" + std::to_string(TileY)
+        + " to assemble a Prototype PartBuilder draft.";
+    Audit(
+        "builder",
+        "dispatch",
+        Builder.AgentId,
+        Builder.Status,
+        false,
+        false,
+        "");
+    Lines.push_back(Speak(LineKind::Observation, Builder.Status));
+    Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::NotifyBuilderAgentTraveling()
+{
+    std::vector<Line> Lines;
+    if (!Builder.bActive)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "No AI builder agent is active."));
+        return Lines;
+    }
+    if (Builder.CurrentStep == OUBuilderAgent::Step::Assigned)
+    {
+        Builder.CurrentStep = OUBuilderAgent::Step::Traveling;
+        Builder.Status = Builder.DisplayName + " is traveling to the assigned build tile.";
+    }
+    Lines.push_back(Speak(LineKind::Observation, Builder.Status));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::NotifyBuilderAgentArrived()
+{
+    std::vector<Line> Lines;
+    std::string Limit;
+    if (!OUBuilderAgent::MarkArrived(Builder, Limit))
+    {
+        Lines.push_back(Speak(LineKind::Limit, Limit));
+        return Lines;
+    }
+    Audit(
+        "builder",
+        "arrive",
+        Builder.AgentId,
+        Builder.Status,
+        false,
+        false,
+        "");
+    Lines.push_back(Speak(LineKind::Observation, Builder.Status));
+    // Immediately assemble + propose so the playable loop does not stall without a Tick driver.
+    const std::vector<Line> Advanced = AdvanceBuilderAgent();
+    Lines.insert(Lines.end(), Advanced.begin(), Advanced.end());
+    return Lines;
+}
+
+std::vector<Line> SurveySession::AdvanceBuilderAgent()
+{
+    std::vector<Line> Lines;
+    if (!Builder.bActive)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "No AI builder agent is active."));
+        return Lines;
+    }
+
+    if (Builder.CurrentStep == OUBuilderAgent::Step::Assembling
+        || Builder.CurrentStep == OUBuilderAgent::Step::Assigned
+        || Builder.CurrentStep == OUBuilderAgent::Step::Traveling)
+    {
+        if (Builder.CurrentStep == OUBuilderAgent::Step::Assigned
+            || Builder.CurrentStep == OUBuilderAgent::Step::Traveling)
+        {
+            std::string ArriveLimit;
+            OUBuilderAgent::MarkArrived(Builder, ArriveLimit);
+        }
+
+        if (bPartCommitDecided || !Parts.AllCommitted().empty())
+        {
+            OUBuilderAgent::MarkBlocked(Builder, "A modular part is already committed for this session.");
+            Lines.push_back(Speak(LineKind::System, Builder.Status));
+            return Lines;
+        }
+        if (OpenToken.bValid || (PendingProposal.Kind != ProposalKind::None
+                && PendingProposal.Kind != ProposalKind::CommitModularPart))
+        {
+            // Keep the assembled draft ready, but do not steal another open decision.
+            if (!Parts.Current().bActive || Parts.Current().PartId != OUBuilderAgent::DefaultPartId())
+            {
+                OUPartBuilder::BeginDraft(
+                    Parts,
+                    OUBuilderAgent::DefaultPartId(),
+                    OUBuilderAgent::DefaultPartDisplayName(),
+                    Builder.TileX,
+                    Builder.TileY,
+                    Builder.Zoom);
+                PartMeshPresetIndex = OUPartBuilder::ApplyMeshPreset(Parts, 0);
+                PartNextSocketPresetIndex = 0;
+                OUPartBuilder::AddSocketPreset(Parts, 0);
+                PartNextSocketPresetIndex = 1;
+                Parts.SetObservationNotes(
+                    "AI builder PartBuilder draft. Mesh label is a placeholder geometry tag, not a cooked asset.");
+                Parts.SetInterpretationNotes(
+                    "Assembled by a local builder FSM. Draft readiness is not Established status and not engineering validation.");
+            }
+            std::string AssembledLimit;
+            OUBuilderAgent::MarkAssembled(Builder, AssembledLimit);
+            OUBuilderAgent::MarkBlocked(
+                Builder,
+                "Waiting for the open non-commit decision to finish before proposing CommitModularPart.");
+            Lines.push_back(Speak(LineKind::System, Builder.Status));
+            Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+            return Lines;
+        }
+
+        OUPartBuilder::BeginDraft(
+            Parts,
+            OUBuilderAgent::DefaultPartId(),
+            OUBuilderAgent::DefaultPartDisplayName(),
+            Builder.TileX,
+            Builder.TileY,
+            Builder.Zoom);
+        PartMeshPresetIndex = OUPartBuilder::ApplyMeshPreset(Parts, 0);
+        PartNextSocketPresetIndex = 0;
+        OUPartBuilder::AddSocketPreset(Parts, 0);
+        PartNextSocketPresetIndex = 1;
+        Parts.SetObservationNotes(
+            "AI builder PartBuilder draft. Mesh label is a placeholder geometry tag, not a cooked asset.");
+        Parts.SetInterpretationNotes(
+            "Assembled by a local builder FSM. Draft readiness is not Established status and not engineering validation.");
+
+        std::string AssembledLimit;
+        OUBuilderAgent::MarkAssembled(Builder, AssembledLimit);
+        Audit(
+            "builder",
+            "assemble",
+            Builder.AgentId,
+            "Assembled PartBuilder draft " + Parts.Current().PartId + " with mesh " + Parts.Current().MeshLabel
+                + " and " + std::to_string(Parts.Current().Sockets.size()) + " socket(s).",
+            false,
+            false,
+            "");
+        Lines.push_back(Speak(
+            LineKind::Observation,
+            Builder.DisplayName + " assembled draft " + Parts.Current().DisplayName + " (" + Parts.Current().PartId
+                + ") mesh " + Parts.Current().MeshLabel + "."));
+    }
+
+    if (Builder.CurrentStep == OUBuilderAgent::Step::Proposing
+        || Builder.CurrentStep == OUBuilderAgent::Step::Blocked)
+    {
+        if (PendingProposal.Kind == ProposalKind::CommitModularPart)
+        {
+            std::string ProposedLimit;
+            OUBuilderAgent::MarkProposed(Builder, ProposedLimit);
+            Audit(
+                "builder",
+                "propose",
+                Builder.AgentId,
+                "Attached to authorize-gated CommitModularPart for the AI builder draft.",
+                true,
+                false,
+                "");
+            Lines.push_back(Speak(
+                LineKind::Proposal,
+                Builder.DisplayName + " is waiting on CommitModularPart. " + AuthorizationPhrase()));
+            Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+            return Lines;
+        }
+        if (PendingProposal.Kind != ProposalKind::None || OpenToken.bValid)
+        {
+            OUBuilderAgent::MarkBlocked(
+                Builder,
+                "Waiting for the open decision (" + std::string(ToString(PendingProposal.Kind))
+                    + ") to finish before proposing CommitModularPart.");
+            Lines.push_back(Speak(LineKind::System, Builder.Status));
+            Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+            return Lines;
+        }
+
+        const std::vector<Line> ProposeLines = ProposePartCommit();
+        Lines.insert(Lines.end(), ProposeLines.begin(), ProposeLines.end());
+        if (PendingProposal.Kind == ProposalKind::CommitModularPart)
+        {
+            std::string ProposedLimit;
+            OUBuilderAgent::MarkProposed(Builder, ProposedLimit);
+            Audit(
+                "builder",
+                "propose",
+                Builder.AgentId,
+                "Queued authorize-gated CommitModularPart from AI builder draft.",
+                true,
+                false,
+                "");
+        }
+        else
+        {
+            OUBuilderAgent::MarkBlocked(
+                Builder,
+                "Could not queue CommitModularPart. Draft may be incomplete or another decision is open.");
+            Lines.push_back(Speak(LineKind::System, Builder.Status));
+        }
+        Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+        return Lines;
+    }
+
+    if (Builder.CurrentStep == OUBuilderAgent::Step::WaitingAuth)
+    {
+        Lines.push_back(Speak(
+            LineKind::Proposal,
+            Builder.DisplayName + " is waiting for human authorization of CommitModularPart. "
+                + AuthorizationPhrase()));
+        Lines.push_back(Speak(LineKind::Limit, OUBuilderAgent::ClaimLimit()));
+        return Lines;
+    }
+
+    if (Builder.CurrentStep == OUBuilderAgent::Step::Complete)
+    {
+        Lines.push_back(Speak(LineKind::System, Builder.Status));
+        return Lines;
+    }
+
+    Lines.push_back(Speak(LineKind::System, Builder.Status.empty() ? "Builder agent has no step to advance." : Builder.Status));
+    return Lines;
+}
+
 void SurveySession::MarkAuthorized(const Proposal& Item)
 {
     switch (Item.Kind)
@@ -2382,11 +2679,23 @@ void SurveySession::MarkDenied(const Proposal& Item)
             // Player cancelled a PartBuilder proposal; keep the draft and allow assemble → propose again.
             bPartCommitDecided = false;
             bPartCommitAuthorized = false;
+            if (Builder.bActive
+                && (Builder.CurrentStep == OUBuilderAgent::Step::WaitingAuth
+                    || Builder.CurrentStep == OUBuilderAgent::Step::Proposing))
+            {
+                Builder.CurrentStep = OUBuilderAgent::Step::Proposing;
+                Builder.Status = Builder.DisplayName
+                    + " commit was denied. Draft kept — re-advance to propose again, or clear and re-dispatch.";
+            }
         }
         else
         {
             bPartCommitDecided = true;
             bPartCommitAuthorized = false;
+            if (Builder.bActive)
+            {
+                OUBuilderAgent::MarkBlocked(Builder, "CommitModularPart was denied without an active draft.");
+            }
         }
         break;
     case ProposalKind::EstablishModularPart:
@@ -2649,16 +2958,31 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
             if (bPartOk)
             {
                 EffectiveOutcome = Outcome + " " + PartLimit;
+                if (Builder.bActive)
+                {
+                    std::string CompleteLimit;
+                    OUBuilderAgent::MarkComplete(Builder, CompleteLimit);
+                }
             }
             else
             {
                 EffectiveOutcome = "PartBuilder registry refused the commit. " + PartLimit;
+                if (Builder.bActive)
+                {
+                    OUBuilderAgent::MarkBlocked(Builder, PartLimit);
+                }
             }
         }
         else
         {
-            // Keep a player draft so PartBuilder can revise after a failed execute.
+            // Keep a player/agent draft so PartBuilder can revise after a failed execute.
             Parts.DenyCommit();
+            if (Builder.bActive)
+            {
+                Builder.CurrentStep = OUBuilderAgent::Step::Proposing;
+                Builder.Status = Builder.DisplayName
+                    + " world execute failed; draft kept for another propose attempt.";
+            }
         }
         bPartCommitExecuted = bPartOk;
         bEffectiveSucceeded = bPartOk;

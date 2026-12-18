@@ -187,6 +187,27 @@ void AOUSurveyHUD::DrawHUD()
             0.9f,
             14);
     }
+    else if (Mode && Mode->IsBuilderAgentVisible())
+    {
+        const float AgentX = Width - 430.f;
+        const float AgentY = 246.f;
+        const float AgentH = FMath::Min(320.f, Height - AgentY - 160.f);
+        DrawPanel(AgentX, AgentY, 412.f, AgentH, FLinearColor(0.04f, 0.035f, 0.02f, 0.92f));
+        DrawText(TEXT("AI BUILDER"), FLinearColor(0.88f, 0.72f, 0.38f), AgentX + 16.f, AgentY + 10.f, Small, 1.f, false);
+        DrawText(TEXT("FSM, not an LLM"), FLinearColor(0.62f, 0.58f, 0.48f), AgentX + 140.f, AgentY + 10.f, Small, 1.f, false);
+        DrawKeyChip(AgentX + 16.f, AgentY + 34.f, TEXT("H"), TEXT("dispatch"), FLinearColor(0.42f, 0.48f, 0.22f, 0.95f));
+        DrawKeyChip(AgentX + 150.f, AgentY + 34.f, TEXT("E"), TEXT("authorize"), FLinearColor(0.28f, 0.48f, 0.32f, 0.95f));
+        DrawKeyChip(AgentX + 290.f, AgentY + 34.f, TEXT("K"), TEXT("close"), FLinearColor(0.32f, 0.32f, 0.3f, 0.95f));
+        DrawWrapped(
+            Small,
+            Mode->GetBuilderAgentStatusText(),
+            AgentX + 16.f,
+            AgentY + 78.f,
+            380.f,
+            FLinearColor(0.9f, 0.9f, 0.84f),
+            0.9f,
+            14);
+    }
     else if (Mode && Mode->IsJournalVisible())
     {
         const float JournalX = Width - 430.f;
@@ -205,7 +226,7 @@ void AOUSurveyHUD::DrawHUD()
             16);
     }
 
-    if (Mode && Mode->IsAuditVisible() && !Mode->IsPartBuilderVisible())
+    if (Mode && Mode->IsAuditVisible() && !Mode->IsPartBuilderVisible() && !Mode->IsBuilderAgentVisible())
     {
         DrawPanel(Width - 390.f, 246.f, 372.f, 220.f, FLinearColor(0.02f, 0.02f, 0.03f, 0.86f));
         DrawText(TEXT("AUDIT TAIL"), FLinearColor(0.78f, 0.74f, 0.55f), Width - 374.f, 256.f, Small, 1.f, false);

@@ -29,6 +29,8 @@ public:
 
     AActor* GetPlayerStartAnchor() const { return PlayerStartAnchor; }
     FVector GetSpawnLocationCm() const { return SpawnLocationCm; }
+    /** World-space center of a survey tile (cm), with optional vertical lift. */
+    FVector GetTileCenterCm(int32 X, int32 Y, float ExtraZ = 120.f) const { return TileCenterCm(X, Y, ExtraZ); }
 
     bool GetTileIndex(const FVector& WorldCm, int32& OutX, int32& OutY) const;
     bool GetTilePair(int32 X, int32 Y, FGeneratedTile& OutElevation, bool& bHasSatellite, FGeneratedTile& OutSatellite) const;

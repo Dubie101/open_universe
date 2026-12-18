@@ -157,7 +157,7 @@ PromptFrame BuildPrompt(
     }
     else
     {
-        Frame.Primary = "No proposal waiting. Ask Iona, open PartBuilder (B), or keep walking the grid.";
+        Frame.Primary = "No proposal waiting. Ask Iona, open PartBuilder (B), dispatch a builder (H), or keep walking the grid.";
     }
 
     AppendAffordance(Frame.Affordances, "F", "ask Iona", true);
@@ -166,6 +166,8 @@ PromptFrame BuildPrompt(
         AppendAffordance(Frame.Affordances, "R", "request report", true);
     }
     AppendAffordance(Frame.Affordances, "B", "PartBuilder", true);
+    AppendAffordance(Frame.Affordances, "H", "dispatch builder", true);
+    AppendAffordance(Frame.Affordances, "K", "builder status", false);
     AppendAffordance(Frame.Affordances, "J", "journal", Hints.bJournalHasRecords);
     AppendAffordance(Frame.Affordances, "C", "challenge", false);
     AppendAffordance(Frame.Affordances, "T", "audit", false);

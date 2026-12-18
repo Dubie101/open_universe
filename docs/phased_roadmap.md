@@ -8,7 +8,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 |---|---|
 | **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers, shareable community detail packs |
 | **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note, experiment recipes + method capabilities; not a tech tree |
-| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin + in-game assemble)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence, in-game PartBuilder HUD loop; UObject CAD/mesh cook still later |
+| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin + in-game assemble + AI builder)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence, in-game PartBuilder HUD loop, AI builder pawn FSM; UObject CAD/mesh cook still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
 
 ## Phase 0 — Foundations (done)
@@ -63,6 +63,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Portable PartBuilder core `OUPartRegistry` + authorize-gated `CommitModularPart` (Prototype instrument mount; world marker).
 - In-game PartBuilder assemble loop (`OUPartBuilder` + HUD panel): **B** open, **N** begin draft, **M** mesh preset, **O** socket preset, **G** propose commit, **U** clear; `ou.ShowPartBuilder`.
 - Player drafts feed `CommitModularPart` when ready; otherwise the loop still falls back to the default instrument-mount draft.
+- AI builder characters (`OUBuilderAgent` + `AOUBuilderPawn`): **H** dispatch to current tile, **K** status panel; pawn walks, assembles `part.agent_mount`, queues authorize-gated `CommitModularPart`; `ou.SpawnBuilder` / `ou.ShowBuilderAgent`. Local rules FSM only — not an LLM, never auto-authorizes.
 - Authorize-gated `EstablishModularPart` (Prototype → Established for committed parts).
 - Authorize-gated `MountPartOnFacility` (socket mount record + world marker).
 - Portable catalog persistence `OUSessionPersist` + `Saved/Sessions` / `Saved/Parts` writes; console `ou.SaveSession` / `ou.ListParts` / `ou.ShowProgress`.
@@ -72,6 +73,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Promote UObject PartBuilder under `Asset/` into `Source/open_universe/Asset/`, finish mesh/CAD import, spawn socketed actors from cooked meshes.
 - Optional density volumes + VoxelMeshing for voxel-native prototypes.
+- Multi-agent crews, BehaviorTree/AIModule navigation, or autonomous establish/mount chains without human E/X.
 
 ## Phase 4 — Prototype → Established lifecycle
 

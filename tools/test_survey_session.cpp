@@ -1,6 +1,7 @@
 #include "Logic/OULogic.h"
 #include "Logic/OUExperiment.h"
 #include "Logic/OUInteract.h"
+#include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
@@ -533,6 +534,7 @@ void TestInteractionPrompts()
     Expect(Explore.Focus.find("x1/y2") != std::string::npos, "focus names underfoot tile");
     Expect(Explore.Hints.find("F ask") != std::string::npos, "explore hints include ask");
     Expect(Explore.Hints.find("B PartBuilder") != std::string::npos, "explore hints include PartBuilder");
+    Expect(Explore.Hints.find("H dispatch") != std::string::npos, "explore hints include builder dispatch");
     Expect(!Explore.bShowAuthorizeKeys, "explore does not show authorize chips");
 
     Hints.bHasPendingProposal = true;
@@ -625,6 +627,61 @@ void TestPartBuilderLoop()
     Expect(OUPartBuilder::ClaimLimit().find("not a cooked asset") != std::string::npos, "PartBuilder claim limit stays proportional");
 }
 
+void TestAiBuilderAgent()
+{
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock);
+    Session.Start();
+    Expect(!Session.HasBuilderAgent(), "session starts without a builder agent");
+
+    Session.Observe(Measured(0, 0, 8.f, 12.f, 10.f, 1.f, 0.1f));
+    Expect(Session.Pending() != nullptr, "observe queues an early proposal");
+
+    const std::vector<OULogic::Line> DispatchLines =
+        Session.DispatchBuilderAgent(OUBuilderAgent::DefaultAgentId(), 0, 0, 0);
+    Expect(!DispatchLines.empty(), "dispatch returns speech");
+    Expect(Session.HasBuilderAgent(), "dispatch activates builder agent");
+    Expect(Session.CurrentBuilderAgent().CurrentStep == OUBuilderAgent::Step::Traveling, "dispatch starts traveling");
+    Expect(Session.IsBuilderAgentTraveling(), "traveling helper is true");
+
+    const std::vector<OULogic::Line> ArriveLines = Session.NotifyBuilderAgentArrived();
+    Expect(!ArriveLines.empty(), "arrive advances the agent");
+    Expect(Session.HasActivePartDraft(), "arrive assembles a PartBuilder draft even if another proposal is open");
+    Expect(Session.CurrentPartDraft().PartId == OUBuilderAgent::DefaultPartId(), "agent draft uses agent part id");
+    Expect(!Session.CurrentPartDraft().MeshLabel.empty(), "agent draft has a mesh preset");
+    Expect(!Session.CurrentPartDraft().Sockets.empty(), "agent draft has a mount socket");
+
+    // Walk the authorize-gated chain (Deny marks decisions) until the agent can wait on CommitModularPart.
+    int Guard = 0;
+    while (!Session.IsBuilderAgentWaitingAuth() && Guard++ < 48)
+    {
+        if (Session.Pending() != nullptr
+            && Session.Pending()->Kind != OULogic::ProposalKind::CommitModularPart)
+        {
+            Session.Deny();
+        }
+        Session.AdvanceBuilderAgent();
+    }
+    Expect(Session.IsBuilderAgentWaitingAuth(), "agent reaches WaitingAuth for human E/X");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart,
+        "CommitModularPart is pending for the agent draft");
+
+    const std::string Panel = Session.BuilderAgentStatusText();
+    Expect(Panel.find("AI BUILDER") != std::string::npos, "builder panel names AI BUILDER");
+    Expect(Panel.find("WaitingAuth") != std::string::npos || Panel.find("waiting") != std::string::npos,
+        "builder panel reflects waiting step");
+
+    const OULogic::DecisionResult Authorized = Session.Authorize();
+    Expect(Authorized.Token.bValid && Authorized.Token.Kind == OULogic::ProposalKind::CommitModularPart,
+        "authorize returns CommitModularPart token for agent draft");
+    Session.NoteExecuted(Authorized.Token, "unit AI builder commit marker placed", true);
+    Expect(Session.CommittedParts().size() == 1, "agent commit lands in the registry");
+    Expect(Session.CommittedParts().front().Definition.PartId == OUBuilderAgent::DefaultPartId(),
+        "committed part keeps agent id");
+    Expect(Session.CurrentBuilderAgent().CurrentStep == OUBuilderAgent::Step::Complete, "agent marks complete");
+    Expect(OUBuilderAgent::ClaimLimit().find("not an LLM") != std::string::npos, "builder claim limit rejects LLM framing");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -671,6 +728,7 @@ int RunUnitTests()
     TestCommunityPacks();
     TestInteractionPrompts();
     TestPartBuilderLoop();
+    TestAiBuilderAgent();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

@@ -7,6 +7,7 @@
 
 class AOUSurveyWorld;
 class AOUAvatarAssistant;
+class AOUBuilderPawn;
 class APawn;
 struct FOUSurveySessionState;
 
@@ -85,11 +86,22 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void ProposePartBuilderCommit();
 
+    /** Toggle the AI builder status panel (K). */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ToggleBuilderAgent();
+
+    /** Spawn/dispatch an AI builder pawn to the current tile (H). */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void DispatchBuilderAgentToCurrentTile();
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetPartsSummary() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetPartBuilderPanelText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetBuilderAgentStatusText() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetExperimentSummary() const;
@@ -116,6 +128,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsPartBuilderVisible() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsBuilderAgentVisible() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAssistantPresent() const;
@@ -161,12 +176,18 @@ protected:
     void ObserveCurrentTile();
     void PushFeedback(const FString& Kind, const FString& Text, bool bPositive);
     void ClearFeedback();
+    void EnsureBuilderPawn();
+    void TickBuilderAgent();
+    void SyncBuilderPawnVisual();
 
     UPROPERTY()
     TObjectPtr<AOUSurveyWorld> SurveyWorld;
 
     UPROPERTY()
     TObjectPtr<AOUAvatarAssistant> Avatar;
+
+    UPROPERTY()
+    TObjectPtr<AOUBuilderPawn> BuilderPawn;
 
     UPROPERTY()
     TObjectPtr<APawn> Explorer;
@@ -180,6 +201,7 @@ protected:
     bool bAuditVisible = false;
     bool bJournalVisible = false;
     bool bPartBuilderVisible = false;
+    bool bBuilderAgentVisible = false;
     bool bHasCurrentTile = false;
     bool bOutsideNoted = false;
     int32 CurrentTileX = 0;
@@ -191,6 +213,7 @@ protected:
     FTimerHandle SpeechTimer;
     FTimerHandle ObserveTimer;
     FTimerHandle FeedbackTimer;
+    FTimerHandle BuilderTimer;
 
     FOUSurveySessionState* SessionState = nullptr;
 };
