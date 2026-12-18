@@ -36,6 +36,8 @@ public:
     bool GetTilePair(int32 X, int32 Y, FGeneratedTile& OutElevation, bool& bHasSatellite, FGeneratedTile& OutSatellite) const;
     bool IsCalibrationTile(int32 X, int32 Y) const;
     bool LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult);
+    /** STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). */
+    bool StreamTileForInterest(int32 X, int32 Y, float ResolutionScale, bool bForce, FString& OutResult);
     bool ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const;
     FString RebuildVolume();
     bool DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult);

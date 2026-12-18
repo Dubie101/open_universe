@@ -598,6 +598,33 @@ bool AOUSurveyWorld::LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult)
     return true;
 }
 
+bool AOUSurveyWorld::StreamTileForInterest(int32 X, int32 Y, float ResolutionScale, bool bForce, FString& OutResult)
+{
+    FGeneratedTile Elevation;
+    FGeneratedTile Satellite;
+    bool bHasSatellite = false;
+    if (!GetTilePair(X, Y, Elevation, bHasSatellite, Satellite))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No interest stream was requested.");
+        return false;
+    }
+    if (!Volume)
+    {
+        OutResult = TEXT("Voxel volume component is missing. No interest stream was requested.");
+        return false;
+    }
+    const float Scale = FMath::Max(1.f, ResolutionScale);
+    const float TargetResolution = MetersPerVoxel * Scale;
+    Volume->RequestRegion(Elevation.Bounds, TargetResolution, bForce);
+    OutResult = FString::Printf(
+        TEXT("Interest stream RequestRegion tile %d,%d targetRes=%.2f m (scale ×%.1f). Streaming policy label — not a completed mesh rebuild."),
+        X,
+        Y,
+        TargetResolution,
+        Scale);
+    return true;
+}
+
 bool AOUSurveyWorld::ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString& OutResult) const
 {
     FGeneratedTile Elevation;

@@ -173,6 +173,21 @@ Source/open_universe/Logic/OUInteract.h,64,"Survey-craft boarding / piloting aff
 Source/open_universe/Logic/OUInteract.h,82,Build a single HUD/console interaction frame from session state + underfoot tile.
 Source/open_universe/Logic/OUInteract.h,88,Compact multi-line text for console / portable tests.
 Source/open_universe/Logic/OUInteract.h,93,namespace OUInteract
+Source/open_universe/Logic/OUInterest.cpp,84,~4 Hz at 60 Hz fixed
+Source/open_universe/Logic/OUInterest.cpp,86,~2 Hz
+Source/open_universe/Logic/OUInterest.cpp,88,0.5 Hz
+Source/open_universe/Logic/OUInterest.cpp,236,namespace OUInterest
+Source/open_universe/Logic/OUInterest.h,3,STEP 3 — spatial interest + streaming LOD helpers.
+Source/open_universe/Logic/OUInterest.h,4,Classifies survey tiles by Chebyshev distance from a focus (explorer / craft)
+Source/open_universe/Logic/OUInterest.h,5,"into Near / Mid / Far bands that map to sim-core period, priority, voxel"
+Source/open_universe/Logic/OUInterest.h,6,"target resolution, and budget-aware mesh mode labels."
+Source/open_universe/Logic/OUInterest.h,7,Unreal-free. Labeled streaming policy — not GIS tiling science and not a
+Source/open_universe/Logic/OUInterest.h,8,finished product.
+Source/open_universe/Logic/OUInterest.h,33,Near — higher-fidelity label
+Source/open_universe/Logic/OUInterest.h,34,Mid — cheaper extraction label
+Source/open_universe/Logic/OUInterest.h,35,Far — skip / background defer
+Source/open_universe/Logic/OUInterest.h,75,Chebyshev distance on the survey grid.
+Source/open_universe/Logic/OUInterest.h,91,namespace OUInterest
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -331,29 +346,32 @@ Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should
 Source/open_universe/OUSurveyConsole.cpp,485,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
-Source/open_universe/OUSurveyGameMode.cpp,67,namespace
-Source/open_universe/OUSurveyGameMode.cpp,175,"""OU"""
-Source/open_universe/OUSurveyGameMode.cpp,180,0.5 s env cadence at 60 Hz fixed step → every 30 steps.
-Source/open_universe/OUSurveyGameMode.cpp,188,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
-Source/open_universe/OUSurveyGameMode.cpp,196,Twin contact sample ~1 Hz (every 60 fixed steps); soft-ground settle labeled with sim fp.
-Source/open_universe/OUSurveyGameMode.cpp,204,Docked craft pad regen every fixed step under the sim clock (STEP 2).
-Source/open_universe/OUSurveyGameMode.cpp,454,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
-Source/open_universe/OUSurveyGameMode.cpp,716,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,815,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1147,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.h,41,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
-Source/open_universe/OUSurveyGameMode.h,45,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
-Source/open_universe/OUSurveyGameMode.h,49,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
-Source/open_universe/OUSurveyGameMode.h,53,* Craft pawn reports motion each tick while spawned.
-Source/open_universe/OUSurveyGameMode.h,78,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,82,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,86,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,93,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,112,* Toggle the AI builder status panel (K).
-Source/open_universe/OUSurveyGameMode.h,116,* Spawn/dispatch an AI builder pawn to the current tile (H).
-Source/open_universe/OUSurveyGameMode.h,135,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,139,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,173,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyGameMode.cpp,68,namespace
+Source/open_universe/OUSurveyGameMode.cpp,176,"""OU"""
+Source/open_universe/OUSurveyGameMode.cpp,181,0.5 s env cadence at 60 Hz fixed step → every 30 steps.
+Source/open_universe/OUSurveyGameMode.cpp,189,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
+Source/open_universe/OUSurveyGameMode.cpp,197,Twin contact sample ~1 Hz (every 60 fixed steps); soft-ground settle labeled with sim fp.
+Source/open_universe/OUSurveyGameMode.cpp,205,Docked craft pad regen every fixed step under the sim clock (STEP 2).
+Source/open_universe/OUSurveyGameMode.cpp,213,STEP 3: refresh interest snapshot ~4 Hz from explorer/craft focus tile.
+Source/open_universe/OUSurveyGameMode.cpp,221,STEP 3: stream one interest-band tile per tick (budget-aware Background).
+Source/open_universe/OUSurveyGameMode.cpp,229,STEP 3: record deferred mesh mode jobs for Far/Mid (Background).
+Source/open_universe/OUSurveyGameMode.cpp,581,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+Source/open_universe/OUSurveyGameMode.cpp,843,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,942,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1274,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.h,42,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
+Source/open_universe/OUSurveyGameMode.h,46,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
+Source/open_universe/OUSurveyGameMode.h,50,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
+Source/open_universe/OUSurveyGameMode.h,54,* Craft pawn reports motion each tick while spawned.
+Source/open_universe/OUSurveyGameMode.h,79,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,83,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,87,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,94,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,113,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,117,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,136,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,140,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,174,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
 Source/open_universe/OUSurveyHUD.cpp,177,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
 Source/open_universe/OUSurveyHUD.cpp,178,SESSION status + ou.ShowSim still expose telemetry).
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
@@ -365,6 +383,7 @@ Source/open_universe/OUSurveyWorld.cpp,95,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,100,"survey/satellite"");"
 Source/open_universe/OUSurveyWorld.cpp,382,Last argument cooks complex collision from the same triangles the player sees.
 Source/open_universe/OUSurveyWorld.cpp,447,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
-Source/open_universe/OUSurveyWorld.cpp,686,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
-Source/open_universe/OUSurveyWorld.cpp,864,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.cpp,713,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
+Source/open_universe/OUSurveyWorld.cpp,891,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
 Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
+Source/open_universe/OUSurveyWorld.h,39,* STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label).

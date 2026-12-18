@@ -5,6 +5,7 @@
 #include "Logic/OUSampling.h"
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
+#include "Logic/OUInterest.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1014,6 +1015,36 @@ void TestSimCore()
     Expect(Stats.size() == 2, "system stats lists both registrations");
 }
 
+void TestSpatialInterest()
+{
+    const OUInterest::Focus Focus = OUInterest::MakeFocus(1, 1, true);
+    Expect(OUInterest::TileDistance(0, 0, 2, 1) == 2, "chebyshev distance");
+    Expect(OUInterest::ClassifyDistance(0) == OUInterest::Band::Near, "d0 is Near");
+    Expect(OUInterest::ClassifyDistance(1) == OUInterest::Band::Near, "d1 is Near");
+    Expect(OUInterest::ClassifyDistance(2) == OUInterest::Band::Mid, "d2 is Mid");
+    Expect(OUInterest::ClassifyDistance(3) == OUInterest::Band::Far, "d3 is Far");
+    Expect(OUInterest::MeshModeForBand(OUInterest::Band::Near) == OUInterest::MeshMode::DualContouring, "near mesh DualContouring");
+    Expect(OUInterest::MeshModeForBand(OUInterest::Band::Mid) == OUInterest::MeshMode::SurfaceNets, "mid mesh SurfaceNets");
+    Expect(OUInterest::MeshModeForBand(OUInterest::Band::Far) == OUInterest::MeshMode::Deferred, "far mesh Deferred");
+
+    const OUInterest::Snapshot Snap = OUInterest::BuildSnapshot(Focus, 3);
+    Expect(Snap.Plans.size() == 9, "3x3 grid plans");
+    Expect(Snap.NearCount >= 1, "focus neighborhood has Near tiles");
+    Expect(Snap.StreamCandidates == Snap.NearCount + Snap.MidCount, "stream = near+mid");
+    Expect(OUInterest::FormatHudLine(Snap).find("LOD") != std::string::npos, "hud names LOD");
+    Expect(OUInterest::ClaimLimit().find("not a physical experiment") != std::string::npos, "interest claim limit");
+
+    const OUInterest::TilePlan NearCorner = OUInterest::PlanTile(0, 0, Focus);
+    // Focus 1,1 → tile 0,0 distance 1 → Near on 3x3
+    Expect(NearCorner.InterestBand == OUInterest::Band::Near, "corner adjacent to center focus is Near");
+    const OUInterest::TilePlan MidPlan = OUInterest::PlanTile(0, 0, OUInterest::MakeFocus(2, 2, true));
+    Expect(MidPlan.InterestBand == OUInterest::Band::Mid, "d2 from opposite focus is Mid");
+    Expect(MidPlan.bStream, "mid tiles stream");
+    const OUInterest::TilePlan FarPlan = OUInterest::PlanTile(0, 0, OUInterest::MakeFocus(4, 4, true));
+    Expect(FarPlan.InterestBand == OUInterest::Band::Far, "d4 is Far");
+    Expect(!FarPlan.bStream, "far tiles do not stream");
+}
+
 void TestTwinSimIntegration()
 {
     const std::vector<float> Heights = {10.f, 12.f, 14.f, 16.f};
@@ -1113,6 +1144,7 @@ int RunUnitTests()
     TestSurveySampling();
     TestSimCore();
     TestTwinSimIntegration();
+    TestSpatialInterest();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

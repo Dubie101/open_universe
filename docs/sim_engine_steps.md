@@ -38,9 +38,17 @@ Play/check: SESSION twin hud line; probe label after settle; `python3 tools/chec
 
 ## STEP 3 — Spatial interest + voxel streaming LOD
 
-- Interest volumes around explorer / craft; demote far tiles to coarser cadence.
-- Wire `UVoxelVolumeComponent` region requests to sim-core priority bands.
-- Budget meshing (dual contouring / surface nets) as Background systems.
+**Status: implemented (slice)**
+
+| Capability | What it does |
+|---|---|
+| `OUInterest` | Chebyshev Near/Mid/Far bands from explorer or craft focus tile |
+| Cadence map | Near→High/15, Mid→Normal/30, Far→Background/120 (+ resolution scales) |
+| `voxel.stream` | Budget-aware Background: `RequestRegion` at interest-scaled resolution |
+| `mesh.budget` | Labels DualContouring / SurfaceNets / Deferred job counts (Background) |
+| HUD | SESSION LOD line (`N/M/F` + stream count) |
+
+**Not claimed:** GIS tiling science, completed mesh extract, finished product, physical experiment.
 
 ## STEP 4 — Parallel subsystem batches
 

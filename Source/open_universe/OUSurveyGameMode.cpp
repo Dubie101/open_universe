@@ -7,6 +7,7 @@
 #include "Logic/OUScanLayers.h"
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
+#include "Logic/OUInterest.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
@@ -141,7 +142,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1 portable fixed-timestep scheduler (OUSimCore) drives environment and builder cadence with soft frame budgets and an inspectable step fingerprint. STEP 2 keys twin contact / soft-ground settle labels and probe settle notes to that sim clock, and regenerates docked craft propellant on fixed steps. This is an optimized sim foundation — not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–3 portable sim core — fixed-timestep scheduler, twin contact keyed to sim fingerprints, and spatial interest LOD that demotes far tiles (coarser stream/mesh cadence). Voxel RequestRegion uses interest resolution scales; DualContouring/SurfaceNets/Deferred are budget labels. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -209,6 +210,30 @@ void AOUSurveyGameMode::EnsureSimCore()
     FlightDockDesc.bRespectBudget = true;
     SimEngine.Register(FlightDockDesc, &AOUSurveyGameMode::SimFlightDockThunk, this);
 
+    // STEP 3: refresh interest snapshot ~4 Hz from explorer/craft focus tile.
+    OUSimCore::SystemDesc InterestDesc;
+    InterestDesc.Id = "spatial.interest";
+    InterestDesc.PriorityBand = OUSimCore::Priority::High;
+    InterestDesc.PeriodSteps = 15;
+    InterestDesc.bRespectBudget = false;
+    SimEngine.Register(InterestDesc, &AOUSurveyGameMode::SimInterestThunk, this);
+
+    // STEP 3: stream one interest-band tile per tick (budget-aware Background).
+    OUSimCore::SystemDesc VoxelDesc;
+    VoxelDesc.Id = "voxel.stream";
+    VoxelDesc.PriorityBand = OUSimCore::Priority::Background;
+    VoxelDesc.PeriodSteps = 30;
+    VoxelDesc.bRespectBudget = true;
+    SimEngine.Register(VoxelDesc, &AOUSurveyGameMode::SimVoxelStreamThunk, this);
+
+    // STEP 3: record deferred mesh mode jobs for Far/Mid (Background).
+    OUSimCore::SystemDesc MeshDesc;
+    MeshDesc.Id = "mesh.budget";
+    MeshDesc.PriorityBand = OUSimCore::Priority::Background;
+    MeshDesc.PeriodSteps = 60;
+    MeshDesc.bRespectBudget = true;
+    SimEngine.Register(MeshDesc, &AOUSurveyGameMode::SimMeshBudgetThunk, this);
+
     bSimCoreReady = true;
 }
 
@@ -244,6 +269,33 @@ void AOUSurveyGameMode::SimFlightDockThunk(void* UserData, const OUSimCore::Step
     if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
     {
         Mode->TickDockedFlightRegen(Ctx.FixedDtSeconds);
+    }
+}
+
+void AOUSurveyGameMode::SimInterestThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickSpatialInterest();
+    }
+}
+
+void AOUSurveyGameMode::SimVoxelStreamThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickVoxelInterestStream();
+    }
+}
+
+void AOUSurveyGameMode::SimMeshBudgetThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickMeshBudgetWork();
     }
 }
 
@@ -332,6 +384,81 @@ void AOUSurveyGameMode::TickDockedFlightRegen(float FixedDtSeconds)
     std::string Message;
     const float Altitude = SurveyCraft ? GetCraftAltitudeMeters(SurveyCraft->GetActorLocation()) : 0.f;
     OUFlight::TickFlight(FlightState, FixedDtSeconds, Altitude, 0.f, false, 0.f, Message);
+}
+
+void AOUSurveyGameMode::TickSpatialInterest()
+{
+    const int32 GridDim = SurveyWorld ? SurveyWorld->GetGridDim() : 3;
+    OUInterest::Focus FocusPoint = OUInterest::MakeFocus(0, 0, false);
+    if (FlightState.bPiloting && SurveyCraft && SurveyWorld)
+    {
+        int32 TX = 0;
+        int32 TY = 0;
+        if (SurveyWorld->GetTileIndex(SurveyCraft->GetActorLocation(), TX, TY))
+        {
+            FocusPoint = OUInterest::MakeFocus(TX, TY, true);
+        }
+    }
+    else if (bHasCurrentTile)
+    {
+        FocusPoint = OUInterest::MakeFocus(CurrentTileX, CurrentTileY, true);
+    }
+    InterestSnap = OUInterest::BuildSnapshot(FocusPoint, GridDim);
+    bHasInterestSnap = true;
+}
+
+void AOUSurveyGameMode::TickVoxelInterestStream()
+{
+    if (!SurveyWorld || !bHasInterestSnap || InterestSnap.Plans.empty())
+    {
+        return;
+    }
+    const int32 Count = static_cast<int32>(InterestSnap.Plans.size());
+    for (int32 Attempt = 0; Attempt < Count; ++Attempt)
+    {
+        const int32 Index = (NextStreamPlanIndex + Attempt) % Count;
+        const OUInterest::TilePlan& Plan = InterestSnap.Plans[static_cast<std::size_t>(Index)];
+        if (!Plan.bStream)
+        {
+            continue;
+        }
+        NextStreamPlanIndex = (Index + 1) % Count;
+        FString Result;
+        SurveyWorld->StreamTileForInterest(Plan.TileX, Plan.TileY, Plan.ResolutionScale, false, Result);
+        return;
+    }
+}
+
+void AOUSurveyGameMode::TickMeshBudgetWork()
+{
+    if (!bHasInterestSnap)
+    {
+        return;
+    }
+    int32 Deferred = 0;
+    int32 NearJobs = 0;
+    int32 MidJobs = 0;
+    for (const OUInterest::TilePlan& Plan : InterestSnap.Plans)
+    {
+        if (Plan.Mesh == OUInterest::MeshMode::Deferred)
+        {
+            ++Deferred;
+        }
+        else if (Plan.Mesh == OUInterest::MeshMode::DualContouring)
+        {
+            ++NearJobs;
+        }
+        else if (Plan.Mesh == OUInterest::MeshMode::SurfaceNets)
+        {
+            ++MidJobs;
+        }
+    }
+    DeferredMeshJobs = Deferred;
+    LastMeshBudgetNote = FString::Printf(
+        TEXT("Mesh budget labels: DualContouring=%d SurfaceNets=%d Deferred=%d (Background). Not a completed extract."),
+        NearJobs,
+        MidJobs,
+        Deferred);
 }
 
 AActor* AOUSurveyGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -1726,6 +1853,16 @@ FString AOUSurveyGameMode::GetStatusText() const
     {
         Status += TEXT("\n");
         Status += Utf8ToFString(OUTwinSim::FormatHudLine(LastTwinContact));
+    }
+    if (bHasInterestSnap)
+    {
+        Status += TEXT("\n");
+        Status += Utf8ToFString(OUInterest::FormatHudLine(InterestSnap));
+    }
+    if (!LastMeshBudgetNote.IsEmpty())
+    {
+        Status += TEXT("\n");
+        Status += LastMeshBudgetNote;
     }
     if (SurveyWorld)
     {
