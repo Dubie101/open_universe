@@ -834,6 +834,26 @@ bool AOUSurveyWorld::PlaceExperimentRecipeMarker(int32 X, int32 Y, FString& OutR
     return true;
 }
 
+bool AOUSurveyWorld::PlaceScanDetailMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No scan-detail marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 320.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Scan detail\nHigher-quality overlay\nOn base layer\nTile %d,%d\nNot GIS ground truth"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Plane.Plane")),
+        FVector(0.45f, 0.45f, 0.45f));
+    OutResult = FString::Printf(
+        TEXT("Placed a scan-detail marker at tile %d,%d. This records a higher-quality overlay on the coarse base layer. The base stays on record. This is not GIS ground truth and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
 bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
 {
     if (!GetWorld())

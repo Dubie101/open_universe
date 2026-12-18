@@ -146,6 +146,22 @@ void ShowJournalCommand()
     }
 }
 
+void ListScanLayersCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ListScanLayers needs a running survey game."));
+        return;
+    }
+    const FString Summary = Mode->GetScanLayerSummary();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Summary);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(160, 200, 190), Summary.Left(240));
+    }
+}
+
 void LoadSessionCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -194,6 +210,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowJournal"),
         TEXT("Print the field journal (facilities, hypotheses, parts, mounts, recipes) to the log."),
         FConsoleCommandDelegate::CreateStatic(&ShowJournalCommand));
+    static FAutoConsoleCommand ListScanLayersConsoleCommand(
+        TEXT("ou.ListScanLayers"),
+        TEXT("List base-layer and higher-quality scan-detail overlays for the live survey session."),
+        FConsoleCommandDelegate::CreateStatic(&ListScanLayersCommand));
     static FAutoConsoleCommand LoadSessionConsoleCommand(
         TEXT("ou.LoadSession"),
         TEXT("Restore the newest portable survey catalog under Saved/Sessions into the live session."),
@@ -205,6 +225,7 @@ void RegisterSurveyConsole()
     (void)ListPartsConsoleCommand;
     (void)ListRecipesConsoleCommand;
     (void)ShowJournalConsoleCommand;
+    (void)ListScanLayersConsoleCommand;
     (void)LoadSessionConsoleCommand;
 }
 

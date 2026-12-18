@@ -3,6 +3,7 @@
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
+#include "Logic/OUScanLayers.h"
 #include "Logic/OUSessionPersist.h"
 #include "Logic/OUWorldTwin.h"
 
@@ -141,8 +142,17 @@ void TestAuthorizationGates()
     Expect(!Session.HasOpenToken(), "execution consumes the token");
     Expect(Session.GetProgress().bPhysicsProbeDeployed, "execution marks the probe deploy");
     Expect(Session.NoteExecuted(ProbeDecision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
+    Expect(!Session.ScanLayers().empty(), "observing a measured tile records a base scan layer");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishFieldFacility, "after the probe, the next proposal establishes a field facility");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::ContributeScanDetail, "after the probe, the next proposal contributes scan detail");
+    const OULogic::DecisionResult ScanDetailDecision = Session.Authorize();
+    Expect(ScanDetailDecision.Token.bValid && ScanDetailDecision.Token.Kind == OULogic::ProposalKind::ContributeScanDetail, "authorize returns the scan detail token");
+    Session.NoteExecuted(ScanDetailDecision.Token, "scan detail marker placed", true);
+    Expect(Session.GetProgress().bScanDetailExecuted, "execution marks scan detail");
+    Expect(Session.GetProgress().ScanDetailTiles == 1, "progress counts detail overlays");
+    Expect(Session.GetProgress().bScanDetailGoalMet, "scan detail goal is met after decision");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishFieldFacility, "after scan detail, the next proposal establishes a field facility");
     const OULogic::DecisionResult FacilityDecision = Session.Authorize();
     Expect(FacilityDecision.Token.bValid && FacilityDecision.Token.Kind == OULogic::ProposalKind::EstablishFieldFacility, "authorize returns the facility token");
     Expect(Session.GetProgress().bFacilityEstablishAuthorized, "facility authorization is recorded before execution");
@@ -388,6 +398,24 @@ void TestResearchAndPartRegistry()
     Expect(!Parts.AuthorizeAndCommit(Bogus, Committed, Limit), "spent token cannot commit again");
 }
 
+void TestScanLayers()
+{
+    std::vector<OUScanLayers::LayerRecord> Layers;
+    std::string Limit;
+    Expect(!OUScanLayers::EnsureBaseLayer(Layers, 0, 0, 0, 16, 0, "base", Limit), "base refuses empty samples");
+    Expect(OUScanLayers::EnsureBaseLayer(Layers, 0, 0, 0, 16, 4, "base", Limit), "base accepts samples");
+    Expect(Layers.size() == 1 && Layers[0].Kind == OUScanLayers::LayerKind::Base, "base layer recorded");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "scan claim limit stays proportional");
+
+    OUScanLayers::LayerRecord Detail;
+    Expect(!OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 16, 8, "detail", Detail, Limit), "detail must exceed base resolution");
+    Expect(OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 32, 16, "detail", Detail, Limit), "detail accepted at higher resolution");
+    Expect(OUScanLayers::HasDetail(Layers, 0, 0, 0), "detail is findable");
+    Expect(!OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 64, 16, "detail", Detail, Limit), "second detail on same tile refused");
+    const OUScanLayers::Coverage Coverage = OUScanLayers::Summarize(Layers);
+    Expect(Coverage.BaseTiles == 1 && Coverage.DetailTiles == 1 && Coverage.TilesWithBoth == 1, "coverage counts both layers");
+}
+
 void TestExperimentRecipes()
 {
     const std::vector<OUExperiment::RecipeDefinition> Recipes = OUExperiment::DefaultRecipes();
@@ -460,6 +488,7 @@ int RunUnitTests()
     TestLifecyclePromotion();
     TestResearchAndPartRegistry();
     TestExperimentRecipes();
+    TestScanLayers();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

@@ -8,6 +8,7 @@
 #include "OULifecycle.h"
 #include "OUPartRegistry.h"
 #include "OUResearch.h"
+#include "OUScanLayers.h"
 
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@ struct Catalog
     std::vector<OUPartRegistry::MountRecord> Mounts;
     std::vector<OUExperiment::RecipeRun> ExperimentRuns;
     std::vector<std::string> Capabilities;
+    std::vector<OUScanLayers::LayerRecord> ScanLayers;
     bool bFacilityEstablishDecided = false;
     bool bFacilityEstablishAuthorized = false;
     bool bFacilityEstablishExecuted = false;
@@ -46,6 +48,9 @@ struct Catalog
     bool bExperimentRunDecided = false;
     bool bExperimentRunAuthorized = false;
     bool bExperimentRunExecuted = false;
+    bool bScanDetailDecided = false;
+    bool bScanDetailAuthorized = false;
+    bool bScanDetailExecuted = false;
 };
 
 std::string SerializeCatalog(const Catalog& Item);

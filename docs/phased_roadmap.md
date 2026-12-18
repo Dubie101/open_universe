@@ -6,7 +6,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 | Track | Status |
 |---|---|
-| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe |
+| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers |
 | **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note, experiment recipes + method capabilities; not a tech tree |
 | **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence; UObject PartBuilder UI still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
@@ -30,6 +30,12 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not GIS ground truth. Not a lab measurement of materials or gravity.
 - Not a full digital twin of Earth or a validated sensor product.
+
+**Scan layers (local)**
+
+- Portable `OUScanLayers`: coarse **Base** foundation per measured tile; authorize-gated **Detail** overlay (`ContributeScanDetail`) at strictly higher resolution.
+- Base is recorded on observe; detail does not delete the base. Journal / `ou.ListScanLayers` show coverage.
+- Community pack sharing of detail overlays is a later slice.
 
 ## Phase 2 — Research system (done, slice)
 
@@ -87,7 +93,7 @@ All consequential kinds remain behind `OULogic` proposals and single-use tokens:
 | Kind (examples) | Phase |
 |---|---|
 | LoadRegion, PreserveAnomaly, ExportMesh, RebuildVolume, FileFieldReport | Phase 0 |
-| DeployPhysicsProbe | Phase 1 |
+| DeployPhysicsProbe, ContributeScanDetail | Phase 1 |
 | FileResearchHypothesis, RecordReplicationNote, RunExperimentRecipe | Phase 2 |
 | EstablishFieldFacility, CommitModularPart, EstablishModularPart, MountPartOnFacility | Phase 3/4 hooks |
 

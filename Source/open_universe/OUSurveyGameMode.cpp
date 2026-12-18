@@ -120,7 +120,7 @@ void AOUSurveyGameMode::StartPlay()
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Measured tiles also record a coarse base-layer map; Iona may later propose a higher-quality scan detail overlay that does not delete the base. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
@@ -323,6 +323,9 @@ void AOUSurveyGameMode::AuthorizePending()
         case OULogic::ProposalKind::RunExperimentRecipe:
             bSucceeded = SurveyWorld->PlaceExperimentRecipeMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
+        case OULogic::ProposalKind::ContributeScanDetail:
+            bSucceeded = SurveyWorld->PlaceScanDetailMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::ExportMesh:
         {
             FString MeshPath;
@@ -357,6 +360,7 @@ void AOUSurveyGameMode::AuthorizePending()
             || Decision.Token.Kind == OULogic::ProposalKind::RecordReplicationNote
             || Decision.Token.Kind == OULogic::ProposalKind::MountPartOnFacility
             || Decision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe
+            || Decision.Token.Kind == OULogic::ProposalKind::ContributeScanDetail
             || Decision.Token.Kind == OULogic::ProposalKind::FileFieldReport))
     {
         FString PersistPath;
@@ -541,6 +545,15 @@ FString AOUSurveyGameMode::GetExperimentSummary() const
         return TEXT("Session not open.");
     }
     return Utf8ToFString(SessionState->Session.ExperimentCatalogText());
+}
+
+FString AOUSurveyGameMode::GetScanLayerSummary() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.ScanLayerCatalogText());
 }
 
 FString AOUSurveyGameMode::GetFieldJournalText() const

@@ -69,6 +69,9 @@ public:
     FString GetExperimentSummary() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetScanLayerSummary() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetFieldJournalText() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")

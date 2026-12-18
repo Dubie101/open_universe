@@ -635,6 +635,48 @@ bool ParseRecipeRunObject(const std::string& Object, OUExperiment::RecipeRun& Ou
     return true;
 }
 
+std::string SerializeScanLayer(const OUScanLayers::LayerRecord& Layer)
+{
+    std::ostringstream Stream;
+    Stream << "{\"id\":\"" << Escape(Layer.Id) << "\""
+           << ",\"kind\":\"" << OUScanLayers::ToString(Layer.Kind) << "\""
+           << ",\"tile_x\":" << Layer.TileX
+           << ",\"tile_y\":" << Layer.TileY
+           << ",\"zoom\":" << Layer.Zoom
+           << ",\"resolution\":" << Layer.Resolution
+           << ",\"sample_count\":" << Layer.SampleCount
+           << ",\"source\":\"" << Escape(Layer.SourceLabel) << "\""
+           << ",\"observation\":\"" << Escape(Layer.ObservationNotes) << "\""
+           << ",\"interpretation\":\"" << Escape(Layer.InterpretationNotes) << "\""
+           << ",\"authorized\":" << (Layer.bAuthorized ? "true" : "false")
+           << ",\"executed\":" << (Layer.bExecuted ? "true" : "false")
+           << "}";
+    return Stream.str();
+}
+
+bool ParseScanLayerObject(const std::string& Object, OUScanLayers::LayerRecord& Out)
+{
+    Out = OUScanLayers::LayerRecord();
+    std::string Kind;
+    if (!ExtractStringField(Object, "id", Out.Id)
+        || !ExtractStringField(Object, "kind", Kind)
+        || !ExtractIntField(Object, "tile_x", Out.TileX)
+        || !ExtractIntField(Object, "tile_y", Out.TileY))
+    {
+        return false;
+    }
+    Out.Kind = (Kind == "Detail") ? OUScanLayers::LayerKind::Detail : OUScanLayers::LayerKind::Base;
+    ExtractIntField(Object, "zoom", Out.Zoom);
+    ExtractIntField(Object, "resolution", Out.Resolution);
+    ExtractIntField(Object, "sample_count", Out.SampleCount);
+    ExtractStringField(Object, "source", Out.SourceLabel);
+    ExtractStringField(Object, "observation", Out.ObservationNotes);
+    ExtractStringField(Object, "interpretation", Out.InterpretationNotes);
+    ExtractBoolField(Object, "authorized", Out.bAuthorized);
+    ExtractBoolField(Object, "executed", Out.bExecuted);
+    return true;
+}
+
 bool ParseObjectArray(const std::string& Json, const char* Key, std::vector<std::string>& OutObjects)
 {
     const std::string Needle = std::string("\"") + Key + "\"";
@@ -752,6 +794,9 @@ std::string SerializeCatalog(const Catalog& Item)
            << ",\"experiment_run_decided\":" << (Item.bExperimentRunDecided ? "true" : "false")
            << ",\"experiment_run_authorized\":" << (Item.bExperimentRunAuthorized ? "true" : "false")
            << ",\"experiment_run_executed\":" << (Item.bExperimentRunExecuted ? "true" : "false")
+           << ",\"scan_detail_decided\":" << (Item.bScanDetailDecided ? "true" : "false")
+           << ",\"scan_detail_authorized\":" << (Item.bScanDetailAuthorized ? "true" : "false")
+           << ",\"scan_detail_executed\":" << (Item.bScanDetailExecuted ? "true" : "false")
            << "}"
            << ",\"facilities\":[";
     for (size_t Index = 0; Index < Item.Facilities.size(); ++Index)
@@ -806,6 +851,15 @@ std::string SerializeCatalog(const Catalog& Item)
             Stream << ",";
         }
         Stream << "\"" << Escape(Item.Capabilities[Index]) << "\"";
+    }
+    Stream << "],\"scan_layers\":[";
+    for (size_t Index = 0; Index < Item.ScanLayers.size(); ++Index)
+    {
+        if (Index > 0)
+        {
+            Stream << ",";
+        }
+        Stream << SerializeScanLayer(Item.ScanLayers[Index]);
     }
     Stream << "]}";
     return Stream.str();
@@ -866,6 +920,9 @@ bool ParseCatalog(const std::string& Json, Catalog& Out, std::string& OutError)
         ExtractBoolField(Flags, "experiment_run_decided", Out.bExperimentRunDecided);
         ExtractBoolField(Flags, "experiment_run_authorized", Out.bExperimentRunAuthorized);
         ExtractBoolField(Flags, "experiment_run_executed", Out.bExperimentRunExecuted);
+        ExtractBoolField(Flags, "scan_detail_decided", Out.bScanDetailDecided);
+        ExtractBoolField(Flags, "scan_detail_authorized", Out.bScanDetailAuthorized);
+        ExtractBoolField(Flags, "scan_detail_executed", Out.bScanDetailExecuted);
     }
 
     std::vector<std::string> FacilityObjects;
@@ -873,11 +930,13 @@ bool ParseCatalog(const std::string& Json, Catalog& Out, std::string& OutError)
     std::vector<std::string> PartObjects;
     std::vector<std::string> MountObjects;
     std::vector<std::string> ExperimentObjects;
+    std::vector<std::string> ScanLayerObjects;
     if (!ParseObjectArray(Json, "facilities", FacilityObjects)
         || !ParseObjectArray(Json, "hypotheses", HypothesisObjects)
         || !ParseObjectArray(Json, "parts", PartObjects)
         || !ParseObjectArray(Json, "mounts", MountObjects)
-        || !ParseObjectArray(Json, "experiment_runs", ExperimentObjects))
+        || !ParseObjectArray(Json, "experiment_runs", ExperimentObjects)
+        || !ParseObjectArray(Json, "scan_layers", ScanLayerObjects))
     {
         OutError = "Catalog arrays are malformed.";
         return false;
@@ -936,6 +995,16 @@ bool ParseCatalog(const std::string& Json, Catalog& Out, std::string& OutError)
     {
         OutError = "Catalog capabilities array is malformed.";
         return false;
+    }
+    for (const std::string& Object : ScanLayerObjects)
+    {
+        OUScanLayers::LayerRecord Layer;
+        if (!ParseScanLayerObject(Object, Layer))
+        {
+            OutError = "Failed to parse a scan layer record.";
+            return false;
+        }
+        Out.ScanLayers.push_back(Layer);
     }
     OutError.clear();
     return true;

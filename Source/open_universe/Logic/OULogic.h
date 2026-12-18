@@ -8,6 +8,7 @@
 #include "OULifecycle.h"
 #include "OUPartRegistry.h"
 #include "OUResearch.h"
+#include "OUScanLayers.h"
 #include "OUSessionPersist.h"
 
 #include <cstdint>
@@ -41,6 +42,7 @@ enum class ProposalKind
     RecordReplicationNote,
     MountPartOnFacility,
     RunExperimentRecipe,
+    ContributeScanDetail,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -209,6 +211,12 @@ struct Progress
     bool bExperimentRunExecuted = false;
     int ExperimentRuns = 0;
     int MethodCapabilities = 0;
+    bool bScanDetailDecided = false;
+    bool bScanDetailAuthorized = false;
+    bool bScanDetailExecuted = false;
+    int ScanBaseTiles = 0;
+    int ScanDetailTiles = 0;
+    int ScanTilesWithBoth = 0;
     bool bCatalogPersisted = false;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
@@ -219,6 +227,7 @@ struct Progress
     bool bResearchGoalMet = false;
     bool bPartGoalMet = false;
     bool bExperimentGoalMet = false;
+    bool bScanDetailGoalMet = false;
     bool bReadyForReport = false;
 };
 
@@ -305,7 +314,9 @@ public:
     const std::vector<OUExperiment::RecipeDefinition>& ExperimentRecipes() const;
     const std::vector<OUExperiment::RecipeRun>& ExperimentRuns() const;
     const std::vector<std::string>& MethodCapabilities() const;
+    const std::vector<OUScanLayers::LayerRecord>& ScanLayers() const;
     std::string ExperimentCatalogText() const;
+    std::string ScanLayerCatalogText() const;
     // Compact research/parts/experiment journal for HUD and console (record, not a score).
     std::string FieldJournalText() const;
 
@@ -320,6 +331,7 @@ private:
     std::vector<OUExperiment::RecipeDefinition> Recipes;
     std::vector<OUExperiment::RecipeRun> ExperimentRunRecords;
     std::vector<std::string> CapabilityRecords;
+    std::vector<OUScanLayers::LayerRecord> ScanLayerRecords;
     Proposal PendingProposal;
     ActionToken OpenToken;
     bool bPresent = true;
@@ -353,6 +365,9 @@ private:
     bool bExperimentRunDecided = false;
     bool bExperimentRunAuthorized = false;
     bool bExperimentRunExecuted = false;
+    bool bScanDetailDecided = false;
+    bool bScanDetailAuthorized = false;
+    bool bScanDetailExecuted = false;
     bool bCatalogPersisted = false;
     bool bReportFiled = false;
     int NextProposalId = 1;
