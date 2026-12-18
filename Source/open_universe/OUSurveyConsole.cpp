@@ -114,6 +114,22 @@ void ListPartsCommand()
     }
 }
 
+void ListRecipesCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ListRecipes needs a running survey game."));
+        return;
+    }
+    const FString Summary = Mode->GetExperimentSummary();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Summary);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(190, 200, 160), Summary.Left(240));
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -136,11 +152,16 @@ void RegisterSurveyConsole()
         TEXT("ou.ListParts"),
         TEXT("List committed modular parts and socket mounts for the live survey session."),
         FConsoleCommandDelegate::CreateStatic(&ListPartsCommand));
+    static FAutoConsoleCommand ListRecipesConsoleCommand(
+        TEXT("ou.ListRecipes"),
+        TEXT("List experiment recipes, runs, and method capabilities for the live survey session."),
+        FConsoleCommandDelegate::CreateStatic(&ListRecipesCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
     (void)ShowProgressConsoleCommand;
     (void)ListPartsConsoleCommand;
+    (void)ListRecipesConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

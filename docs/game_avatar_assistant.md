@@ -25,6 +25,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.SaveSession` | Write the survey catalog under `Saved/Sessions/` and committed parts under `Saved/Parts/` |
 | Console `ou.ShowProgress` | Print lifecycle / progress status to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
+| Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
@@ -32,7 +33,7 @@ After the first measured tile, Iona proposes deploying a Chaos physics probe ont
 
 After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
-After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established. Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
+After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established, then **RunExperimentRecipe** (field instrument baseline check → method capability label). Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
 ## What Iona will and will not do
 
@@ -57,13 +58,15 @@ Implemented:
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
+- Portable experiment recipes (`OUExperiment`) with authorize-gated `RunExperimentRecipe`, method capability labels, and `ou.ListRecipes`.
 - Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers; not the UObject PartBuilder UI under `Asset/`).
-- Portable session catalog persistence (`OUSessionPersist`) with auto-write and `ou.SaveSession`.
+- Portable session catalog persistence (`OUSessionPersist`) with auto-write and `ou.SaveSession` (includes experiment runs + capabilities).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:
 
-- No tech tree, no silent unlock flags, and no claim that in-engine replication notes equal independent physical replication.
+- No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
+- No full experiment recipe authoring UI.
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
 - No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
 - The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.

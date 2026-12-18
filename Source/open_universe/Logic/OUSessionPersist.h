@@ -4,6 +4,7 @@
 // JSON text only — Unreal-free so rules tests can round-trip without the engine.
 // A saved catalog is a survey twin record. It is not a cooked asset pack or a physical experiment.
 
+#include "OUExperiment.h"
 #include "OULifecycle.h"
 #include "OUPartRegistry.h"
 #include "OUResearch.h"
@@ -22,6 +23,8 @@ struct Catalog
     std::vector<OUResearch::Hypothesis> Hypotheses;
     std::vector<OUPartRegistry::CommittedPart> Parts;
     std::vector<OUPartRegistry::MountRecord> Mounts;
+    std::vector<OUExperiment::RecipeRun> ExperimentRuns;
+    std::vector<std::string> Capabilities;
     bool bFacilityEstablishDecided = false;
     bool bFacilityEstablishAuthorized = false;
     bool bFacilityEstablishExecuted = false;
@@ -40,6 +43,9 @@ struct Catalog
     bool bPartMountDecided = false;
     bool bPartMountAuthorized = false;
     bool bPartMountExecuted = false;
+    bool bExperimentRunDecided = false;
+    bool bExperimentRunAuthorized = false;
+    bool bExperimentRunExecuted = false;
 };
 
 std::string SerializeCatalog(const Catalog& Item);

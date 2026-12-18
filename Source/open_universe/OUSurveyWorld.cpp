@@ -814,6 +814,26 @@ bool AOUSurveyWorld::PlacePartMountMarker(int32 X, int32 Y, FString& OutResult)
     return true;
 }
 
+bool AOUSurveyWorld::PlaceExperimentRecipeMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No experiment-recipe marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 290.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Experiment recipe\nMethod run\nTile %d,%d\nNot a tech unlock\nNot a physical experiment"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FVector(0.28f, 0.28f, 0.28f));
+    OutResult = FString::Printf(
+        TEXT("Placed an experiment-recipe marker at tile %d,%d. This records an authorized method recipe run. It is not a tech-tree unlock and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
 bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
 {
     if (!GetWorld())

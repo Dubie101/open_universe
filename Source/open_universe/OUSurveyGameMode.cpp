@@ -312,6 +312,9 @@ void AOUSurveyGameMode::AuthorizePending()
         case OULogic::ProposalKind::MountPartOnFacility:
             bSucceeded = SurveyWorld->PlacePartMountMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
+        case OULogic::ProposalKind::RunExperimentRecipe:
+            bSucceeded = SurveyWorld->PlaceExperimentRecipeMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::ExportMesh:
         {
             FString MeshPath;
@@ -345,6 +348,7 @@ void AOUSurveyGameMode::AuthorizePending()
             || Decision.Token.Kind == OULogic::ProposalKind::EstablishModularPart
             || Decision.Token.Kind == OULogic::ProposalKind::RecordReplicationNote
             || Decision.Token.Kind == OULogic::ProposalKind::MountPartOnFacility
+            || Decision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe
             || Decision.Token.Kind == OULogic::ProposalKind::FileFieldReport))
     {
         FString PersistPath;
@@ -462,6 +466,15 @@ FString AOUSurveyGameMode::GetPartsSummary() const
     }
     Summary += UTF8_TO_TCHAR(OUPartRegistry::ClaimLimit().c_str());
     return Summary;
+}
+
+FString AOUSurveyGameMode::GetExperimentSummary() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.ExperimentCatalogText());
 }
 
 bool AOUSurveyGameMode::IsAuditVisible() const

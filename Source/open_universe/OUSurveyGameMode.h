@@ -59,6 +59,9 @@ public:
     FString GetPartsSummary() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetExperimentSummary() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAuditVisible() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")

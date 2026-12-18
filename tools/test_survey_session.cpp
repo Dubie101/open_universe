@@ -1,4 +1,5 @@
 #include "Logic/OULogic.h"
+#include "Logic/OUExperiment.h"
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
@@ -200,9 +201,22 @@ void TestAuthorizationGates()
     Expect(Session.MountedParts().size() == 1, "execution records one socket mount");
     Expect(Session.GetProgress().bPartGoalMet, "part goal is met after mount decision");
 
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RunExperimentRecipe, "after mount, the next proposal runs an experiment recipe");
+    const OULogic::DecisionResult ExperimentDecision = Session.Authorize();
+    Expect(ExperimentDecision.Token.bValid && ExperimentDecision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe, "authorize returns the experiment recipe token");
+    Session.NoteExecuted(ExperimentDecision.Token, "experiment marker placed", true);
+    Expect(Session.GetProgress().bExperimentRunExecuted, "execution marks experiment recipe run");
+    Expect(Session.ExperimentRuns().size() == 1, "execution records one experiment run");
+    Expect(Session.MethodCapabilities().size() == 1, "execution awards one method capability");
+    Expect(Session.MethodCapabilities()[0] == "method.instrument_baseline", "capability is instrument baseline");
+    Expect(Session.GetProgress().bExperimentGoalMet, "experiment goal is met after recipe decision");
+    Expect(Session.ExperimentCatalogText().find("recipe.field_instrument_check") != std::string::npos, "catalog text names the field instrument recipe");
+
     const std::string CatalogJson = Session.ExportCatalogJson("2026-01-01T00:00:00Z");
     Expect(CatalogJson.find("ou_session_catalog_v1") != std::string::npos, "catalog json names the format");
     Expect(CatalogJson.find("part.instrument_mount") != std::string::npos, "catalog json includes the committed part");
+    Expect(CatalogJson.find("recipe.field_instrument_check") != std::string::npos, "catalog json includes the experiment run");
+    Expect(CatalogJson.find("method.instrument_baseline") != std::string::npos, "catalog json includes the method capability");
     OULogic::SurveySession Restored(&Clock, "gates-restored");
     std::string ImportError;
     Expect(Restored.ImportCatalogJson(CatalogJson, ImportError), "catalog json imports into a fresh session");
@@ -210,8 +224,10 @@ void TestAuthorizationGates()
     Expect(Restored.MountedParts().size() == 1, "import restores mounts");
     Expect(Restored.Facilities().size() == 1, "import restores facilities");
     Expect(Restored.Hypotheses().size() == 1, "import restores hypotheses");
+    Expect(Restored.ExperimentRuns().size() == 1, "import restores experiment runs");
+    Expect(Restored.MethodCapabilities().size() == 1, "import restores method capabilities");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount/experiment, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
@@ -361,6 +377,36 @@ void TestResearchAndPartRegistry()
     Expect(!Parts.AuthorizeAndCommit(Bogus, Committed, Limit), "spent token cannot commit again");
 }
 
+void TestExperimentRecipes()
+{
+    const std::vector<OUExperiment::RecipeDefinition> Recipes = OUExperiment::DefaultRecipes();
+    Expect(Recipes.size() >= 2, "default recipes include baseline and site consistency");
+    Expect(Recipes[0].Id == "recipe.field_instrument_check", "first recipe is instrument check");
+
+    OUExperiment::SurveyContext Context;
+    std::vector<OUExperiment::RecipeRun> Runs;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Locked, "recipe locks without prerequisites");
+
+    Context.bHasEstablishedFacility = true;
+    Context.bHasMountedPart = true;
+    Context.bHasFiledHypothesis = true;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Available, "recipe unlocks with prerequisites");
+
+    std::vector<std::string> Capabilities;
+    OUExperiment::RecipeRun Run;
+    std::string Limit;
+    Expect(OUExperiment::AuthorizeAndRecordRun(Recipes[0], Context, 1, 2, 0, Runs, Capabilities, Run, Limit), "authorize records a recipe run");
+    Expect(Runs.size() == 1 && Runs[0].bExecuted, "run is executed");
+    Expect(Capabilities.size() == 1 && Capabilities[0] == "method.instrument_baseline", "capability awarded");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "experiment claim limit stays proportional");
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Completed, "completed recipe is marked");
+
+    Context.bHasReplicationNote = true;
+    Context.Capabilities = Capabilities;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[1], Context, Runs) == OUExperiment::RecipeAvailability::Available, "site consistency unlocks after baseline");
+    Expect(OUExperiment::DescribeCapabilities(Capabilities).find("not tech-tree") != std::string::npos, "capability description rejects tech-tree framing");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -402,6 +448,7 @@ int RunUnitTests()
     TestDismissAndReportGate();
     TestLifecyclePromotion();
     TestResearchAndPartRegistry();
+    TestExperimentRecipes();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
