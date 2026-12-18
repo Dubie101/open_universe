@@ -1,0 +1,2 @@
+# Empty Content root for Unreal project discovery and packaging.
+# Playable survey uses /Engine/Maps/Entry with OUSurveyGameMode (see Config/DefaultEngine.ini).

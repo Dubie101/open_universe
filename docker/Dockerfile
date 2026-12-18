@@ -36,10 +36,15 @@ FROM project-deps AS ue-build
 # UE_ROOT (compose uses UE_ROOT_HOST). Prefer UE matching EngineAssociation
 # in open_universe.uproject (currently 5.4); the Dubie101/UnrealEngine
 # checkout in this workspace is 5.8.4 — version skew is intentional to flag.
+# Editor compile is the default CMD. For cook/package use compose profile
+# `cook` (tools/cook_game.sh) — see docs/packaging.md.
 ENV UE_ROOT=/opt/unreal-engine \
     UE_TARGET=open_universeEditor \
     UE_PLATFORM=Linux \
-    UE_CONFIG=Development
+    UE_CONFIG=Development \
+    OU_COOK_MODE=package \
+    OU_COOK_MAP=/Engine/Maps/Entry \
+    OU_ARCHIVE_DIR=/workspace/Packages
 CMD ["bash", "-c", "test -x \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" && \"$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh\" \"$UE_TARGET\" \"$UE_PLATFORM\" \"$UE_CONFIG\" -Project=/workspace/open_universe.uproject -WaitMutex -NoHotReloadFromIDE"]
 
 # ---------------------------------------------------------------------------

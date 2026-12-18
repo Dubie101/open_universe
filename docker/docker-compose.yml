@@ -12,16 +12,50 @@ services:
     volumes:
       - ${UE_ROOT_HOST:?set UE_ROOT_HOST to your local UE 5.4 install/source build}:/opt/unreal-engine:ro
 
-  # Optional: use a previously baked openuniverse:ue-engine / ue-engine-project image.
+  # Cook + package the game target (requires mounted licensed engine + RunUAT).
+  open-universe-cook:
+    profiles: ["cook"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: ue-build
+    environment:
+      UE_ROOT: /opt/unreal-engine
+      UE_PLATFORM: Linux
+      UE_CONFIG: Development
+      OU_COOK_MODE: ${OU_COOK_MODE:-package}
+      OU_COOK_MAP: ${OU_COOK_MAP:-/Engine/Maps/Entry}
+      OU_ARCHIVE_DIR: /workspace/Packages
+    volumes:
+      - ${UE_ROOT_HOST:?set UE_ROOT_HOST to your local UE 5.4 install/source build}:/opt/unreal-engine:ro
+      - ../Packages:/workspace/Packages
+    command: ["bash", "/workspace/tools/cook_game.sh"]
+
+  # Optional: use a previously baked [REDACTED]se:ue-engine / ue-engine-project image.
   # Build with docker/bake-ue-engine.sh first (private / licensee-only).
   open-universe-baked:
     profiles: ["baked"]
-    image: ${OU_UE_ENGINE_IMAGE:-openuniverse:ue-engine-project}
+    image: ${OU_UE_ENGINE_IMAGE:-[REDACTED]se:ue-engine-project}
     environment:
       UE_ROOT: /opt/unreal-engine
       UE_TARGET: open_universeEditor
       UE_PLATFORM: Linux
       UE_CONFIG: Development
+
+  open-universe-cook-baked:
+    profiles: ["cook-baked"]
+    image: ${OU_UE_ENGINE_IMAGE:-[REDACTED]se:ue-engine-project}
+    environment:
+      UE_ROOT: /opt/unreal-engine
+      UE_PLATFORM: Linux
+      UE_CONFIG: Development
+      OU_COOK_MODE: ${OU_COOK_MODE:-package}
+      OU_COOK_MAP: ${OU_COOK_MAP:-/Engine/Maps/Entry}
+      OU_ARCHIVE_DIR: /workspace/Packages
+    volumes:
+      - ../Packages:/workspace/Packages
+    working_dir: /workspace
+    command: ["bash", "/workspace/tools/cook_game.sh"]
 
 default:
   image: docker:24-dind
@@ -37,10 +71,10 @@ default:
       mkdir -vp ~/.docker/cli-plugins/
       curl --silent -L --output ~/.docker/cli-plugins/docker-buildx $BUILDX_URL
       chmod a+x ~/.docker/cli-plugins/docker-buildx
-    - docker buildx create --use --driver cloud openuniver/openuniverse
+    - docker buildx create --use --driver cloud [REDACTED]/[REDACTED]se
 
 variables:
-  IMAGE_NAME: openuniver/docker-build-cloud-demo
+  IMAGE_NAME: [REDACTED]/docker-build-cloud-demo
 
 # Build multi-platform image and push to a registry
 build_push:
@@ -62,4 +96,3 @@ build_cache:
         --tag "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}" \
         --output type=cacheonly \
         .
-

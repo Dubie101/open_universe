@@ -23,8 +23,13 @@ REQUIRED = [
     "Source/open_universe/OUSurveyGameMode.cpp",
     "Source/open_universe/OUSurveyWorld.cpp",
     "Config/DefaultEngine.ini",
+    "Config/DefaultGame.ini",
+    "Content/.gitkeep",
     "docs/game_avatar_assistant.md",
+    "docs/packaging.md",
     "tools/check_game_build.py",
+    "tools/check_cook_pipeline.py",
+    "tools/cook_game.sh",
     "tools/test_survey_session.cpp",
     "docker/Dockerfile",
 ]
