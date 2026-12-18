@@ -107,15 +107,17 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Implemented**
 
-- Portable `OUHealth` explorer vitals: HP, fall / anomaly-exposure damage, field-kit heal, downed → rescue respawn.
+- Portable `OUHealth` explorer vitals: HP, fall / anomaly-exposure / chemical-exposure damage, passive environmental ticks, field-kit heal, downed → rescue respawn.
 - Fall below the field applies fall damage then rescues to survey start; downed restores a fraction of max HP.
 - Stepping onto an unresolved anomaly tile applies a one-shot exposure cost (simulation readiness, not a discovery).
+- Basin / low-relief tiles are labeled contaminant-candidate zones: one-shot chemical exposure on entry, plus ongoing chemical-zone passive drain while present.
+- Away from an Established facility, a mild field-fatigue passive drain applies; facility tiles clear passive load.
 - `Y` / `ou.ApplyFieldKit` heals; Established facility tiles add a labeled rest bonus.
-- HUD **FIELD VITALS** bar + SESSION line; `ou.ShowVitals`; impaired prompts suggest the field kit.
+- HUD **FIELD VITALS** bar + ENV line + SESSION line; `ou.ShowVitals`; impaired prompts suggest the field kit.
 
 **Not claimed**
 
-- Not medical truth, not combat scoring, not a physical experiment, not a full injury/medicine sim.
+- Not medical truth, not combat scoring, not chemistry/toxicology, not weather science, not a physical experiment, not a full injury/medicine sim.
 
 ## Phase 6 — Continuous authorize-before-act
 

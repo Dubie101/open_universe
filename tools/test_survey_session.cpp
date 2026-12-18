@@ -690,6 +690,19 @@ void TestFieldVitals()
     Expect(Vitals.State == OUHealth::Status::Nominal, "default status is Nominal");
     Expect(OUHealth::FormatHudLine(Vitals).find("VITALS") != std::string::npos, "HUD line names VITALS");
     Expect(OUHealth::ClaimLimit().find("not medical") != std::string::npos, "claim limit rejects medical framing");
+    Expect(OUHealth::ClaimLimit().find("not chemistry") != std::string::npos, "claim limit rejects chemistry framing");
+
+    Expect(OUHealth::IsChemicalHazardTile(0, 1), "basin tile is a chemical hazard zone");
+    Expect(OUHealth::IsChemicalHazardTile(0, 2), "low-relief tile is a chemical hazard zone");
+    Expect(!OUHealth::IsChemicalHazardTile(1, 1), "anomaly tile is not a chemical zone by coords");
+    Expect(OUHealth::ClassifyEnvironment(true, false, true) == OUHealth::EnvironmentKind::ChemicalZone,
+        "chemical zone outranks fatigue");
+    Expect(OUHealth::ClassifyEnvironment(true, true, true) == OUHealth::EnvironmentKind::Clear,
+        "Established facility clears chemical passive drain");
+    Expect(OUHealth::ClassifyEnvironment(false, false, true) == OUHealth::EnvironmentKind::FieldFatigue,
+        "surveying away from facility applies field fatigue");
+    Expect(OUHealth::ClassifyEnvironment(false, false, false) == OUHealth::EnvironmentKind::Clear,
+        "off-grid clears passive drain");
 
     std::string Message;
     Expect(OUHealth::ApplyDamage(Vitals, OUHealth::FallDamage, OUHealth::HazardKind::Fall, Message), "fall damage applies");
@@ -702,12 +715,37 @@ void TestFieldVitals()
         "anomaly exposure applies");
     Expect(Vitals.ExposureCount == 1, "exposure count increments");
 
-    Expect(OUHealth::ApplyDamage(Vitals, 20.f, OUHealth::HazardKind::Other, Message), "extra damage reaches Impaired");
-    Expect(Vitals.State == OUHealth::Status::Impaired, "HP at or below 50% is Impaired");
+    Expect(OUHealth::ApplyChemicalExposure(Vitals, Message), "chemical exposure applies");
+    Expect(Vitals.ChemicalCount == 1, "chemical count increments");
+    Expect(Message.find("ChemicalExposure") != std::string::npos, "chemical message names hazard");
+    Expect(Message.find("not chemistry") != std::string::npos, "chemical message keeps claim limit");
+
+    // Passive chemical-zone ticks: 1s at 2.5 dps → at least 2 damage + report.
+    const float HpBeforePassive = Vitals.Hp;
+    Expect(OUHealth::ApplyPassiveEffects(Vitals, OUHealth::EnvironmentKind::ChemicalZone, 1.f, Message),
+        "chemical passive tick applies");
+    Expect(Vitals.PassiveTickCount >= 1, "passive tick count increments");
+    Expect(Vitals.Hp <= HpBeforePassive - 2.f + 0.01f, "chemical passive reduces HP");
+    Expect(Vitals.ActiveEnvironment == OUHealth::EnvironmentKind::ChemicalZone, "active env is ChemicalZone");
+    Expect(OUHealth::FormatHudLine(Vitals).find("ChemicalZone") != std::string::npos, "HUD line shows chemical env");
+    Expect(!Message.empty() && Message.find("Passive") != std::string::npos, "passive report names Passive");
+
+    // Clear environment stops further passive drain.
+    Expect(!OUHealth::ApplyPassiveEffects(Vitals, OUHealth::EnvironmentKind::Clear, 2.f, Message),
+        "clear environment applies no passive damage");
+    Expect(Vitals.ActiveEnvironment == OUHealth::EnvironmentKind::Clear, "clear env is recorded");
+
+    // Field fatigue is slower: need enough seconds to bank 1 whole point.
+    const float HpBeforeFatigue = Vitals.Hp;
+    Expect(OUHealth::ApplyPassiveEffects(Vitals, OUHealth::EnvironmentKind::FieldFatigue, 3.f, Message),
+        "field fatigue eventually applies");
+    Expect(Vitals.Hp < HpBeforeFatigue, "field fatigue reduces HP");
+    Expect(Vitals.State == OUHealth::Status::Impaired || Vitals.State == OUHealth::Status::Critical,
+        "chemical + passive load leaves explorer below Nominal");
 
     Expect(OUHealth::ApplyFieldKit(Vitals, false, Message), "field kit heals when impaired");
     Expect(Vitals.HealCount == 1, "heal count increments");
-    Expect(Vitals.Hp > 50.f, "field kit restores HP above impaired band");
+    Expect(Vitals.Hp > HpBeforeFatigue, "field kit restores readiness after hazard load");
 
     // Drain to downed.
     while (Vitals.State != OUHealth::Status::Downed)
@@ -717,6 +755,9 @@ void TestFieldVitals()
     Expect(Vitals.Hp <= 0.f, "downed HP is depleted");
     Expect(!OUHealth::ApplyHeal(Vitals, 10.f, Message), "heal refuses while downed");
     Expect(!OUHealth::ApplyDamage(Vitals, 5.f, OUHealth::HazardKind::Fall, Message), "damage refuses while already downed");
+    Expect(!OUHealth::ApplyChemicalExposure(Vitals, Message), "chemical refuses while downed");
+    Expect(!OUHealth::ApplyPassiveEffects(Vitals, OUHealth::EnvironmentKind::ChemicalZone, 1.f, Message),
+        "passive refuses while downed");
 
     Expect(OUHealth::RespawnFromDowned(Vitals, Message), "respawn recovers from downed");
     Expect(Vitals.RespawnCount == 1, "respawn count increments");
@@ -724,17 +765,22 @@ void TestFieldVitals()
     Expect(std::fabs(Vitals.Hp - OUHealth::DefaultMaxHp * OUHealth::RespawnHpFraction) < 0.01f,
         "respawn restores fraction of max HP");
     Expect(Message.find("Rescued") != std::string::npos, "respawn message mentions rescue");
+    Expect(Vitals.ActiveEnvironment == OUHealth::EnvironmentKind::Clear, "respawn clears active environment");
 
     Expect(OUHealth::ApplyFieldKit(Vitals, true, Message), "facility rest kit applies");
     Expect(Message.find("Established facility") != std::string::npos, "facility bonus is labeled");
     Expect(OUHealth::FormatStatusText(Vitals).find("FIELD VITALS") != std::string::npos, "status text has header");
+    Expect(OUHealth::FormatStatusText(Vitals).find("Chemical:") != std::string::npos, "status text tracks chemical hits");
+    Expect(OUHealth::FormatStatusText(Vitals).find("Passive:") != std::string::npos, "status text tracks passive ticks");
 
     OUInteract::SessionHints Hints;
     Hints.bVitalsImpaired = true;
     OUInteract::FocusTile Focus;
     Focus.bValid = true;
+    Focus.bChemicalHazard = true;
     const OUInteract::PromptFrame Impaired = OUInteract::BuildPrompt(Hints, Focus, nullptr);
     Expect(Impaired.Hints.find("Y field kit") != std::string::npos, "impaired vitals surface field-kit affordance");
+    Expect(Impaired.Focus.find("contaminant-candidate") != std::string::npos, "chemical focus is labeled");
 }
 
 void TestWorldTwinContact()

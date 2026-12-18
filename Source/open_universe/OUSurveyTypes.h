@@ -119,5 +119,11 @@ struct FOUVitalsSnapshot
     FString HudLine;
 
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Environment;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bDowned = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bHazardActive = false;
 };

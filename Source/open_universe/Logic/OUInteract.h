@@ -36,6 +36,8 @@ struct FocusTile
     bool bMeasured = false;
     bool bAnomaly = false;
     bool bHarness = false;
+    // Contaminant-candidate zone (simulation readiness, not chemistry).
+    bool bChemicalHazard = false;
 };
 
 struct FeedbackEvent

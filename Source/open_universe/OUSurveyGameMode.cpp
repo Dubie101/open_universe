@@ -102,6 +102,7 @@ void AOUSurveyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
         World->GetTimerManager().ClearTimer(ObserveTimer);
         World->GetTimerManager().ClearTimer(FeedbackTimer);
         World->GetTimerManager().ClearTimer(BuilderTimer);
+        World->GetTimerManager().ClearTimer(EnvironmentTimer);
     }
     Super::EndPlay(EndPlayReason);
 }
@@ -130,6 +131,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Measured tiles also record a coarse base-layer map; Iona may later propose a higher-quality scan detail overlay that does not delete the base. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -146,6 +148,7 @@ void AOUSurveyGameMode::StartPlay()
         World->GetTimerManager().SetTimer(SpeechTimer, this, &AOUSurveyGameMode::AdvanceSpeech, 5.5f, true);
         World->GetTimerManager().SetTimer(ObserveTimer, this, &AOUSurveyGameMode::ObserveCurrentTile, 0.6f, false);
         World->GetTimerManager().SetTimer(BuilderTimer, this, &AOUSurveyGameMode::TickBuilderAgent, 0.25f, true);
+        World->GetTimerManager().SetTimer(EnvironmentTimer, this, &AOUSurveyGameMode::TickEnvironmentEffects, 0.5f, true);
     }
 }
 
@@ -283,6 +286,32 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
             false);
     }
     MaybeApplyAnomalyExposure(X, Y, bAnomaly);
+    MaybeApplyChemicalExposure(X, Y);
+}
+
+void AOUSurveyGameMode::HandleHazardOutcome(const FString& Kind, const std::string& Message, bool bDowned)
+{
+    PushFeedback(
+        bDowned ? TEXT("Downed") : Kind,
+        Utf8ToFString(Message).Left(160),
+        false);
+    if (SessionState)
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), Kind == TEXT("Fall"));
+    }
+    if (bDowned)
+    {
+        std::string RescueMessage;
+        if (OUHealth::RespawnFromDowned(ExplorerVitals, RescueMessage))
+        {
+            PushFeedback(TEXT("Rescued"), Utf8ToFString(RescueMessage).Left(160), true);
+            if (SessionState)
+            {
+                EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(RescueMessage)), false);
+            }
+        }
+        RescueExplorerPawn(Explorer.Get());
+    }
 }
 
 void AOUSurveyGameMode::NotifyFallHazard(APawn* InExplorer)
@@ -295,27 +324,7 @@ void AOUSurveyGameMode::NotifyFallHazard(APawn* InExplorer)
         Message);
     if (bDamaged)
     {
-        const bool bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
-        PushFeedback(
-            bDowned ? TEXT("Downed") : TEXT("Fall"),
-            Utf8ToFString(Message).Left(160),
-            false);
-        if (SessionState)
-        {
-            EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), true);
-        }
-        if (bDowned)
-        {
-            std::string RescueMessage;
-            if (OUHealth::RespawnFromDowned(ExplorerVitals, RescueMessage))
-            {
-                PushFeedback(TEXT("Rescued"), Utf8ToFString(RescueMessage).Left(160), true);
-                if (SessionState)
-                {
-                    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(RescueMessage)), false);
-                }
-            }
-        }
+        HandleHazardOutcome(TEXT("Fall"), Message, ExplorerVitals.State == OUHealth::Status::Downed);
     }
     RescueExplorerPawn(InExplorer ? InExplorer : Explorer.Get());
 }
@@ -358,28 +367,60 @@ void AOUSurveyGameMode::MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool
         return;
     }
 
-    const bool bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
-    PushFeedback(
-        bDowned ? TEXT("Downed") : TEXT("Exposure"),
-        Utf8ToFString(Message).Left(160),
-        false);
-    if (SessionState)
+    HandleHazardOutcome(TEXT("Exposure"), Message, ExplorerVitals.State == OUHealth::Status::Downed);
+}
+
+void AOUSurveyGameMode::MaybeApplyChemicalExposure(int32 TileX, int32 TileY)
+{
+    if (!OUHealth::IsChemicalHazardTile(TileX, TileY))
     {
-        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), false);
+        return;
     }
-    if (bDowned)
+    if (bHasChemicalTile && LastChemicalTileX == TileX && LastChemicalTileY == TileY)
     {
-        std::string RescueMessage;
-        if (OUHealth::RespawnFromDowned(ExplorerVitals, RescueMessage))
-        {
-            PushFeedback(TEXT("Rescued"), Utf8ToFString(RescueMessage).Left(160), true);
-            if (SessionState)
-            {
-                EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(RescueMessage)), false);
-            }
-        }
-        RescueExplorerPawn(Explorer.Get());
+        return;
     }
+    bHasChemicalTile = true;
+    LastChemicalTileX = TileX;
+    LastChemicalTileY = TileY;
+
+    std::string Message;
+    if (!OUHealth::ApplyChemicalExposure(ExplorerVitals, Message))
+    {
+        return;
+    }
+
+    HandleHazardOutcome(TEXT("Chemical"), Message, ExplorerVitals.State == OUHealth::Status::Downed);
+}
+
+void AOUSurveyGameMode::TickEnvironmentEffects()
+{
+    if (ExplorerVitals.State == OUHealth::Status::Downed)
+    {
+        return;
+    }
+
+    const bool bOnGrid = bHasCurrentTile;
+    const bool bChemical = bOnGrid && OUHealth::IsChemicalHazardTile(CurrentTileX, CurrentTileY);
+    const bool bFacility = IsAtEstablishedFacilityTile();
+    const OUHealth::EnvironmentKind Environment =
+        OUHealth::ClassifyEnvironment(bChemical, bFacility, bOnGrid);
+
+    std::string Message;
+    constexpr float TickSeconds = 0.5f;
+    if (!OUHealth::ApplyPassiveEffects(ExplorerVitals, Environment, TickSeconds, Message))
+    {
+        return;
+    }
+    if (Message.empty())
+    {
+        return;
+    }
+
+    HandleHazardOutcome(
+        Environment == OUHealth::EnvironmentKind::ChemicalZone ? TEXT("Chemical") : TEXT("Fatigue"),
+        Message,
+        ExplorerVitals.State == OUHealth::Status::Downed);
 }
 
 bool AOUSurveyGameMode::IsAtEstablishedFacilityTile() const
@@ -1198,6 +1239,7 @@ void AOUSurveyGameMode::GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) co
                 Focus.bHarness = Record->ObservationData.bHarnessArtifact;
             }
         }
+        Focus.bChemicalHazard = OUHealth::IsChemicalHazardTile(CurrentTileX, CurrentTileY);
     }
 
     OUInteract::FeedbackEvent Feedback;
@@ -1275,7 +1317,9 @@ void AOUSurveyGameMode::GetVitalsSnapshot(FOUVitalsSnapshot& OutVitals) const
         : 0.f;
     OutVitals.Status = UTF8_TO_TCHAR(OUHealth::ToString(ExplorerVitals.State));
     OutVitals.HudLine = Utf8ToFString(OUHealth::FormatHudLine(ExplorerVitals));
+    OutVitals.Environment = UTF8_TO_TCHAR(OUHealth::ToString(ExplorerVitals.ActiveEnvironment));
     OutVitals.bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
+    OutVitals.bHazardActive = ExplorerVitals.ActiveEnvironment != OUHealth::EnvironmentKind::Clear;
 }
 
 FString AOUSurveyGameMode::GetVitalsStatusText() const
