@@ -312,6 +312,35 @@ void ApplyFieldKitCommand()
     UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
 }
 
+void ShowFlightCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowFlight needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetFlightStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(150, 190, 220), Text.Left(240));
+    }
+}
+
+void ToggleFlightCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ToggleFlight needs a running survey game."));
+        return;
+    }
+    Mode->ToggleSurveyCraftFromInput();
+    const FString Text = Mode->GetFlightStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -382,6 +411,14 @@ void RegisterSurveyConsole()
         TEXT("ou.ApplyFieldKit"),
         TEXT("Apply a field-kit heal (same as Y). Bonus when on an Established facility tile."),
         FConsoleCommandDelegate::CreateStatic(&ApplyFieldKitCommand));
+    static FAutoConsoleCommand ShowFlightConsoleCommand(
+        TEXT("ou.ShowFlight"),
+        TEXT("Print survey-craft flight status (mode / band / propellant). Transit labels, not orbital mechanics."),
+        FConsoleCommandDelegate::CreateStatic(&ShowFlightCommand));
+    static FAutoConsoleCommand ToggleFlightConsoleCommand(
+        TEXT("ou.ToggleFlight"),
+        TEXT("Board or disembark the survey craft (same as L). Thin flight slice, not a space sim."),
+        FConsoleCommandDelegate::CreateStatic(&ToggleFlightCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
@@ -399,6 +436,8 @@ void RegisterSurveyConsole()
     (void)LoadSessionConsoleCommand;
     (void)ShowVitalsConsoleCommand;
     (void)ApplyFieldKitConsoleCommand;
+    (void)ShowFlightConsoleCommand;
+    (void)ToggleFlightConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

@@ -93,6 +93,45 @@ void AOUSurveyHUD::DrawHUD()
     DrawRect(Fill, BarX, BarY, BarW * FMath::Clamp(Vitals.Fraction, 0.f, 1.f), BarH);
     DrawText(TEXT("Y field kit"), FLinearColor(0.7f, 0.72f, 0.64f), 330.f, VitalsY + 56.f, Small, 0.85f, false);
 
+    FOUFlightSnapshot Flight;
+    if (Mode)
+    {
+        Mode->GetFlightSnapshot(Flight);
+    }
+    else
+    {
+        Flight.HudLine = TEXT("FLIGHT unavailable");
+        Flight.Mode = TEXT("Docked");
+        Flight.Band = TEXT("Surface");
+    }
+    const float FlightY = VitalsY + 96.f;
+    DrawPanel(20.f, FlightY, 430.f, 92.f, Flight.bPiloting
+        ? FLinearColor(0.03f, 0.05f, 0.08f, 0.86f)
+        : FLinearColor(0.03f, 0.035f, 0.045f, 0.78f));
+    DrawText(TEXT("SURVEY FLIGHT"), FLinearColor(0.62f, 0.78f, 0.9f), 36.f, FlightY + 8.f, Small, 1.f, false);
+    DrawText(TEXT("transit labels, not orbital mech"), FLinearColor(0.55f, 0.6f, 0.66f), 168.f, FlightY + 8.f, Small, 1.f, false);
+    DrawText(Flight.HudLine, FLinearColor(0.9f, 0.92f, 0.94f), 36.f, FlightY + 28.f, Small, 1.f, false);
+    const FString FlightHint = Flight.bPiloting
+        ? TEXT("WASD thrust  Space/Ctrl vertical  Shift boost  L disembark near surface")
+        : TEXT("L board craft near pad");
+    DrawText(FlightHint, FLinearColor(0.62f, 0.68f, 0.74f), 36.f, FlightY + 46.f, Small, 0.85f, false);
+    const float PropX = 36.f;
+    const float PropY = FlightY + 68.f;
+    const float PropW = 280.f;
+    const float PropH = 10.f;
+    DrawRect(FLinearColor(0.1f, 0.12f, 0.14f, 0.95f), PropX, PropY, PropW, PropH);
+    FLinearColor PropFill(0.28f, 0.55f, 0.72f, 0.95f);
+    if (Flight.PropellantFraction <= 0.2f)
+    {
+        PropFill = FLinearColor(0.72f, 0.36f, 0.22f, 0.95f);
+    }
+    else if (Flight.bBoosting)
+    {
+        PropFill = FLinearColor(0.55f, 0.72f, 0.9f, 0.95f);
+    }
+    DrawRect(PropFill, PropX, PropY, PropW * FMath::Clamp(Flight.PropellantFraction, 0.f, 1.f), PropH);
+    DrawText(TEXT("PROP"), FLinearColor(0.7f, 0.76f, 0.82f), 330.f, FlightY + 64.f, Small, 0.85f, false);
+
     FOUInteractionPrompt Prompt;
     if (Mode)
     {
@@ -128,7 +167,10 @@ void AOUSurveyHUD::DrawHUD()
     else
     {
         DrawWrapped(Small, Prompt.Hints, 36.f, InteractY + 94.f, Width - 72.f, FLinearColor(0.74f, 0.75f, 0.66f), 0.9f, 1);
-        DrawText(TEXT("WASD move   Mouse look   Shift fly   Space up   Ctrl down"), FLinearColor(0.58f, 0.6f, 0.54f), 36.f, InteractY + 112.f, Small, 0.85f, false);
+        const FString MoveHint = (Mode && Mode->IsPilotingSurveyCraft())
+            ? TEXT("WASD thrust   Mouse look   Shift boost   Space up   Ctrl down   L disembark")
+            : TEXT("WASD move   Mouse look   Shift fly   Space up   Ctrl down   L craft");
+        DrawText(MoveHint, FLinearColor(0.58f, 0.6f, 0.54f), 36.f, InteractY + 112.f, Small, 0.85f, false);
     }
 
     if (Prompt.bHasFeedback)

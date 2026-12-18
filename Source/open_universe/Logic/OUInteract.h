@@ -61,6 +61,9 @@ struct SessionHints
     bool bCatalogDirty = false;
     // Field vitals below full readiness — suggest Y field kit (simulation, not medical).
     bool bVitalsImpaired = false;
+    // Survey-craft boarding / piloting affordances (thin flight slice, not a space sim).
+    bool bNearSurveyCraft = false;
+    bool bPilotingCraft = false;
 };
 
 struct PromptFrame

@@ -140,6 +140,14 @@ PromptFrame BuildPrompt(
     {
         Frame.Primary = "Authorization is open and awaiting execution feedback. Hold position.";
     }
+    else if (Hints.bPilotingCraft)
+    {
+        Frame.Primary = "Piloting the survey craft. Climb into transit / survey-orbit bands for an aerial pass, then descend near the surface and press L to disembark. Bands are labels, not orbital mechanics.";
+    }
+    else if (Hints.bNearSurveyCraft)
+    {
+        Frame.Primary = "Survey craft is nearby. Press L to board for a thin aerial / transit pass over the field.";
+    }
     else if (!Focus.bValid)
     {
         Frame.Primary = "Return to the surveyed grid to keep recording samples.";
@@ -161,7 +169,7 @@ PromptFrame BuildPrompt(
     }
     else
     {
-        Frame.Primary = "No proposal waiting. Ask Iona, open PartBuilder (B), dispatch a builder (H), or keep walking the grid.";
+        Frame.Primary = "No proposal waiting. Ask Iona, open PartBuilder (B), dispatch a builder (H), board the craft (L), or keep walking the grid.";
     }
 
     AppendAffordance(Frame.Affordances, "F", "ask Iona", true);
@@ -172,6 +180,18 @@ PromptFrame BuildPrompt(
     if (Hints.bVitalsImpaired)
     {
         AppendAffordance(Frame.Affordances, "Y", "field kit", true);
+    }
+    if (Hints.bPilotingCraft)
+    {
+        AppendAffordance(Frame.Affordances, "L", "disembark craft", true);
+    }
+    else if (Hints.bNearSurveyCraft)
+    {
+        AppendAffordance(Frame.Affordances, "L", "board craft", true);
+    }
+    else
+    {
+        AppendAffordance(Frame.Affordances, "L", "survey craft", false);
     }
     AppendAffordance(Frame.Affordances, "B", "PartBuilder", true);
     AppendAffordance(Frame.Affordances, "H", "dispatch builder", true);

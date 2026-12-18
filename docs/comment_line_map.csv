@@ -112,6 +112,20 @@ Source/open_universe/Logic/OUExperiment.h,29,Empty means no prior method capabil
 Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the survey campaign. Not a tech tree.
 Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
 Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
+Source/open_universe/Logic/OUFlight.cpp,22,namespace
+Source/open_universe/Logic/OUFlight.cpp,288,namespace OUFlight
+Source/open_universe/Logic/OUFlight.h,3,Portable survey-craft flight state for a thin spaceflight slice.
+Source/open_universe/Logic/OUFlight.h,4,Modes are altitude-band labels for field-survey transit (ascent / transit /
+Source/open_universe/Logic/OUFlight.h,5,"survey-orbit skim), not orbital mechanics. Propellant is a playable budget,"
+Source/open_universe/Logic/OUFlight.h,6,not chemistry. Unreal-free so tools/test_survey_session.cpp exercises the same
+Source/open_universe/Logic/OUFlight.h,7,rules. This is not a space sim and not a physical experiment.
+Source/open_universe/Logic/OUFlight.h,66,"Apply one simulation tick. ThrustInput in [0,1]; VerticalVelocity for ascent/descent labeling."
+Source/open_universe/Logic/OUFlight.h,67,Returns true when mode/band/propellant changed enough to warrant a short HUD note.
+Source/open_universe/Logic/OUFlight.h,77,Board the survey craft from the field. Returns false if already piloting.
+Source/open_universe/Logic/OUFlight.h,80,Disembark when near the surface band. Returns false if too high or not piloting.
+Source/open_universe/Logic/OUFlight.h,83,Compact single-line for HUD / console.
+Source/open_universe/Logic/OUFlight.h,86,Multi-line flight panel for SESSION / ou.ShowFlight.
+Source/open_universe/Logic/OUFlight.h,91,namespace OUFlight
 Source/open_universe/Logic/OUHealth.cpp,49,namespace
 Source/open_universe/Logic/OUHealth.cpp,134,"Procedural/scripted 3×3: basin (0,1) and low-relief (0,2)."
 Source/open_universe/Logic/OUHealth.cpp,261,Still record last event without forcing HUD spam every sub-second tick.
@@ -144,16 +158,17 @@ Source/open_universe/Logic/OUHealth.h,112,Compact single-line for HUD / console.
 Source/open_universe/Logic/OUHealth.h,115,Multi-line vitals panel for SESSION / ou.ShowVitals.
 Source/open_universe/Logic/OUHealth.h,120,namespace OUHealth
 Source/open_universe/Logic/OUInteract.cpp,72,namespace
-Source/open_universe/Logic/OUInteract.cpp,216,namespace OUInteract
+Source/open_universe/Logic/OUInteract.cpp,236,namespace OUInteract
 Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
 Source/open_universe/Logic/OUInteract.h,4,"Builds context-sensitive affordances (authorize/deny, ask, journal, save) from"
 Source/open_universe/Logic/OUInteract.h,5,session hints and the tile underfoot. Unreal-free so the same text is tested
 Source/open_universe/Logic/OUInteract.h,6,"without the engine. This is player UX guidance, not a score and not authority."
 Source/open_universe/Logic/OUInteract.h,39,"Contaminant-candidate zone (simulation readiness, not chemistry)."
 Source/open_universe/Logic/OUInteract.h,62,"Field vitals below full readiness — suggest Y field kit (simulation, not medical)."
-Source/open_universe/Logic/OUInteract.h,79,Build a single HUD/console interaction frame from session state + underfoot tile.
-Source/open_universe/Logic/OUInteract.h,85,Compact multi-line text for console / portable tests.
-Source/open_universe/Logic/OUInteract.h,90,namespace OUInteract
+Source/open_universe/Logic/OUInteract.h,64,"Survey-craft boarding / piloting affordances (thin flight slice, not a space sim)."
+Source/open_universe/Logic/OUInteract.h,82,Build a single HUD/console interaction frame from session state + underfoot tile.
+Source/open_universe/Logic/OUInteract.h,88,Compact multi-line text for console / portable tests.
+Source/open_universe/Logic/OUInteract.h,93,namespace OUInteract
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -252,22 +267,26 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,404,namespace OUSurveyConsolePrivate
-Source/open_universe/OUSurveyGameMode.cpp,59,namespace
-Source/open_universe/OUSurveyGameMode.cpp,741,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.h,35,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
-Source/open_universe/OUSurveyGameMode.h,39,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
-Source/open_universe/OUSurveyGameMode.h,64,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,68,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,72,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,79,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,98,* Toggle the AI builder status panel (K).
-Source/open_universe/OUSurveyGameMode.h,102,* Spawn/dispatch an AI builder pawn to the current tile (H).
-Source/open_universe/OUSurveyGameMode.h,121,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,125,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,159,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyConsole.cpp,443,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
+Source/open_universe/OUSurveyGameMode.cpp,62,namespace
+Source/open_universe/OUSurveyGameMode.cpp,927,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.h,37,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
+Source/open_universe/OUSurveyGameMode.h,41,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
+Source/open_universe/OUSurveyGameMode.h,45,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
+Source/open_universe/OUSurveyGameMode.h,49,* Craft pawn reports motion each tick while spawned.
+Source/open_universe/OUSurveyGameMode.h,74,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,78,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,82,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,89,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,108,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,112,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,131,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,135,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,169,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
+Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"
