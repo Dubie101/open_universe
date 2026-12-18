@@ -196,6 +196,18 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not a multithreaded runtime, not UE task-graph integration, not a physical experiment.
 
+## Phase 7e — Higher-fidelity field models (STEP 5)
+
+**Implemented (slice)**
+
+- Portable `OUFieldModel`: inspectable sampling/atmosphere/soft-ground knobs.
+- Aerial survey modes (ReconSkim / DetailGrid / OrbitStack) + pass bonus into sampling Evaluate.
+- SESSION FIELD HUD line; `ou.ShowSampling` includes param table.
+
+**Not claimed**
+
+- Not weather/soil science, not validated sensors, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

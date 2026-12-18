@@ -8,6 +8,7 @@
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
+#include "Logic/OUFieldModel.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -307,6 +308,8 @@ protected:
     int32 NextStreamPlanIndex = 0;
     int32 DeferredMeshJobs = 0;
     FString LastMeshBudgetNote;
+    OUFieldModel::Snapshot FieldSnap;
+    bool bHasFieldSnap = false;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
     OUFlight::CraftState FlightState = OUFlight::MakeDefault();
     OUSampling::Quality LastSampleQuality;

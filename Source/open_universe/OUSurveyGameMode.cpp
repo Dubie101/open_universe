@@ -8,6 +8,7 @@
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
+#include "Logic/OUFieldModel.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
@@ -142,7 +143,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–4 portable sim core — fixed-timestep scheduler, twin contact keyed to sim fingerprints, spatial interest LOD, and Independent lane batches (env/builder/stream/mesh) with GameThread serial for authorize/audit/twin. Parallel width models soft-budget waves; not a multithreaded runtime. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–5 portable sim core — fixed-timestep scheduler, twin fingerprints, spatial interest LOD, Independent lane batches, and inspectable field models (sampling/atmosphere/soft-ground knobs + multi-pass aerial survey modes keyed to sim time and craft band). Procedural fixtures only. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -593,7 +594,18 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
     OULogic::Observation Obs = OUSurveyBridge::BuildObservationFromTiles(Elevation, bHasSatellite ? &Satellite : nullptr, bCalibration);
 
     // Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+    // STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
     const OULogic::TileRecord* Prior = SessionState->Session.FindTile(X, Y, 0);
+    const float SimTime = static_cast<float>(SimEngine.GetTelemetry().SimTimeSeconds);
+    FieldSnap = OUFieldModel::BuildSnapshot(
+        X,
+        Y,
+        FlightState.bPiloting,
+        FlightState.bPiloting ? FlightState.AltitudeMeters : 0.f,
+        FlightState.AltitudeBand,
+        SimTime);
+    bHasFieldSnap = true;
+
     OUSampling::Context SampleCtx;
     SampleCtx.PlatformKind = OUSampling::ClassifyPlatform(FlightState.bPiloting, FlightState.AltitudeMeters);
     SampleCtx.AltitudeMeters = FlightState.bPiloting ? FlightState.AltitudeMeters : 0.f;
@@ -603,7 +615,8 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
     SampleCtx.bHasDetailLayer = OUScanLayers::HasDetail(SessionState->Session.ScanLayerRecords, X, Y, 0);
     SampleCtx.TileX = X;
     SampleCtx.TileY = Y;
-    SampleCtx.SessionSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    SampleCtx.SessionSeconds = SimTime;
+    OUFieldModel::EnrichSamplingContext(SampleCtx, FieldSnap);
     const OUSampling::Quality SampleQuality = OUSampling::Evaluate(SampleCtx);
     LastSampleQuality = SampleQuality;
     bHasSampleQuality = true;
@@ -1873,6 +1886,11 @@ FString AOUSurveyGameMode::GetStatusText() const
         Status += TEXT("\n");
         Status += Utf8ToFString(OUInterest::FormatHudLine(InterestSnap));
     }
+    if (bHasFieldSnap)
+    {
+        Status += TEXT("\n");
+        Status += Utf8ToFString(OUFieldModel::FormatHudLine(FieldSnap));
+    }
     if (!LastMeshBudgetNote.IsEmpty())
     {
         Status += TEXT("\n");
@@ -1959,11 +1977,21 @@ void AOUSurveyGameMode::GetSamplingSnapshot(FOUSamplingSnapshot& OutSampling) co
 
 FString AOUSurveyGameMode::GetSamplingStatusText() const
 {
+    FString Text;
     if (!bHasSampleQuality)
     {
-        return TEXT("SURVEY SAMPLING\nNo tile sampled yet.\n") + Utf8ToFString(OUSampling::ClaimLimit());
+        Text = TEXT("SURVEY SAMPLING\nNo tile sampled yet.\n") + Utf8ToFString(OUSampling::ClaimLimit());
     }
-    return Utf8ToFString(OUSampling::FormatStatusText(LastSampleQuality));
+    else
+    {
+        Text = Utf8ToFString(OUSampling::FormatStatusText(LastSampleQuality));
+    }
+    if (bHasFieldSnap)
+    {
+        Text += TEXT("\n");
+        Text += Utf8ToFString(OUFieldModel::FormatStatusText(FieldSnap));
+    }
+    return Text;
 }
 
 void AOUSurveyGameMode::GetSimSnapshot(FOUSimSnapshot& OutSim) const

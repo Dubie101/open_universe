@@ -7,6 +7,7 @@
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
 #include "Logic/OUSimBatch.h"
+#include "Logic/OUFieldModel.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1125,6 +1126,66 @@ void TestSimBatches()
     Expect(Engine.FormatBatchStatusText().find("SIM BATCHES") != std::string::npos, "batch status text");
 }
 
+void TestFieldModels()
+{
+    const auto Fixtures = OUFieldModel::DefaultFixtures();
+    Expect(Fixtures.size() >= 5, "default field fixtures present");
+
+    const OUFieldModel::Snapshot Soft = OUFieldModel::BuildSnapshot(
+        0, 1, false, 0.f, OUFlight::Band::Surface, 10.f);
+    Expect(Soft.SoftGround.bContaminantCandidate, "basin tile is soft-ground fixture");
+    Expect(Soft.SoftGround.SettleMeters > 0.f, "soft settle meters > 0");
+    Expect(Soft.SurveyMode == OUFieldModel::AerialSurveyMode::None, "ground has no aerial mode");
+
+    const OUFieldModel::Snapshot Orbit = OUFieldModel::BuildSnapshot(
+        1, 1, true, 1500.f, OUFlight::Band::SurveyOrbit, 65.f);
+    Expect(Orbit.SurveyMode == OUFieldModel::AerialSurveyMode::OrbitStack, "orbit band → OrbitStack");
+    Expect(Orbit.EffectivePassBonus >= 2, "orbit stacks pass bonus");
+    Expect(Orbit.Atmosphere.DensityRatio < 1.f, "altitude lowers density label");
+    Expect(OUFieldModel::FormatParamsTable(Orbit).find("sampling.groundNoise=") != std::string::npos,
+           "params table lists sampling knobs");
+    Expect(OUFieldModel::FormatHudLine(Orbit).find("FIELD") != std::string::npos, "hud names FIELD");
+    Expect(OUFieldModel::ClaimLimit().find("not a physical experiment") != std::string::npos, "field claim limit");
+
+    OUSampling::Context Ctx;
+    Ctx.PlatformKind = OUSampling::Platform::AerialSkim;
+    Ctx.AltitudeMeters = 1500.f;
+    Ctx.PriorPassCount = 0;
+    Ctx.TileX = 1;
+    Ctx.TileY = 1;
+    Ctx.SessionSeconds = 65.f;
+    OUFieldModel::EnrichSamplingContext(Ctx, Orbit);
+    Expect(Ctx.PriorPassCount == 0, "enrich leaves PriorPassCount for persistence");
+    Expect(Ctx.AerialPassBonus == Orbit.EffectivePassBonus, "enrich sets one-shot AerialPassBonus");
+    Expect(Ctx.bHasDetailLayer, "orbit/detail modes mark detail layer");
+    const OUSampling::Quality Q = OUSampling::Evaluate(Ctx);
+    Expect(Q.PassCount == 1, "evaluate PassCount is visit count only");
+
+    // Soft settle in FIELD params matches twin SoftGroundSettleForTile.
+    Expect(std::fabs(Soft.SoftGround.SettleMeters - OUSampling::SoftGroundSettleForTile(0, 1)) < 0.001f,
+           "field soft settle matches SoftGroundSettleForTile");
+    const OUFieldModel::Snapshot SoftLow = OUFieldModel::BuildSnapshot(
+        0, 2, false, 0.f, OUFlight::Band::Surface, 10.f);
+    Expect(std::fabs(SoftLow.SoftGround.SettleMeters - OUSampling::SoftGroundSettleForTile(0, 2)) < 0.001f,
+           "low-relief soft settle matches twin");
+
+    // Surface band can label ReconSkim, but GroundWalk (<50 m) must not get aerial pass credit.
+    const OUFieldModel::Snapshot Hover = OUFieldModel::BuildSnapshot(
+        1, 1, true, 20.f, OUFlight::Band::Surface, 65.f);
+    Expect(Hover.SurveyMode == OUFieldModel::AerialSurveyMode::ReconSkim, "surface piloting labels ReconSkim");
+    Expect(Hover.EffectivePassBonus >= 1, "recon skim still reports pass bonus in FIELD");
+    OUSampling::Context HoverCtx;
+    HoverCtx.PlatformKind = OUSampling::ClassifyPlatform(true, 20.f);
+    Expect(HoverCtx.PlatformKind == OUSampling::Platform::GroundWalk, "hover below 50 m is GroundWalk");
+    HoverCtx.PriorPassCount = 0;
+    HoverCtx.AltitudeMeters = 20.f;
+    HoverCtx.TileX = 1;
+    HoverCtx.TileY = 1;
+    HoverCtx.SessionSeconds = 65.f;
+    OUFieldModel::EnrichSamplingContext(HoverCtx, Hover);
+    Expect(HoverCtx.AerialPassBonus == 0, "GroundWalk does not receive AerialPassBonus");
+}
+
 void TestSpatialInterest()
 {
     const OUInterest::Focus Focus = OUInterest::MakeFocus(1, 1, true);
@@ -1255,6 +1316,7 @@ int RunUnitTests()
     TestSimCore();
     TestSimBatches();
     TestTwinSimIntegration();
+    TestFieldModels();
     TestSpatialInterest();
     TestWorldTwinContact();
     TestScriptedDemo();

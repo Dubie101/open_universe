@@ -66,9 +66,17 @@ Play/check: SESSION twin hud line; probe label after settle; `python3 tools/chec
 
 ## STEP 5 — Higher-fidelity field models (labeled)
 
-- Extend sampling / atmosphere / soft-ground with inspectable parameters and harness fixtures.
-- Still procedural unless real ingest lands; keep claim limits visible.
-- Multi-pass aerial survey modes keyed to sim time and craft band.
+**Status: implemented (slice)**
+
+| Capability | What it does |
+|---|---|
+| `OUFieldModel` | Inspectable sampling / atmosphere / soft-ground parameter tables |
+| Aerial survey modes | ReconSkim / DetailGrid / OrbitStack keyed to craft band + sim time |
+| Pass bonus | Multi-pass credit folded into `OUSampling::Context` before Evaluate |
+| HUD / console | FIELD line; `ou.ShowSampling` appends field-model status + params |
+| Fixtures | Portable `DefaultFixtures()` for harness coverage |
+
+**Not claimed:** weather science, soil science, validated sensors, finished product, physical experiment.
 
 ## STEP 6 — Playable presentation + packaging
 
