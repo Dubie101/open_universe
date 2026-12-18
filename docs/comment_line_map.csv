@@ -276,6 +276,28 @@ Source/open_universe/Logic/OUSessionPersist.h,3,"Portable session catalog persis
 Source/open_universe/Logic/OUSessionPersist.h,4,JSON text only — Unreal-free so rules tests can round-trip without the engine.
 Source/open_universe/Logic/OUSessionPersist.h,5,A saved catalog is a survey twin record. It is not a cooked asset pack or a physical experiment.
 Source/open_universe/Logic/OUSessionPersist.h,62,namespace OUSessionPersist
+Source/open_universe/Logic/OUSimCore.cpp,24,namespace
+Source/open_universe/Logic/OUSimCore.cpp,44,SplitMix64-style mix: stable across platforms for identical inputs.
+Source/open_universe/Logic/OUSimCore.cpp,175,Spill remaining accumulator so the next pump can catch up gradually.
+Source/open_universe/Logic/OUSimCore.cpp,176,Cap spill to one max-substeps window to avoid unbounded debt after a stall.
+Source/open_universe/Logic/OUSimCore.cpp,240,"Schedule fingerprint is cadence-based (eligible systems), not wall-clock skips."
+Source/open_universe/Logic/OUSimCore.cpp,341,namespace OUSimCore
+Source/open_universe/Logic/OUSimCore.h,3,Portable fixed-timestep simulation core (STEP 1 of the advanced sim engine).
+Source/open_universe/Logic/OUSimCore.h,4,"Unifies cadence, soft frame budgets, deterministic step indexing, and a"
+Source/open_universe/Logic/OUSimCore.h,5,fingerprint for inspectable replay. Unreal-free so tools/test_survey_session.cpp
+Source/open_universe/Logic/OUSimCore.h,6,exercises the same scheduler the game mode pumps.
+Source/open_universe/Logic/OUSimCore.h,7,"This is an optimized sim scheduler — not a finished simulation game,"
+Source/open_universe/Logic/OUSimCore.h,8,"not validated multi-physics, and not a physical experiment."
+Source/open_universe/Logic/OUSimCore.h,19,Soft budget for Background systems only (Critical/High always run).
+Source/open_universe/Logic/OUSimCore.h,47,Run every N fixed steps (1 = every step). Cadence is the primary LOD lever.
+Source/open_universe/Logic/OUSimCore.h,49,"When true, the system may be skipped if the soft budget is already spent."
+Source/open_universe/Logic/OUSimCore.h,84,"When > 0, budget accounting charges this fixed cost per system run instead of"
+Source/open_universe/Logic/OUSimCore.h,85,wall-clock time. Keeps tests and replay fingerprints machine-independent.
+Source/open_universe/Logic/OUSimCore.h,89,"Deterministic mix for step fingerprints (inspectable, not a crypto claim)."
+Source/open_universe/Logic/OUSimCore.h,102,Registers a subsystem. Ids must be unique. Returns false on duplicate/invalid.
+Source/open_universe/Logic/OUSimCore.h,107,Pump wall/render delta into zero-or-more fixed steps. Returns substeps executed.
+Source/open_universe/Logic/OUSimCore.h,110,Advance exactly Count fixed steps (tests / deterministic replay).
+Source/open_universe/Logic/OUSimCore.h,140,namespace OUSimCore
 Source/open_universe/Logic/OUWorldTwin.cpp,38,namespace
 Source/open_universe/Logic/OUWorldTwin.cpp,164,Simulated contact places the probe center above the lifted mesh by the probe radius.
 Source/open_universe/Logic/OUWorldTwin.cpp,165,Soft-ground settle lowers contact Z as a labeled twin adjustment (not soil science).
@@ -295,28 +317,35 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,464,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyConsole.cpp,485,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
-Source/open_universe/OUSurveyGameMode.cpp,64,namespace
-Source/open_universe/OUSurveyGameMode.cpp,278,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
-Source/open_universe/OUSurveyGameMode.cpp,964,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.h,38,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
-Source/open_universe/OUSurveyGameMode.h,42,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
-Source/open_universe/OUSurveyGameMode.h,46,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
-Source/open_universe/OUSurveyGameMode.h,50,* Craft pawn reports motion each tick while spawned.
-Source/open_universe/OUSurveyGameMode.h,75,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,79,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,83,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,90,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,109,* Toggle the AI builder status panel (K).
-Source/open_universe/OUSurveyGameMode.h,113,* Spawn/dispatch an AI builder pawn to the current tile (H).
-Source/open_universe/OUSurveyGameMode.h,132,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,136,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,170,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyGameMode.cpp,65,namespace
+Source/open_universe/OUSurveyGameMode.cpp,173,"""OU"""
+Source/open_universe/OUSurveyGameMode.cpp,178,0.5 s env cadence at 60 Hz fixed step → every 30 steps.
+Source/open_universe/OUSurveyGameMode.cpp,186,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
+Source/open_universe/OUSurveyGameMode.cpp,342,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+Source/open_universe/OUSurveyGameMode.cpp,697,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1029,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.h,40,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
+Source/open_universe/OUSurveyGameMode.h,44,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
+Source/open_universe/OUSurveyGameMode.h,48,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
+Source/open_universe/OUSurveyGameMode.h,52,* Craft pawn reports motion each tick while spawned.
+Source/open_universe/OUSurveyGameMode.h,77,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,81,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,85,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,92,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,111,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,115,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,134,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,138,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,172,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyHUD.cpp,177,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
+Source/open_universe/OUSurveyHUD.cpp,178,SESSION status + ou.ShowSim still expose telemetry).
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
 Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."
+Source/open_universe/OUSurveyTypes.h,207,"* Portable sim-core telemetry for HUD / console (scheduler, not a finished sim game)."
 Source/open_universe/OUSurveyWorld.cpp,53,namespace
 Source/open_universe/OUSurveyWorld.cpp,95,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,100,"survey/satellite"");"

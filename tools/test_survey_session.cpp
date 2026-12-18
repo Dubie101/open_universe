@@ -3,6 +3,7 @@
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUSampling.h"
+#include "Logic/OUSimCore.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -916,6 +917,102 @@ void TestSurveySampling()
     Expect(Tile->ObservationData.PlatformLabel == "GroundWalk", "observation keeps platform label");
 }
 
+struct SimCounters
+{
+    int CriticalRuns = 0;
+    int BackgroundRuns = 0;
+    int LastCriticalStep = -1;
+};
+
+void SimCriticalTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    SimCounters* Counters = static_cast<SimCounters*>(UserData);
+    ++Counters->CriticalRuns;
+    Counters->LastCriticalStep = static_cast<int>(Ctx.StepIndex);
+}
+
+void SimBackgroundTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    SimCounters* Counters = static_cast<SimCounters*>(UserData);
+    ++Counters->BackgroundRuns;
+}
+
+void TestSimCore()
+{
+    // Cadence + fingerprint path: generous budget, no wall-clock dependency.
+    OUSimCore::Config Cfg;
+    Cfg.FixedDtSeconds = 0.1f;
+    Cfg.MaxSubstepsPerPump = 4;
+    Cfg.SoftBudgetMicros = 1.0e9;
+    Cfg.FakeSystemCostMicros = 0.0;
+    Cfg.Seed = 42;
+
+    OUSimCore::Engine EngineA(Cfg);
+    OUSimCore::Engine EngineB(Cfg);
+    SimCounters CountersA;
+    SimCounters CountersB;
+
+    OUSimCore::SystemDesc Critical;
+    Critical.Id = "test.critical";
+    Critical.PriorityBand = OUSimCore::Priority::Critical;
+    Critical.PeriodSteps = 1;
+    Critical.bRespectBudget = false;
+
+    OUSimCore::SystemDesc Background;
+    Background.Id = "test.background";
+    Background.PriorityBand = OUSimCore::Priority::Background;
+    Background.PeriodSteps = 2;
+    Background.bRespectBudget = true;
+
+    Expect(EngineA.Register(Critical, &SimCriticalTick, &CountersA), "register critical A");
+    Expect(EngineA.Register(Background, &SimBackgroundTick, &CountersA), "register background A");
+    Expect(!EngineA.Register(Critical, &SimCriticalTick, &CountersA), "duplicate id rejected");
+    Expect(EngineB.Register(Critical, &SimCriticalTick, &CountersB), "register critical B");
+    Expect(EngineB.Register(Background, &SimBackgroundTick, &CountersB), "register background B");
+
+    EngineA.Step(4);
+    EngineB.Step(4);
+    Expect(CountersA.CriticalRuns == 4, "critical runs every step");
+    Expect(CountersA.BackgroundRuns == 2, "background period=2 runs on steps 2 and 4");
+    Expect(CountersB.BackgroundRuns == 2, "engine B matches cadence");
+    Expect(EngineA.GetTelemetry().StepIndex == 4, "step index advances");
+    Expect(std::fabs(EngineA.GetTelemetry().SimTimeSeconds - 0.4) < 1e-6, "sim time is step*dt");
+    Expect(EngineA.GetTelemetry().Fingerprint == EngineB.GetTelemetry().Fingerprint, "identical schedules share fingerprint");
+    Expect(EngineA.FormatHudLine().find("SIM step") != std::string::npos, "hud line names SIM");
+    Expect(EngineA.FormatStatusText().find("not a finished simulation game") != std::string::npos, "status keeps claim limit");
+    Expect(OUSimCore::ClaimLimit().find("not a physical experiment") != std::string::npos, "claim limit is bounded");
+
+    // Pump with large dt should clamp substeps.
+    OUSimCore::Engine PumpEngine(Cfg);
+    SimCounters PumpCounters;
+    Expect(PumpEngine.Register(Critical, &SimCriticalTick, &PumpCounters), "register pump critical");
+    const int Substeps = PumpEngine.Pump(1.0f); // 10 steps of debt, clamp to 4
+    Expect(Substeps == 4, "pump clamps to MaxSubstepsPerPump");
+    Expect(PumpCounters.CriticalRuns == 4, "clamped pump still runs critical");
+    Expect(PumpEngine.GetTelemetry().ClampedSubsteps >= 1, "clamp is recorded");
+
+    // Deterministic budget skip via FakeSystemCostMicros (no wall clock).
+    OUSimCore::Config BudgetCfg = Cfg;
+    BudgetCfg.SoftBudgetMicros = 5.0;
+    BudgetCfg.FakeSystemCostMicros = 10.0; // critical spends 10 → over budget; background skips
+    OUSimCore::Engine BudgetEngine(BudgetCfg);
+    SimCounters BudgetCounters;
+    Expect(BudgetEngine.Register(Critical, &SimCriticalTick, &BudgetCounters), "register budget critical");
+    Expect(BudgetEngine.Register(Background, &SimBackgroundTick, &BudgetCounters), "register budget background");
+    BudgetEngine.Step(4);
+    Expect(BudgetCounters.CriticalRuns == 4, "budget path still runs critical");
+    Expect(BudgetCounters.BackgroundRuns == 0, "budget-aware background is skipped deterministically");
+    Expect(BudgetEngine.GetTelemetry().SystemsSkippedBudget >= 2, "budget skips are counted");
+    Expect(BudgetEngine.GetTelemetry().BudgetOverruns >= 1, "budget overrun is recorded");
+    // Fingerprint stays cadence-based even when budget skips execution.
+    Expect(BudgetEngine.GetTelemetry().Fingerprint == EngineA.GetTelemetry().Fingerprint,
+           "budget skips do not change schedule fingerprint");
+
+    const auto Stats = EngineA.GetSystemStats();
+    Expect(Stats.size() == 2, "system stats lists both registrations");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -971,6 +1068,7 @@ int RunUnitTests()
     TestFieldVitals();
     TestSurveyFlight();
     TestSurveySampling();
+    TestSimCore();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

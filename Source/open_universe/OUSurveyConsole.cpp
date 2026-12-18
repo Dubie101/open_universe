@@ -357,6 +357,22 @@ void ShowSamplingCommand()
     }
 }
 
+void ShowSimCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowSim needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetSimStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(150, 190, 210), Text.Left(240));
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -439,6 +455,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowSampling"),
         TEXT("Print survey sampling fidelity (platform / weather / uncertainty). Labeled model, not a validated sensor."),
         FConsoleCommandDelegate::CreateStatic(&ShowSamplingCommand));
+    static FAutoConsoleCommand ShowSimConsoleCommand(
+        TEXT("ou.ShowSim"),
+        TEXT("Print portable sim-core status (fixed step / cadence / fingerprint). STEP 1 scheduler, not a finished sim game."),
+        FConsoleCommandDelegate::CreateStatic(&ShowSimCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
@@ -459,6 +479,7 @@ void RegisterSurveyConsole()
     (void)ShowFlightConsoleCommand;
     (void)ToggleFlightConsoleCommand;
     (void)ShowSamplingConsoleCommand;
+    (void)ShowSimConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

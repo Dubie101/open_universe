@@ -5,6 +5,7 @@
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUSampling.h"
+#include "Logic/OUSimCore.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -25,6 +26,7 @@ public:
 
     virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     virtual void StartPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void BeginDestroy() override;
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
@@ -195,6 +197,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetSamplingStatusText() const;
 
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetSimSnapshot(FOUSimSnapshot& OutSim) const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetSimStatusText() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsPilotingSurveyCraft() const;
 
@@ -218,9 +226,13 @@ protected:
     void PushFeedback(const FString& Kind, const FString& Text, bool bPositive);
     void ClearFeedback();
     void EnsureBuilderPawn();
+    void EnsureSimCore();
     void TickBuilderAgent();
     void TickEnvironmentEffects();
     void SyncBuilderPawnVisual();
+
+    static void SimEnvThunk(void* UserData, const OUSimCore::StepContext& Ctx);
+    static void SimBuilderThunk(void* UserData, const OUSimCore::StepContext& Ctx);
     void MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool bAnomaly);
     void MaybeApplyChemicalExposure(int32 TileX, int32 TileY);
     void HandleHazardOutcome(const FString& Kind, const std::string& Message, bool bDowned);
@@ -268,10 +280,10 @@ protected:
     FTimerHandle SpeechTimer;
     FTimerHandle ObserveTimer;
     FTimerHandle FeedbackTimer;
-    FTimerHandle BuilderTimer;
-    FTimerHandle EnvironmentTimer;
 
     FOUSurveySessionState* SessionState = nullptr;
+    OUSimCore::Engine SimEngine;
+    bool bSimCoreReady = false;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
     OUFlight::CraftState FlightState = OUFlight::MakeDefault();
     OUSampling::Quality LastSampleQuality;

@@ -203,3 +203,34 @@ struct FOUSamplingSnapshot
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bValid = false;
 };
+
+/** Portable sim-core telemetry for HUD / console (scheduler, not a finished sim game). */
+USTRUCT(BlueprintType)
+struct FOUSimSnapshot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    int64 StepIndex = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float SimTimeSeconds = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float FixedDtSeconds = 0.016667f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    int32 LastSubsteps = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    int32 SystemsRegistered = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString FingerprintHex;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString HudLine;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bValid = false;
+};

@@ -5,6 +5,7 @@
 #include "Logic/OUInteract.h"
 #include "Logic/OUSampling.h"
 #include "Logic/OUScanLayers.h"
+#include "Logic/OUSimCore.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
 #include "OUExplorerPawn.h"
@@ -78,6 +79,7 @@ struct FOUSurveySessionState
 
 AOUSurveyGameMode::AOUSurveyGameMode()
 {
+    PrimaryActorTick.bCanEverTick = true;
     DefaultPawnClass = AOUExplorerPawn::StaticClass();
     PlayerControllerClass = AOUExplorerPlayerController::StaticClass();
     HUDClass = AOUSurveyHUD::StaticClass();
@@ -106,9 +108,8 @@ void AOUSurveyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
         World->GetTimerManager().ClearTimer(SpeechTimer);
         World->GetTimerManager().ClearTimer(ObserveTimer);
         World->GetTimerManager().ClearTimer(FeedbackTimer);
-        World->GetTimerManager().ClearTimer(BuilderTimer);
-        World->GetTimerManager().ClearTimer(EnvironmentTimer);
     }
+    bSimCoreReady = false;
     Super::EndPlay(EndPlayReason);
 }
 
@@ -138,9 +139,11 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1 portable fixed-timestep scheduler (OUSimCore) drives environment and builder cadence with soft frame budgets and an inspectable step fingerprint. This is an optimized sim foundation — not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
+    EnsureSimCore();
 
     FString RestorePath;
     FString RestoreResult;
@@ -153,9 +156,70 @@ void AOUSurveyGameMode::StartPlay()
     {
         World->GetTimerManager().SetTimer(SpeechTimer, this, &AOUSurveyGameMode::AdvanceSpeech, 5.5f, true);
         World->GetTimerManager().SetTimer(ObserveTimer, this, &AOUSurveyGameMode::ObserveCurrentTile, 0.6f, false);
-        World->GetTimerManager().SetTimer(BuilderTimer, this, &AOUSurveyGameMode::TickBuilderAgent, 0.25f, true);
-        World->GetTimerManager().SetTimer(EnvironmentTimer, this, &AOUSurveyGameMode::TickEnvironmentEffects, 0.5f, true);
     }
+}
+
+void AOUSurveyGameMode::EnsureSimCore()
+{
+    if (bSimCoreReady)
+    {
+        return;
+    }
+
+    OUSimCore::Config Cfg;
+    Cfg.FixedDtSeconds = OUSimCore::DefaultFixedDtSeconds;
+    Cfg.MaxSubstepsPerPump = OUSimCore::DefaultMaxSubsteps;
+    Cfg.SoftBudgetMicros = OUSimCore::DefaultSoftBudgetMicros;
+    Cfg.Seed = 0x4F55ull; // "OU"
+    SimEngine.SetConfig(Cfg);
+    SimEngine.ClearSystems();
+    SimEngine.Reset(Cfg.Seed);
+
+    // 0.5 s env cadence at 60 Hz fixed step → every 30 steps.
+    OUSimCore::SystemDesc EnvDesc;
+    EnvDesc.Id = "env.passive";
+    EnvDesc.PriorityBand = OUSimCore::Priority::High;
+    EnvDesc.PeriodSteps = 30;
+    EnvDesc.bRespectBudget = false;
+    SimEngine.Register(EnvDesc, &AOUSurveyGameMode::SimEnvThunk, this);
+
+    // 0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
+    OUSimCore::SystemDesc BuilderDesc;
+    BuilderDesc.Id = "builder.agent";
+    BuilderDesc.PriorityBand = OUSimCore::Priority::Normal;
+    BuilderDesc.PeriodSteps = 15;
+    BuilderDesc.bRespectBudget = true;
+    SimEngine.Register(BuilderDesc, &AOUSurveyGameMode::SimBuilderThunk, this);
+
+    bSimCoreReady = true;
+}
+
+void AOUSurveyGameMode::SimEnvThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickEnvironmentEffects();
+    }
+}
+
+void AOUSurveyGameMode::SimBuilderThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickBuilderAgent();
+    }
+}
+
+void AOUSurveyGameMode::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (!bSimCoreReady)
+    {
+        EnsureSimCore();
+    }
+    SimEngine.Pump(DeltaSeconds);
 }
 
 AActor* AOUSurveyGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -630,7 +694,8 @@ void AOUSurveyGameMode::TickEnvironmentEffects()
         OUHealth::ClassifyEnvironment(bChemical, bFacility, bOnGrid);
 
     std::string Message;
-    constexpr float TickSeconds = 0.5f;
+    // Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+    const float TickSeconds = SimEngine.GetConfig().FixedDtSeconds * 30.f;
     if (!OUHealth::ApplyPassiveEffects(ExplorerVitals, Environment, TickSeconds, Message))
     {
         return;
@@ -1537,6 +1602,8 @@ FString AOUSurveyGameMode::GetStatusText() const
     {
         Status += TEXT("SAMPLE pending (walk or fly a tile)");
     }
+    Status += TEXT("\n");
+    Status += Utf8ToFString(SimEngine.FormatHudLine());
     if (SurveyWorld)
     {
         Status += TEXT("\n");
@@ -1623,6 +1690,25 @@ FString AOUSurveyGameMode::GetSamplingStatusText() const
         return TEXT("SURVEY SAMPLING\nNo tile sampled yet.\n") + Utf8ToFString(OUSampling::ClaimLimit());
     }
     return Utf8ToFString(OUSampling::FormatStatusText(LastSampleQuality));
+}
+
+void AOUSurveyGameMode::GetSimSnapshot(FOUSimSnapshot& OutSim) const
+{
+    OutSim = FOUSimSnapshot();
+    const OUSimCore::Telemetry& Tele = SimEngine.GetTelemetry();
+    OutSim.StepIndex = static_cast<int64>(Tele.StepIndex);
+    OutSim.SimTimeSeconds = static_cast<float>(Tele.SimTimeSeconds);
+    OutSim.FixedDtSeconds = Tele.FixedDtSeconds;
+    OutSim.LastSubsteps = Tele.LastSubsteps;
+    OutSim.SystemsRegistered = static_cast<int32>(SimEngine.GetSystemStats().size());
+    OutSim.FingerprintHex = FString::Printf(TEXT("%016llX"), static_cast<unsigned long long>(Tele.Fingerprint));
+    OutSim.HudLine = Utf8ToFString(SimEngine.FormatHudLine());
+    OutSim.bValid = bSimCoreReady;
+}
+
+FString AOUSurveyGameMode::GetSimStatusText() const
+{
+    return Utf8ToFString(SimEngine.FormatStatusText());
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

@@ -37,6 +37,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.ShowFlight` | Print survey-craft flight status (mode / band / propellant / atmosphere) |
 | Console `ou.ToggleFlight` | Same as L — board or disembark the survey craft |
 | Console `ou.ShowSampling` | Print survey sampling fidelity (platform / weather / uncertainty) |
+| Console `ou.ShowSim` | Print portable sim-core status (fixed step / cadence / fingerprint) |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
@@ -54,6 +55,8 @@ Falling below the field applies simulated fall damage, then returns the explorer
 A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. A simple exponential **atmosphere** label reduces thrust effectiveness and raises propellant burn at altitude (HUD ATM %). Bands, propellant, and atmosphere are playable labels — not orbital mechanics, not an ISA product, not chemistry, and not a space sim.
 
 Each tile observe runs a **sampling fidelity** model (`OUSampling`): ground walk vs aerial skim, procedural weather labels (Clear / Overcast / Gusty), slope/relief noise, multi-pass uncertainty reduction, and optional detail-layer bonus. Estimated uncertainty and a confidence scale attach to the observation; interpretations use that scale. Basin / low-relief tiles also get a soft-ground settle label on twin contact. The HUD **SURVEY SAMPLING** line and `ou.ShowSampling` show the last quality. This is a labeled simulation model — not a validated sensor and not weather science.
+
+A portable **sim core** (`OUSimCore`, STEP 1) pumps a fixed 60 Hz timestep from the game mode tick. Environment passive vitals and the AI builder cadence run as registered systems with period LOD and a soft frame budget. The HUD **SIM CORE** line and `ou.ShowSim` show step index, sim time, and an inspectable fingerprint. This is an optimized scheduler foundation — not a finished simulation game and not a physical experiment. Later steps are listed in `docs/sim_engine_steps.md`.
 
 Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. Soft-ground settle on contaminant-candidate tiles is a twin label, not soil science. This is Unreal Chaos game physics, not a physical experiment.
 

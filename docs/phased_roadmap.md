@@ -147,6 +147,19 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not a validated sensor product, not GRIB/weather science, not soil science, not a physical experiment.
 
+## Phase 7 — Advanced sim core (STEP 1)
+
+**Implemented (slice)**
+
+- Portable `OUSimCore`: fixed-timestep accumulator (60 Hz), max-substep clamp, priority bands, cadence LOD (`PeriodSteps`), soft µs budget for budget-aware systems, deterministic seed + step fingerprint.
+- `AOUSurveyGameMode` pumps the engine from `Tick`; environment passive vitals and AI builder cadence register as sim systems (replacing separate 0.5 s / 0.25 s timers).
+- HUD **SIM CORE** line; console `ou.ShowSim`.
+- Step plan for subsequent engine work: `docs/sim_engine_steps.md`.
+
+**Not claimed**
+
+- Not a finished simulation game, not validated multi-physics, not GPU compute, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:
