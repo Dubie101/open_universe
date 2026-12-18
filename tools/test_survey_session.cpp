@@ -6,6 +6,7 @@
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
+#include "Logic/OUSimBatch.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1015,6 +1016,115 @@ void TestSimCore()
     Expect(Stats.size() == 2, "system stats lists both registrations");
 }
 
+struct BatchCounters
+{
+    int EnvRuns = 0;
+    int BuilderRuns = 0;
+    int TwinRuns = 0;
+};
+
+void SimEnvLaneTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    ++static_cast<BatchCounters*>(UserData)->EnvRuns;
+}
+
+void SimBuilderLaneTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    ++static_cast<BatchCounters*>(UserData)->BuilderRuns;
+}
+
+void SimTwinLaneTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    ++static_cast<BatchCounters*>(UserData)->TwinRuns;
+}
+
+void TestSimBatches()
+{
+    std::vector<OUSimBatch::DescView> Views;
+    OUSimBatch::DescView Twin;
+    Twin.Id = "twin.contact";
+    Twin.PriorityBand = OUSimCore::Priority::High;
+    Twin.PeriodSteps = 1;
+    Twin.AffinityBand = OUSimCore::Affinity::GameThread;
+    Twin.Lane = OUSimCore::LaneSerial;
+    Views.push_back(Twin);
+
+    OUSimBatch::DescView Env;
+    Env.Id = "env.passive";
+    Env.PriorityBand = OUSimCore::Priority::High;
+    Env.PeriodSteps = 1;
+    Env.AffinityBand = OUSimCore::Affinity::Independent;
+    Env.Lane = OUSimCore::LaneEnv;
+    Views.push_back(Env);
+
+    OUSimBatch::DescView Builder;
+    Builder.Id = "builder.agent";
+    Builder.PriorityBand = OUSimCore::Priority::High;
+    Builder.PeriodSteps = 1;
+    Builder.AffinityBand = OUSimCore::Affinity::Independent;
+    Builder.Lane = OUSimCore::LaneBuilder;
+    Views.push_back(Builder);
+
+    const OUSimBatch::Plan Plan = OUSimBatch::BuildPlan(Views, 1);
+    Expect(Plan.WaveCount == 2, "serial wave then independent wave");
+    Expect(Plan.SerialEligible == 1, "twin is serial eligible");
+    Expect(Plan.IndependentEligible == 2, "env+builder independent");
+    Expect(Plan.MaxParallelWidth == 2, "two distinct lanes → width 2");
+    Expect(Plan.Waves[0].bParallel == false, "first wave is GameThread serial");
+    Expect(Plan.Waves[0].Members.size() == 1 && std::string(Plan.Waves[0].Members[0].Id) == "twin.contact",
+           "serial wave is twin");
+    Expect(Plan.Waves[1].bParallel == true && Plan.Waves[1].ParallelWidth == 2, "independent wave is parallel");
+    Expect(OUSimBatch::FormatInsightsMarker(Plan.Waves[1]).find("OUSim/Parallel") != std::string::npos,
+           "insights marker names Parallel");
+    Expect(OUSimBatch::ClaimLimit().find("not a physical experiment") != std::string::npos, "batch claim limit");
+    Expect(OUSimBatch::ParallelBudgetChargeMicros(2, 10.0) == 10.0, "parallel wave charges max-lane once");
+
+    // Engine path: Independent lanes share a budget wave so both run under a tight budget.
+    OUSimCore::Config Cfg;
+    Cfg.FixedDtSeconds = 0.1f;
+    Cfg.SoftBudgetMicros = 15.0;
+    Cfg.FakeSystemCostMicros = 10.0;
+    Cfg.Seed = 7;
+    OUSimCore::Engine Engine(Cfg);
+    BatchCounters Counters;
+
+    OUSimCore::SystemDesc TwinDesc;
+    TwinDesc.Id = "twin.contact";
+    TwinDesc.PriorityBand = OUSimCore::Priority::High;
+    TwinDesc.PeriodSteps = 1;
+    TwinDesc.bRespectBudget = false;
+    TwinDesc.AffinityBand = OUSimCore::Affinity::GameThread;
+
+    OUSimCore::SystemDesc EnvDesc;
+    EnvDesc.Id = "env.passive";
+    EnvDesc.PriorityBand = OUSimCore::Priority::Normal;
+    EnvDesc.PeriodSteps = 1;
+    EnvDesc.bRespectBudget = true;
+    EnvDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    EnvDesc.Lane = OUSimCore::LaneEnv;
+
+    OUSimCore::SystemDesc BuilderDesc;
+    BuilderDesc.Id = "builder.agent";
+    BuilderDesc.PriorityBand = OUSimCore::Priority::Normal;
+    BuilderDesc.PeriodSteps = 1;
+    BuilderDesc.bRespectBudget = true;
+    BuilderDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    BuilderDesc.Lane = OUSimCore::LaneBuilder;
+
+    Expect(Engine.Register(TwinDesc, &SimTwinLaneTick, &Counters), "register twin");
+    Expect(Engine.Register(EnvDesc, &SimEnvLaneTick, &Counters), "register env");
+    Expect(Engine.Register(BuilderDesc, &SimBuilderLaneTick, &Counters), "register builder");
+    Engine.Step(1);
+    Expect(Counters.TwinRuns == 1, "GameThread twin runs");
+    Expect(Counters.EnvRuns == 1 && Counters.BuilderRuns == 1, "Independent lanes both run in one budget wave");
+    Expect(Engine.GetTelemetry().LastMaxParallelWidth == 2, "telemetry records parallel width");
+    Expect(Engine.FormatHudLine().find("batch=") != std::string::npos, "hud includes batch");
+    Expect(Engine.FormatBatchStatusText().find("SIM BATCHES") != std::string::npos, "batch status text");
+}
+
 void TestSpatialInterest()
 {
     const OUInterest::Focus Focus = OUInterest::MakeFocus(1, 1, true);
@@ -1143,6 +1253,7 @@ int RunUnitTests()
     TestSurveyFlight();
     TestSurveySampling();
     TestSimCore();
+    TestSimBatches();
     TestTwinSimIntegration();
     TestSpatialInterest();
     TestWorldTwinContact();

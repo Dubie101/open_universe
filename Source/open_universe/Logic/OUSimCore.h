@@ -28,7 +28,22 @@ enum class Priority
     Background = 3
 };
 
+// STEP 4 thread affinity for worker-friendly batching.
+enum class Affinity
+{
+    GameThread = 0,  // Must run serially (authorize / audit / twin)
+    Independent = 1  // May share a parallel wave with other Independent systems
+};
+
+// Named lanes for Independent systems (distinct lanes → parallel width).
+constexpr const char* LaneSerial = "serial";
+constexpr const char* LaneEnv = "env";
+constexpr const char* LaneBuilder = "builder";
+constexpr const char* LaneStream = "stream";
+constexpr const char* LaneMesh = "mesh";
+
 const char* ToString(Priority Value);
+const char* ToString(Affinity Value);
 
 struct StepContext
 {
@@ -48,6 +63,10 @@ struct SystemDesc
     int PeriodSteps = 1;
     // When true, the system may be skipped if the soft budget is already spent.
     bool bRespectBudget = false;
+    // STEP 4: GameThread stays serial; Independent systems share parallel waves.
+    Affinity AffinityBand = Affinity::GameThread;
+    // Lane name for Independent systems (distinct lanes → parallel width).
+    const char* Lane = LaneSerial;
 };
 
 struct SystemStats
@@ -73,6 +92,11 @@ struct Telemetry
     uint64_t Fingerprint = 0;
     float FixedDtSeconds = DefaultFixedDtSeconds;
     uint64_t Seed = DefaultSeed;
+    // STEP 4 batch planner telemetry (last completed fixed step).
+    int LastBatchWaves = 0;
+    int LastMaxParallelWidth = 1;
+    uint64_t BatchWavesTotal = 0;
+    std::string LastInsightsMarker;
 };
 
 struct Config
@@ -115,6 +139,9 @@ public:
 
     std::string FormatHudLine() const;
     std::string FormatStatusText() const;
+    // STEP 4: last batch plan status / Insights marker text.
+    std::string FormatBatchStatusText() const;
+    std::string GetLastInsightsMarker() const { return Tele.LastInsightsMarker; }
 
 private:
     struct Registered
@@ -133,6 +160,7 @@ private:
     Telemetry Tele;
     std::vector<Registered> Systems;
     bool bNeedsSort = false;
+    std::string LastBatchStatus;
 };
 
 std::string ClaimLimit();

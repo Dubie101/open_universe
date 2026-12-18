@@ -1,4 +1,5 @@
 #include "OUSimCore.h"
+#include "OUSimBatch.h"
 
 #include <algorithm>
 #include <chrono>
@@ -37,6 +38,18 @@ const char* ToString(Priority Value)
         return "Background";
     }
     return "Unknown";
+}
+
+const char* ToString(Affinity Value)
+{
+    switch (Value)
+    {
+    case Affinity::GameThread:
+        return "GameThread";
+    case Affinity::Independent:
+        return "Independent";
+    }
+    return "GameThread";
 }
 
 uint64_t MixFingerprint(uint64_t State, uint64_t Value)
@@ -85,6 +98,7 @@ void Engine::Reset(uint64_t Seed)
     Tele.FixedDtSeconds = Cfg.FixedDtSeconds;
     Tele.Seed = Cfg.Seed;
     Tele.Fingerprint = MixFingerprint(0, Seed);
+    LastBatchStatus.clear();
     for (Registered& Sys : Systems)
     {
         Sys.RunCount = 0;
@@ -222,11 +236,7 @@ void Engine::AdvanceOneStep()
     Ctx.FixedDtSeconds = Cfg.FixedDtSeconds;
     Ctx.Seed = Cfg.Seed;
 
-    const auto BudgetStart = std::chrono::steady_clock::now();
-    double SpentMicros = 0.0;
-    bool bOverBudget = false;
-    const bool bFakeBudget = Cfg.FakeSystemCostMicros > 0.0;
-
+    // Cadence skips for systems omitted from the batch plan.
     for (Registered& Sys : Systems)
     {
         const int Period = Sys.Desc.PeriodSteps < 1 ? 1 : Sys.Desc.PeriodSteps;
@@ -234,42 +244,133 @@ void Engine::AdvanceOneStep()
         {
             ++Sys.SkipCount;
             ++Tele.SystemsSkippedCadence;
-            continue;
         }
+    }
 
+    std::vector<OUSimBatch::DescView> Views;
+    Views.reserve(Systems.size());
+    for (const Registered& Sys : Systems)
+    {
+        OUSimBatch::DescView View;
+        View.Id = Sys.Desc.Id;
+        View.PriorityBand = Sys.Desc.PriorityBand;
+        View.PeriodSteps = Sys.Desc.PeriodSteps;
+        View.bRespectBudget = Sys.Desc.bRespectBudget;
+        View.AffinityBand = Sys.Desc.AffinityBand;
+        View.Lane = Sys.Desc.Lane;
+        Views.push_back(View);
+    }
+
+    const OUSimBatch::Plan Plan = OUSimBatch::BuildPlan(Views, Tele.StepIndex);
+    Tele.LastBatchWaves = Plan.WaveCount;
+    Tele.LastMaxParallelWidth = Plan.MaxParallelWidth;
+    Tele.BatchWavesTotal += static_cast<uint64_t>(Plan.WaveCount);
+    Tele.LastInsightsMarker = Plan.Waves.empty() ? std::string() : Plan.Waves.front().InsightsLabel;
+    LastBatchStatus = OUSimBatch::FormatStatusText(Plan);
+
+    const auto BudgetStart = std::chrono::steady_clock::now();
+    double SpentMicros = 0.0;
+    bool bOverBudget = false;
+    const bool bFakeBudget = Cfg.FakeSystemCostMicros > 0.0;
+
+    for (const OUSimBatch::Wave& Wave : Plan.Waves)
+    {
         // Schedule fingerprint is cadence-based (eligible systems), not wall-clock skips.
-        const uint64_t IdLen = Sys.Desc.Id != nullptr ? static_cast<uint64_t>(std::char_traits<char>::length(Sys.Desc.Id)) : 0ull;
-        Tele.Fingerprint = MixFingerprint(Tele.Fingerprint, IdLen);
-
-        if (Sys.Desc.bRespectBudget && bOverBudget)
+        for (const OUSimBatch::MemberRef& Member : Wave.Members)
         {
-            ++Sys.SkipCount;
-            ++Tele.SystemsSkippedBudget;
+            const uint64_t IdLen = Member.Id != nullptr ? static_cast<uint64_t>(std::char_traits<char>::length(Member.Id)) : 0ull;
+            Tele.Fingerprint = MixFingerprint(Tele.Fingerprint, IdLen);
+        }
+
+        Tele.LastInsightsMarker = Wave.InsightsLabel;
+
+        if (Wave.bParallel)
+        {
+            // Modeled parallel wave: charge once (max lane), then run all members
+            // that are not individually blocked by a prior overrun when budget-aware.
+            if (bFakeBudget)
+            {
+                SpentMicros += OUSimBatch::ParallelBudgetChargeMicros(Wave.ParallelWidth, Cfg.FakeSystemCostMicros);
+            }
+            else
+            {
+                // Wall-clock path still measures sequentially; Insights label records intent.
+                (void)BudgetStart;
+            }
+
+            for (const OUSimBatch::MemberRef& Member : Wave.Members)
+            {
+                if (Member.SystemIndex < 0 || Member.SystemIndex >= static_cast<int>(Systems.size()))
+                {
+                    continue;
+                }
+                Registered& Sys = Systems[static_cast<std::size_t>(Member.SystemIndex)];
+                if (Sys.Desc.bRespectBudget && bOverBudget)
+                {
+                    ++Sys.SkipCount;
+                    ++Tele.SystemsSkippedBudget;
+                    continue;
+                }
+                if (Sys.Fn != nullptr)
+                {
+                    Sys.Fn(Sys.UserData, Ctx);
+                }
+                ++Sys.RunCount;
+                ++Tele.SystemsRun;
+            }
+
+            if (!bFakeBudget)
+            {
+                SpentMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - BudgetStart).count();
+            }
+            if (SpentMicros > Cfg.SoftBudgetMicros)
+            {
+                if (!bOverBudget)
+                {
+                    ++Tele.BudgetOverruns;
+                }
+                bOverBudget = true;
+            }
             continue;
         }
 
-        if (Sys.Fn != nullptr)
+        // Serial GameThread wave — authorize / audit / twin stay ordered.
+        for (const OUSimBatch::MemberRef& Member : Wave.Members)
         {
-            Sys.Fn(Sys.UserData, Ctx);
-        }
-        ++Sys.RunCount;
-        ++Tele.SystemsRun;
-
-        if (bFakeBudget)
-        {
-            SpentMicros += Cfg.FakeSystemCostMicros;
-        }
-        else
-        {
-            SpentMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - BudgetStart).count();
-        }
-        if (SpentMicros > Cfg.SoftBudgetMicros)
-        {
-            if (!bOverBudget)
+            if (Member.SystemIndex < 0 || Member.SystemIndex >= static_cast<int>(Systems.size()))
             {
-                ++Tele.BudgetOverruns;
+                continue;
             }
-            bOverBudget = true;
+            Registered& Sys = Systems[static_cast<std::size_t>(Member.SystemIndex)];
+            if (Sys.Desc.bRespectBudget && bOverBudget)
+            {
+                ++Sys.SkipCount;
+                ++Tele.SystemsSkippedBudget;
+                continue;
+            }
+            if (Sys.Fn != nullptr)
+            {
+                Sys.Fn(Sys.UserData, Ctx);
+            }
+            ++Sys.RunCount;
+            ++Tele.SystemsRun;
+
+            if (bFakeBudget)
+            {
+                SpentMicros += Cfg.FakeSystemCostMicros;
+            }
+            else
+            {
+                SpentMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - BudgetStart).count();
+            }
+            if (SpentMicros > Cfg.SoftBudgetMicros)
+            {
+                if (!bOverBudget)
+                {
+                    ++Tele.BudgetOverruns;
+                }
+                bOverBudget = true;
+            }
         }
     }
 }
@@ -298,14 +399,25 @@ std::string Engine::FormatHudLine() const
         << " t=" << Tele.SimTimeSeconds
         << "s dt=" << Cfg.FixedDtSeconds
         << "s sub=" << Tele.LastSubsteps
+        << " batch=" << Tele.LastBatchWaves
+        << "x" << Tele.LastMaxParallelWidth
         << " fp=" << std::hex << Tele.Fingerprint << std::dec;
     return Oss.str();
+}
+
+std::string Engine::FormatBatchStatusText() const
+{
+    if (!LastBatchStatus.empty())
+    {
+        return LastBatchStatus;
+    }
+    return std::string("SIM BATCHES (STEP 4)\n  (no step yet)\n  ") + OUSimBatch::ClaimLimit() + "\n";
 }
 
 std::string Engine::FormatStatusText() const
 {
     std::ostringstream Oss;
-    Oss << "SIM CORE (STEP 1)\n"
+    Oss << "SIM CORE (STEP 1+4)\n"
         << "  Fixed dt: " << Cfg.FixedDtSeconds << " s\n"
         << "  Step: " << Tele.StepIndex << "  sim time: " << Tele.SimTimeSeconds << " s\n"
         << "  Last substeps: " << Tele.LastSubsteps
@@ -315,6 +427,10 @@ std::string Engine::FormatStatusText() const
         << "  skipped budget: " << Tele.SystemsSkippedBudget << "\n"
         << "  Budget overruns: " << Tele.BudgetOverruns
         << "  soft budget: " << Cfg.SoftBudgetMicros << " us\n"
+        << "  Batches: waves=" << Tele.LastBatchWaves
+        << " width=" << Tele.LastMaxParallelWidth
+        << " totalWaves=" << Tele.BatchWavesTotal << "\n"
+        << "  Insights: " << (Tele.LastInsightsMarker.empty() ? "(none)" : Tele.LastInsightsMarker) << "\n"
         << "  Seed: " << Tele.Seed
         << "  fingerprint: " << std::hex << Tele.Fingerprint << std::dec << "\n"
         << "  Systems:\n";
@@ -322,13 +438,16 @@ std::string Engine::FormatStatusText() const
     {
         Oss << "    - " << (Sys.Desc.Id ? Sys.Desc.Id : "(unnamed)")
             << " [" << ToString(Sys.Desc.PriorityBand) << "]"
+            << " " << ToString(Sys.Desc.AffinityBand)
+            << " lane=" << (Sys.Desc.Lane ? Sys.Desc.Lane : LaneSerial)
             << " period=" << Sys.Desc.PeriodSteps
             << " run=" << Sys.RunCount
             << " skip=" << Sys.SkipCount
             << (Sys.Desc.bRespectBudget ? " budget-aware" : "")
             << "\n";
     }
-    Oss << ClaimLimit();
+    Oss << ClaimLimit() << "\n"
+        << OUSimBatch::ClaimLimit();
     return Oss.str();
 }
 
