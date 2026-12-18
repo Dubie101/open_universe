@@ -26,6 +26,8 @@ public:
     bool HasSettled() const { return bSettled; }
     FVector GetSettledLocationCm() const { return SettledLocationCm; }
     float GetSettledZCm() const { return SettledLocationCm.Z; }
+    /** Overlay a sim-core settle label (Chaos Z stays; step/fp are simulation labels). */
+    void ApplySimSettleLabel(const FString& LabelText);
 
 protected:
     UPROPERTY()

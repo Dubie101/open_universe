@@ -6,6 +6,8 @@
 #include "Logic/OUSampling.h"
 #include "Logic/OUScanLayers.h"
 #include "Logic/OUSimCore.h"
+#include "Logic/OUTwinSim.h"
+#include "Logic/OUWorldTwin.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
 #include "OUExplorerPawn.h"
@@ -139,7 +141,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1 portable fixed-timestep scheduler (OUSimCore) drives environment and builder cadence with soft frame budgets and an inspectable step fingerprint. This is an optimized sim foundation — not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1 portable fixed-timestep scheduler (OUSimCore) drives environment and builder cadence with soft frame budgets and an inspectable step fingerprint. STEP 2 keys twin contact / soft-ground settle labels and probe settle notes to that sim clock, and regenerates docked craft propellant on fixed steps. This is an optimized sim foundation — not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -191,6 +193,22 @@ void AOUSurveyGameMode::EnsureSimCore()
     BuilderDesc.bRespectBudget = true;
     SimEngine.Register(BuilderDesc, &AOUSurveyGameMode::SimBuilderThunk, this);
 
+    // Twin contact sample ~1 Hz (every 60 fixed steps); soft-ground settle labeled with sim fp.
+    OUSimCore::SystemDesc TwinDesc;
+    TwinDesc.Id = "twin.contact";
+    TwinDesc.PriorityBand = OUSimCore::Priority::High;
+    TwinDesc.PeriodSteps = 60;
+    TwinDesc.bRespectBudget = false;
+    SimEngine.Register(TwinDesc, &AOUSurveyGameMode::SimTwinThunk, this);
+
+    // Docked craft pad regen every fixed step under the sim clock (STEP 2).
+    OUSimCore::SystemDesc FlightDockDesc;
+    FlightDockDesc.Id = "flight.dock_regen";
+    FlightDockDesc.PriorityBand = OUSimCore::Priority::Normal;
+    FlightDockDesc.PeriodSteps = 1;
+    FlightDockDesc.bRespectBudget = true;
+    SimEngine.Register(FlightDockDesc, &AOUSurveyGameMode::SimFlightDockThunk, this);
+
     bSimCoreReady = true;
 }
 
@@ -212,6 +230,23 @@ void AOUSurveyGameMode::SimBuilderThunk(void* UserData, const OUSimCore::StepCon
     }
 }
 
+void AOUSurveyGameMode::SimTwinThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickTwinSimIntegration();
+    }
+}
+
+void AOUSurveyGameMode::SimFlightDockThunk(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    if (AOUSurveyGameMode* Mode = static_cast<AOUSurveyGameMode*>(UserData))
+    {
+        Mode->TickDockedFlightRegen(Ctx.FixedDtSeconds);
+    }
+}
+
 void AOUSurveyGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -220,6 +255,83 @@ void AOUSurveyGameMode::Tick(float DeltaSeconds)
         EnsureSimCore();
     }
     SimEngine.Pump(DeltaSeconds);
+}
+
+void AOUSurveyGameMode::TickTwinSimIntegration()
+{
+    if (!SurveyWorld || !bHasCurrentTile || SessionState == nullptr)
+    {
+        return;
+    }
+
+    float PredictedZCm = 0.f;
+    FString Observation;
+    FString Simulation;
+    FString Limit;
+    const bool bPredicted = SurveyWorld->GetTwinContactPrediction(
+        CurrentTileX, CurrentTileY, PredictedZCm, Observation, Simulation, Limit);
+
+    OUWorldTwin::ContactPrediction Contact;
+    Contact.bValid = bPredicted;
+    Contact.SimulatedContactZCm = PredictedZCm;
+    Contact.SimulatedContactZMeters = PredictedZCm * 0.01f;
+    Contact.ObservationText = FStringToUtf8(Observation);
+    Contact.SimulationText = FStringToUtf8(Simulation);
+    Contact.LimitText = FStringToUtf8(Limit);
+    Contact.SoftGroundSettleMeters = OUSampling::SoftGroundSettleForTile(CurrentTileX, CurrentTileY);
+
+    const bool bSoft = OUSampling::IsSoftGroundTile(CurrentTileX, CurrentTileY);
+    LastTwinContact = OUTwinSim::TagContact(
+        Contact, CurrentTileX, CurrentTileY, bSoft, SimEngine.GetTelemetry());
+    bHasTwinContact = true;
+
+    const bool bNewTile = !bHasTwinAuditTile
+        || LastTwinAuditTileX != CurrentTileX
+        || LastTwinAuditTileY != CurrentTileY;
+    if (bPredicted && bNewTile)
+    {
+        bHasTwinAuditTile = true;
+        LastTwinAuditTileX = CurrentTileX;
+        LastTwinAuditTileY = CurrentTileY;
+        const std::string Detail = OUTwinSim::FormatAuditDetail(LastTwinContact);
+        const std::string FpHex = OUTwinSim::FingerprintHex(LastTwinContact.SimFingerprint);
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteTwinSimContact(Detail, FpHex)), false);
+    }
+
+    if (AOUPhysicsProbe* Probe = SurveyWorld->GetActivePhysicsProbe())
+    {
+        if (Probe->HasSettled() && !bProbeSimLabelApplied)
+        {
+            const FString LabelText = Utf8ToFString(
+                OUTwinSim::FormatProbeSettleLabel(Probe->GetSettledZCm(), SimEngine.GetTelemetry()));
+            Probe->ApplySimSettleLabel(LabelText);
+            bProbeSimLabelApplied = true;
+            const std::string Detail = "Probe settle ChaosZ="
+                + std::to_string(static_cast<int>(Probe->GetSettledZCm()))
+                + " cm at simStep=" + std::to_string(SimEngine.GetTelemetry().StepIndex)
+                + " fp=" + OUTwinSim::FingerprintHex(SimEngine.GetTelemetry().Fingerprint)
+                + ". " + OUTwinSim::ClaimLimit();
+            EnqueueSpeech(
+                ToSpeech(SessionState->Session.NoteTwinSimContact(
+                    Detail, OUTwinSim::FingerprintHex(SimEngine.GetTelemetry().Fingerprint))),
+                false);
+        }
+        else if (!Probe->HasSettled())
+        {
+            bProbeSimLabelApplied = false;
+        }
+    }
+}
+
+void AOUSurveyGameMode::TickDockedFlightRegen(float FixedDtSeconds)
+{
+    if (FlightState.bPiloting)
+    {
+        return;
+    }
+    std::string Message;
+    const float Altitude = SurveyCraft ? GetCraftAltitudeMeters(SurveyCraft->GetActorLocation()) : 0.f;
+    OUFlight::TickFlight(FlightState, FixedDtSeconds, Altitude, 0.f, false, 0.f, Message);
 }
 
 AActor* AOUSurveyGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -601,7 +713,13 @@ void AOUSurveyGameMode::NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector&
     }
 
     const float Altitude = GetCraftAltitudeMeters(WorldCm);
-    const float Thrust = InCraft->IsPiloted() ? InCraft->GetThrustMagnitude() : 0.f;
+    // Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+    if (!InCraft->IsPiloted())
+    {
+        InCraft->SetThrustEffectiveness(1.f);
+        return;
+    }
+    const float Thrust = InCraft->GetThrustMagnitude();
     const float VerticalMps = InCraft->GetVerticalSpeedCmPerSec() * 0.01f;
     std::string Message;
     const bool bChanged = OUFlight::TickFlight(
@@ -1604,6 +1722,11 @@ FString AOUSurveyGameMode::GetStatusText() const
     }
     Status += TEXT("\n");
     Status += Utf8ToFString(SimEngine.FormatHudLine());
+    if (bHasTwinContact)
+    {
+        Status += TEXT("\n");
+        Status += Utf8ToFString(OUTwinSim::FormatHudLine(LastTwinContact));
+    }
     if (SurveyWorld)
     {
         Status += TEXT("\n");

@@ -315,6 +315,8 @@ public:
     std::vector<Line> NoteExecuted(const ActionToken& Token, const std::string& Outcome, bool bSucceeded);
     std::vector<Line> RefuseUnauthenticated(ProposalKind Kind);
     std::vector<Line> NoteSystem(const std::string& Text);
+    // Record a sim-tagged twin contact / settle label (non-consequential observation note).
+    std::vector<Line> NoteTwinSimContact(const std::string& Detail, const std::string& FingerprintHex);
 
     // Build / restore a portable catalog of facilities, research, parts, and mounts.
     OUSessionPersist::Catalog ExportCatalog(const std::string& SavedAtUtc) const;

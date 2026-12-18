@@ -160,6 +160,18 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not a finished simulation game, not validated multi-physics, not GPU compute, not a physical experiment.
 
+## Phase 7b — Deterministic twin integration (STEP 2)
+
+**Implemented (slice)**
+
+- Portable `OUTwinSim` tags twin contact + soft-ground settle with sim step / fingerprint.
+- Session audit via `NoteTwinSimContact`; probe settle overlay includes sim step + fp (Chaos Z remains a UE observation).
+- Sim systems `twin.contact` (~1 Hz) and `flight.dock_regen` (fixed-step pad regen when docked).
+
+**Not claimed**
+
+- Not Chaos validation, not soil science, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:
