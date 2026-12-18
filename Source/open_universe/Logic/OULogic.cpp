@@ -736,6 +736,44 @@ std::string SurveySession::FieldJournalText() const
     return Stream.str();
 }
 
+std::string SurveySession::PartBuilderPanelText() const
+{
+    const bool bPendingCommit =
+        PendingProposal.Kind == ProposalKind::CommitModularPart;
+    const OUPartBuilder::PanelFrame Frame = OUPartBuilder::BuildPanel(
+        Parts,
+        PartMeshPresetIndex,
+        PartNextSocketPresetIndex,
+        bPartCommitDecided,
+        bPendingCommit);
+    return OUPartBuilder::FormatPanelText(Frame);
+}
+
+const OUPartRegistry::PartDraft& SurveySession::CurrentPartDraft() const
+{
+    return Parts.Current();
+}
+
+OUPartRegistry::ValidationReport SurveySession::ValidatePartDraft() const
+{
+    return Parts.Validate();
+}
+
+bool SurveySession::HasActivePartDraft() const
+{
+    return Parts.Current().bActive;
+}
+
+int SurveySession::PartBuilderMeshPresetIndex() const
+{
+    return PartMeshPresetIndex;
+}
+
+int SurveySession::PartBuilderNextSocketPresetIndex() const
+{
+    return PartNextSocketPresetIndex;
+}
+
 OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedAtUtc) const
 {
     OUSessionPersist::Catalog Catalog;
@@ -1527,8 +1565,22 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
         Item.Consequence = "This records an inspectable hypothesis (interpretation) with an observation fingerprint. It does not unlock capabilities, declare a discovery, or claim independent replication.";
         break;
     case ProposalKind::CommitModularPart:
-        Item.Summary = "Commit a Prototype modular part (instrument mount) at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " via the portable PartBuilder registry.";
-        Item.Consequence = "This authorize-commits a Prototype part record with sockets and a mesh label. It does not cook assets, open PartBuilder UI, or promote the part to Established.";
+        if (Parts.Current().bActive)
+        {
+            Item.Summary = "Commit Prototype modular part '" + Parts.Current().DisplayName + "' (" + Parts.Current().PartId
+                + ") at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " from the in-game PartBuilder draft.";
+            Item.Consequence =
+                "This authorize-commits the player-assembled PartBuilder draft as a Prototype part record. "
+                "It does not cook assets, import CAD, or promote the part to Established.";
+        }
+        else
+        {
+            Item.Summary = "Commit a Prototype modular part (instrument mount) at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom)
+                + " via the portable PartBuilder registry.";
+            Item.Consequence =
+                "This authorize-commits a Prototype part record with sockets and a mesh label. "
+                "It does not cook assets or promote the part to Established. Open PartBuilder (B) to assemble a custom draft first.";
+        }
         break;
     case ProposalKind::EstablishModularPart:
         Item.Summary = "Establish the committed Prototype modular part at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " (Prototype to Established).";
@@ -2017,6 +2069,172 @@ std::vector<Line> SurveySession::RequestReport()
     return Lines;
 }
 
+std::vector<Line> SurveySession::BeginPartDraft(int TileX, int TileY, int Zoom)
+{
+    std::vector<Line> Lines;
+    if (bPartCommitDecided || !Parts.AllCommitted().empty())
+    {
+        Lines.push_back(Speak(
+            LineKind::System,
+            "A modular part commit is already decided or on record. Clear is unavailable; use the field journal to inspect it."));
+        return Lines;
+    }
+    if (PendingProposal.Kind == ProposalKind::CommitModularPart || OpenToken.bValid)
+    {
+        Lines.push_back(Speak(
+            LineKind::System,
+            "Finish the open CommitModularPart decision before starting a new PartBuilder draft."));
+        return Lines;
+    }
+    OUPartBuilder::BeginDraft(
+        Parts,
+        "part.player_mount",
+        "Player instrument mount",
+        TileX,
+        TileY,
+        Zoom);
+    PartMeshPresetIndex = OUPartBuilder::ApplyMeshPreset(Parts, 0);
+    PartNextSocketPresetIndex = 0;
+    Audit(
+        "investigator",
+        "part_builder_begin",
+        TileLabel(TileX, TileY, Zoom),
+        "Opened an in-game PartBuilder draft.",
+        false,
+        false,
+        "");
+    Lines.push_back(Speak(
+        LineKind::Observation,
+        "PartBuilder draft opened: " + Parts.Current().DisplayName + " (" + Parts.Current().PartId
+            + ") at " + TileLabel(TileX, TileY, Zoom) + ". Mesh preset applied: " + Parts.Current().MeshLabel + "."));
+    Lines.push_back(Speak(LineKind::Limit, OUPartBuilder::ClaimLimit()));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::CyclePartDraftMesh()
+{
+    std::vector<Line> Lines;
+    if (!Parts.Current().bActive)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "No active PartBuilder draft. Press N in PartBuilder to begin one."));
+        return Lines;
+    }
+    PartMeshPresetIndex = OUPartBuilder::CycleMeshPreset(Parts, PartMeshPresetIndex);
+    Lines.push_back(Speak(
+        LineKind::Observation,
+        "PartBuilder mesh label set to " + Parts.Current().MeshLabel + " (placeholder geometry tag, not a cooked asset)."));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::AddPartDraftSocket()
+{
+    std::vector<Line> Lines;
+    if (!Parts.Current().bActive)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "No active PartBuilder draft. Press N in PartBuilder to begin one."));
+        return Lines;
+    }
+    const int Added = OUPartBuilder::AddSocketPreset(Parts, PartNextSocketPresetIndex);
+    if (Added < 0)
+    {
+        Lines.push_back(Speak(LineKind::Limit, "PartBuilder could not add a socket preset."));
+        return Lines;
+    }
+    PartNextSocketPresetIndex = Added + 1;
+    const OUPartRegistry::Socket& Socket = Parts.Current().Sockets.back();
+    Lines.push_back(Speak(
+        LineKind::Observation,
+        "PartBuilder socket recorded: " + Socket.Name + " (tag " + Socket.CompatibleTag + "). Sockets on draft: "
+            + std::to_string(Parts.Current().Sockets.size()) + "."));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::ClearPartDraft()
+{
+    std::vector<Line> Lines;
+    if (PendingProposal.Kind == ProposalKind::CommitModularPart || (OpenToken.bValid && OpenToken.Kind == ProposalKind::CommitModularPart))
+    {
+        Lines.push_back(Speak(
+            LineKind::System,
+            "A CommitModularPart decision is open. Authorize or deny it before clearing the PartBuilder draft."));
+        return Lines;
+    }
+    if (!Parts.Current().bActive)
+    {
+        Lines.push_back(Speak(LineKind::System, "No active PartBuilder draft to clear."));
+        return Lines;
+    }
+    OUPartBuilder::ClearDraft(Parts);
+    PartMeshPresetIndex = 0;
+    PartNextSocketPresetIndex = 0;
+    Audit("investigator", "part_builder_clear", "draft", "Cleared the in-game PartBuilder draft.", false, false, "");
+    Lines.push_back(Speak(LineKind::System, "PartBuilder draft cleared. Press N to begin again."));
+    return Lines;
+}
+
+std::vector<Line> SurveySession::ProposePartCommit()
+{
+    std::vector<Line> Lines;
+    if (bPartCommitDecided)
+    {
+        Lines.push_back(Speak(LineKind::System, "A modular part commit is already decided for this session."));
+        return Lines;
+    }
+    if (OpenToken.bValid)
+    {
+        Lines.push_back(Speak(LineKind::System, "An authorization is already open and has not been executed."));
+        return Lines;
+    }
+    if (PendingProposal.Kind == ProposalKind::CommitModularPart)
+    {
+        Lines.push_back(Speak(LineKind::Proposal, "Proposal still waiting: " + PendingProposal.Summary + " " + AuthorizationPhrase()));
+        return Lines;
+    }
+    if (PendingProposal.Kind != ProposalKind::None)
+    {
+        Lines.push_back(Speak(
+            LineKind::System,
+            "Finish the open decision before proposing a PartBuilder commit. Waiting on "
+                + std::string(ToString(PendingProposal.Kind)) + "."));
+        return Lines;
+    }
+    const OUPartRegistry::ValidationReport Report = Parts.Validate();
+    if (!Parts.Current().bActive || !Report.bReady)
+    {
+        Lines.push_back(Speak(
+            LineKind::Limit,
+            "PartBuilder draft is not ready to propose. " + Report.Summary + " " + OUPartBuilder::ClaimLimit()));
+        return Lines;
+    }
+
+    const TileRecord* Tile = FindTile(Parts.Current().TileX, Parts.Current().TileY, Parts.Current().Zoom);
+    if (Tile == nullptr)
+    {
+        Tile = FindLast();
+    }
+    if (Tile == nullptr)
+    {
+        Lines.push_back(Speak(
+            LineKind::Limit,
+            "No surveyed tile is available for the PartBuilder commit proposal. Walk a measured tile, then begin a draft."));
+        return Lines;
+    }
+
+    PendingProposal = MakeProposal(ProposalKind::CommitModularPart, Tile);
+    Audit(
+        "investigator",
+        "propose",
+        ToString(PendingProposal.Kind),
+        PendingProposal.Summary,
+        true,
+        false,
+        "");
+    Lines.push_back(Speak(LineKind::Proposal, PendingProposal.Summary + " " + AuthorizationPhrase()));
+    Lines.push_back(Speak(LineKind::Limit, PendingProposal.Consequence));
+    Lines.push_back(Speak(LineKind::Limit, OUPartBuilder::ClaimLimit()));
+    return Lines;
+}
+
 void SurveySession::MarkAuthorized(const Proposal& Item)
 {
     switch (Item.Kind)
@@ -2158,10 +2376,18 @@ void SurveySession::MarkDenied(const Proposal& Item)
         bResearchHypothesisAuthorized = false;
         break;
     case ProposalKind::CommitModularPart:
-        bPartCommitDecided = true;
-        bPartCommitAuthorized = false;
         Parts.DenyCommit();
-        Parts.Clear();
+        if (Parts.Current().bActive)
+        {
+            // Player cancelled a PartBuilder proposal; keep the draft and allow assemble → propose again.
+            bPartCommitDecided = false;
+            bPartCommitAuthorized = false;
+        }
+        else
+        {
+            bPartCommitDecided = true;
+            bPartCommitAuthorized = false;
+        }
         break;
     case ProposalKind::EstablishModularPart:
         bPartEstablishDecided = true;
@@ -2391,15 +2617,34 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         std::string PartLimit = OUPartRegistry::ClaimLimit();
         if (bSucceeded)
         {
-            Parts.Clear();
-            Parts.BeginPart("part.instrument_mount", "Survey instrument mount", TileX, TileY, Zoom);
-            Parts.SetMeshLabel("engine.basic_cylinder");
-            Parts.AddSocket("mount", "instrument", "Observation: socket reserved for a future instrument attachment.");
-            Parts.SetObservationNotes("Portable PartBuilder draft for a survey instrument mount. Mesh label is a placeholder, not a cooked asset.");
-            Parts.SetInterpretationNotes("Draft readiness for authorize-gated Prototype commit only.");
+            const bool bPlayerDraftReady = Parts.Current().bActive && Parts.Validate().bReady;
+            if (!bPlayerDraftReady)
+            {
+                Parts.Clear();
+                Parts.BeginPart("part.instrument_mount", "Survey instrument mount", TileX, TileY, Zoom);
+                Parts.SetMeshLabel("engine.basic_cylinder");
+                Parts.AddSocket("mount", "instrument", "Observation: socket reserved for a future instrument attachment.");
+                Parts.SetObservationNotes(
+                    "Portable PartBuilder draft for a survey instrument mount. Mesh label is a placeholder, not a cooked asset.");
+                Parts.SetInterpretationNotes("Draft readiness for authorize-gated Prototype commit only.");
+            }
+            else
+            {
+                Parts.SetObservationNotes(
+                    Parts.Current().ObservationNotes.empty()
+                        ? "In-game PartBuilder draft authorized for Prototype commit. Mesh label is a placeholder, not a cooked asset."
+                        : Parts.Current().ObservationNotes);
+                Parts.SetInterpretationNotes(
+                    Parts.Current().InterpretationNotes.empty()
+                        ? "Draft readiness for authorize-gated Prototype commit only."
+                        : Parts.Current().InterpretationNotes);
+            }
             OUPartRegistry::CommitToken Fresh;
             OUPartRegistry::CommittedPart Committed;
-            bPartOk = Parts.RequestCommit("survey instrument mount prototype", Fresh)
+            const std::string CommitReason = bPlayerDraftReady
+                ? "in-game PartBuilder prototype commit"
+                : "survey instrument mount prototype";
+            bPartOk = Parts.RequestCommit(CommitReason, Fresh)
                 && Parts.AuthorizeAndCommit(Fresh, Committed, PartLimit);
             if (bPartOk)
             {
@@ -2412,8 +2657,8 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         }
         else
         {
+            // Keep a player draft so PartBuilder can revise after a failed execute.
             Parts.DenyCommit();
-            Parts.Clear();
         }
         bPartCommitExecuted = bPartOk;
         bEffectiveSucceeded = bPartOk;

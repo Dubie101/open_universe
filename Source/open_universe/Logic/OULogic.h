@@ -7,6 +7,7 @@
 #include "OUCommunityPack.h"
 #include "OUExperiment.h"
 #include "OULifecycle.h"
+#include "OUPartBuilder.h"
 #include "OUPartRegistry.h"
 #include "OUResearch.h"
 #include "OUScanLayers.h"
@@ -287,6 +288,12 @@ public:
     std::vector<Line> Observe(const Observation& Obs);
     std::vector<Line> Ask();
     std::vector<Line> RequestReport();
+    // In-game PartBuilder: assemble a draft, then queue authorize-gated CommitModularPart.
+    std::vector<Line> BeginPartDraft(int TileX, int TileY, int Zoom = 0);
+    std::vector<Line> CyclePartDraftMesh();
+    std::vector<Line> AddPartDraftSocket();
+    std::vector<Line> ClearPartDraft();
+    std::vector<Line> ProposePartCommit();
     DecisionResult Authorize();
     std::vector<Line> Deny();
     std::vector<Line> Challenge(const std::string& Reason);
@@ -326,6 +333,13 @@ public:
     std::string ScanLayerCatalogText() const;
     // Compact research/parts/experiment journal for HUD and console (record, not a score).
     std::string FieldJournalText() const;
+    // In-game PartBuilder panel text (draft assembly UX, not a score).
+    std::string PartBuilderPanelText() const;
+    const OUPartRegistry::PartDraft& CurrentPartDraft() const;
+    OUPartRegistry::ValidationReport ValidatePartDraft() const;
+    bool HasActivePartDraft() const;
+    int PartBuilderMeshPresetIndex() const;
+    int PartBuilderNextSocketPresetIndex() const;
 
     // Export a shareable community pack of local detail overlays (+ base context).
     OUCommunityPack::Pack ExportCommunityPack(
@@ -355,6 +369,8 @@ private:
     std::vector<OULifecycle::LifecycleRecord> FacilityRecords;
     std::vector<OUResearch::Hypothesis> HypothesisRecords;
     OUPartRegistry::Registry Parts;
+    int PartMeshPresetIndex = 0;
+    int PartNextSocketPresetIndex = 0;
     std::vector<OUExperiment::RecipeDefinition> Recipes;
     std::vector<OUExperiment::RecipeRun> ExperimentRunRecords;
     std::vector<std::string> CapabilityRecords;

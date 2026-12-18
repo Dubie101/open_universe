@@ -439,6 +439,83 @@ void AOUSurveyGameMode::ToggleAudit()
 void AOUSurveyGameMode::ToggleJournal()
 {
     bJournalVisible = !bJournalVisible;
+    if (bJournalVisible)
+    {
+        bPartBuilderVisible = false;
+    }
+}
+
+void AOUSurveyGameMode::TogglePartBuilder()
+{
+    bPartBuilderVisible = !bPartBuilderVisible;
+    if (bPartBuilderVisible)
+    {
+        bJournalVisible = false;
+        bAuditVisible = false;
+    }
+}
+
+void AOUSurveyGameMode::BeginPartBuilderDraft()
+{
+    EnsureSession();
+    if (!bPartBuilderVisible)
+    {
+        bPartBuilderVisible = true;
+        bJournalVisible = false;
+        bAuditVisible = false;
+    }
+    const int32 TileX = bHasCurrentTile ? CurrentTileX : 0;
+    const int32 TileY = bHasCurrentTile ? CurrentTileY : 0;
+    EnqueueSpeech(ToSpeech(SessionState->Session.BeginPartDraft(TileX, TileY, 0)), true);
+    PushFeedback(TEXT("PartBuilder"), TEXT("Draft opened — M mesh, O socket, G propose when ready."), true);
+}
+
+void AOUSurveyGameMode::CyclePartBuilderMesh()
+{
+    EnsureSession();
+    if (!bPartBuilderVisible)
+    {
+        return;
+    }
+    EnqueueSpeech(ToSpeech(SessionState->Session.CyclePartDraftMesh()), true);
+}
+
+void AOUSurveyGameMode::AddPartBuilderSocket()
+{
+    EnsureSession();
+    if (!bPartBuilderVisible)
+    {
+        return;
+    }
+    EnqueueSpeech(ToSpeech(SessionState->Session.AddPartDraftSocket()), true);
+}
+
+void AOUSurveyGameMode::ClearPartBuilderDraft()
+{
+    EnsureSession();
+    if (!bPartBuilderVisible)
+    {
+        return;
+    }
+    EnqueueSpeech(ToSpeech(SessionState->Session.ClearPartDraft()), true);
+    PushFeedback(TEXT("PartBuilder"), TEXT("Draft cleared."), true);
+}
+
+void AOUSurveyGameMode::ProposePartBuilderCommit()
+{
+    EnsureSession();
+    if (!bPartBuilderVisible)
+    {
+        bPartBuilderVisible = true;
+        bJournalVisible = false;
+        bAuditVisible = false;
+    }
+    EnqueueSpeech(ToSpeech(SessionState->Session.ProposePartCommit()), true);
+    if (SessionState->Session.Pending() != nullptr
+        && SessionState->Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart)
+    {
+        PushFeedback(TEXT("PartBuilder"), TEXT("Commit proposal waiting — E authorize or X deny."), true);
+    }
 }
 
 void AOUSurveyGameMode::AskAssistant()
@@ -724,6 +801,15 @@ FString AOUSurveyGameMode::GetFieldJournalText() const
     return Utf8ToFString(SessionState->Session.FieldJournalText());
 }
 
+FString AOUSurveyGameMode::GetPartBuilderPanelText() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.PartBuilderPanelText());
+}
+
 bool AOUSurveyGameMode::IsAuditVisible() const
 {
     return bAuditVisible;
@@ -732,6 +818,11 @@ bool AOUSurveyGameMode::IsAuditVisible() const
 bool AOUSurveyGameMode::IsJournalVisible() const
 {
     return bJournalVisible;
+}
+
+bool AOUSurveyGameMode::IsPartBuilderVisible() const
+{
+    return bPartBuilderVisible;
 }
 
 bool AOUSurveyGameMode::IsAssistantPresent() const

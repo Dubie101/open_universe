@@ -162,6 +162,23 @@ void ShowJournalCommand()
     }
 }
 
+void ShowPartBuilderCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowPartBuilder needs a running survey game."));
+        return;
+    }
+    Mode->TogglePartBuilder();
+    const FString Panel = Mode->GetPartBuilderPanelText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Panel);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(210, 190, 140), Panel.Left(240));
+    }
+}
+
 void ListScanLayersCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -266,6 +283,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowJournal"),
         TEXT("Print the field journal (facilities, hypotheses, parts, mounts, recipes) to the log."),
         FConsoleCommandDelegate::CreateStatic(&ShowJournalCommand));
+    static FAutoConsoleCommand ShowPartBuilderConsoleCommand(
+        TEXT("ou.ShowPartBuilder"),
+        TEXT("Toggle the in-game PartBuilder panel and print the draft assemble status to the log."),
+        FConsoleCommandDelegate::CreateStatic(&ShowPartBuilderCommand));
     static FAutoConsoleCommand ListScanLayersConsoleCommand(
         TEXT("ou.ListScanLayers"),
         TEXT("List base-layer and higher-quality scan-detail overlays for the live survey session."),
@@ -290,6 +311,7 @@ void RegisterSurveyConsole()
     (void)ListPartsConsoleCommand;
     (void)ListRecipesConsoleCommand;
     (void)ShowJournalConsoleCommand;
+    (void)ShowPartBuilderConsoleCommand;
     (void)ListScanLayersConsoleCommand;
     (void)ExportCommunityPackConsoleCommand;
     (void)ImportCommunityPackConsoleCommand;
