@@ -151,6 +151,8 @@ Unauthenticated execution paths must refuse and audit.
 | Check | Meaning |
 |---|---|
 | `python3 tools/check_game_build.py` | Portable rules + structure; no Unreal cook |
+| `python3 tools/check_cook_pipeline.py` | Cook/package wiring (configs, scripts, docs); no RunUAT |
+| `./tools/cook_game.sh` with `UE_ROOT` | BuildCookRun → `Packages/` (licensed engine required) |
 | UE 5.4 PIE on `/Engine/Maps/Entry` | Playable survey + physics probe (engine verify) |
 | UE 5.8.4 checkout | Version skew — do not assume project/engine match |
 

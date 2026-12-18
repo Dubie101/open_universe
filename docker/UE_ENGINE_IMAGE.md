@@ -104,3 +104,10 @@ Optional bake-oriented service (image must already exist):
 ```bash
 docker compose -f docker/docker-compose.yml --profile baked run --rm open-universe-baked
 ```
+
+Cook/package (RunUAT) with a mounted or baked engine — see `docs/packaging.md`:
+
+```bash
+docker compose -f docker/docker-compose.yml --profile cook run --rm open-universe-cook
+docker compose -f docker/docker-compose.yml --profile cook-baked run --rm open-universe-cook-baked
+```

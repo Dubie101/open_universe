@@ -126,8 +126,21 @@ Play from `/Engine/Maps/Entry` in Unreal Engine 5.4. WASD moves, mouse looks, Sh
 python3 tools/check_game_build.py
 ```
 
+## Cook / package (playable build)
+
+Survey systems cook against `/Engine/Maps/Entry` with `OUSurveyGameMode`. Portable checks do not need Unreal; packaging does.
+
+```bash
+python3 tools/check_cook_pipeline.py   # wiring only
+export UE_ROOT=/path/to/UE_5.4         # licensed Linux engine + RunUAT
+./tools/cook_game.sh                   # BuildCookRun → Packages/
+```
+
+Details: `docs/packaging.md`. Do not invent Epic credentials; engine-image bake secrets are listed in `docker/UE_ENGINE_IMAGE.md`.
+
 ## Validation scripts
 
 - `python3 tools/check_unreal_baseline.py`
 - `python3 tools/check_comment_map_sync.py`
 - `python3 tools/check_game_build.py`
+- `python3 tools/check_cook_pipeline.py`

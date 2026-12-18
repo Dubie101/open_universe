@@ -123,3 +123,5 @@ python3 tools/check_game_build.py
 That compiles and runs the portable rules tests. It does not cook a map.
 
 If Unreal is installed, `tools/build_game.sh` runs those checks and then the Linux editor compile when `UE_ROOT` points at an engine. A missing engine is reported. It is not reported as a successful cook.
+
+To cook and package a playable Linux build (game target + `/Engine/Maps/Entry`), use `tools/cook_game.sh` with the same `UE_ROOT`. See `docs/packaging.md`. Portable CI validates cook wiring via `tools/check_cook_pipeline.py` without RunUAT.
