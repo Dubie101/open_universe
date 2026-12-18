@@ -283,6 +283,35 @@ void LoadSessionCommand()
     }
 }
 
+void ShowVitalsCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowVitals needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetVitalsStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(210, 180, 140), Text.Left(240));
+    }
+}
+
+void ApplyFieldKitCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ApplyFieldKit needs a running survey game."));
+        return;
+    }
+    Mode->ApplyFieldKitFromInput();
+    const FString Text = Mode->GetVitalsStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -345,6 +374,14 @@ void RegisterSurveyConsole()
         TEXT("ou.LoadSession"),
         TEXT("Restore the newest portable survey catalog under Saved/Sessions into the live session."),
         FConsoleCommandDelegate::CreateStatic(&LoadSessionCommand));
+    static FAutoConsoleCommand ShowVitalsConsoleCommand(
+        TEXT("ou.ShowVitals"),
+        TEXT("Print explorer field-vitals (HP / status / last hazard) to the log. Simulation readiness, not medical truth."),
+        FConsoleCommandDelegate::CreateStatic(&ShowVitalsCommand));
+    static FAutoConsoleCommand ApplyFieldKitConsoleCommand(
+        TEXT("ou.ApplyFieldKit"),
+        TEXT("Apply a field-kit heal (same as Y). Bonus when on an Established facility tile."),
+        FConsoleCommandDelegate::CreateStatic(&ApplyFieldKitCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
@@ -360,6 +397,8 @@ void RegisterSurveyConsole()
     (void)ExportCommunityPackConsoleCommand;
     (void)ImportCommunityPackConsoleCommand;
     (void)LoadSessionConsoleCommand;
+    (void)ShowVitalsConsoleCommand;
+    (void)ApplyFieldKitConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

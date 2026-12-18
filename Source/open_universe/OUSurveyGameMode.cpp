@@ -1,5 +1,6 @@
 #include "OUSurveyGameMode.h"
 
+#include "Logic/OUHealth.h"
 #include "Logic/OUInteract.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
@@ -9,6 +10,8 @@
 #include "OUSurveyBridge.h"
 #include "OUSurveyHUD.h"
 #include "OUSurveyWorld.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFile.h"
@@ -278,6 +281,139 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
             TEXT("Observed"),
             FString::Printf(TEXT("Tile x%d/y%d noted with missing samples — not turned into a zero."), X, Y),
             false);
+    }
+    MaybeApplyAnomalyExposure(X, Y, bAnomaly);
+}
+
+void AOUSurveyGameMode::NotifyFallHazard(APawn* InExplorer)
+{
+    std::string Message;
+    const bool bDamaged = OUHealth::ApplyDamage(
+        ExplorerVitals,
+        OUHealth::FallDamage,
+        OUHealth::HazardKind::Fall,
+        Message);
+    if (bDamaged)
+    {
+        const bool bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
+        PushFeedback(
+            bDowned ? TEXT("Downed") : TEXT("Fall"),
+            Utf8ToFString(Message).Left(160),
+            false);
+        if (SessionState)
+        {
+            EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), true);
+        }
+        if (bDowned)
+        {
+            std::string RescueMessage;
+            if (OUHealth::RespawnFromDowned(ExplorerVitals, RescueMessage))
+            {
+                PushFeedback(TEXT("Rescued"), Utf8ToFString(RescueMessage).Left(160), true);
+                if (SessionState)
+                {
+                    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(RescueMessage)), false);
+                }
+            }
+        }
+    }
+    RescueExplorerPawn(InExplorer ? InExplorer : Explorer.Get());
+}
+
+void AOUSurveyGameMode::ApplyFieldKitFromInput()
+{
+    std::string Message;
+    const bool bOk = OUHealth::ApplyFieldKit(ExplorerVitals, IsAtEstablishedFacilityTile(), Message);
+    PushFeedback(
+        bOk ? TEXT("Field kit") : TEXT("Field kit"),
+        Utf8ToFString(Message).Left(160),
+        bOk);
+    if (SessionState && bOk)
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), true);
+    }
+}
+
+void AOUSurveyGameMode::MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool bAnomaly)
+{
+    if (!bAnomaly)
+    {
+        return;
+    }
+    if (bHasExposureTile && LastExposureTileX == TileX && LastExposureTileY == TileY)
+    {
+        return;
+    }
+    bHasExposureTile = true;
+    LastExposureTileX = TileX;
+    LastExposureTileY = TileY;
+
+    std::string Message;
+    if (!OUHealth::ApplyDamage(
+            ExplorerVitals,
+            OUHealth::AnomalyExposureDamage,
+            OUHealth::HazardKind::AnomalyExposure,
+            Message))
+    {
+        return;
+    }
+
+    const bool bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
+    PushFeedback(
+        bDowned ? TEXT("Downed") : TEXT("Exposure"),
+        Utf8ToFString(Message).Left(160),
+        false);
+    if (SessionState)
+    {
+        EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(Message)), false);
+    }
+    if (bDowned)
+    {
+        std::string RescueMessage;
+        if (OUHealth::RespawnFromDowned(ExplorerVitals, RescueMessage))
+        {
+            PushFeedback(TEXT("Rescued"), Utf8ToFString(RescueMessage).Left(160), true);
+            if (SessionState)
+            {
+                EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem(RescueMessage)), false);
+            }
+        }
+        RescueExplorerPawn(Explorer.Get());
+    }
+}
+
+bool AOUSurveyGameMode::IsAtEstablishedFacilityTile() const
+{
+    if (!SessionState || !bHasCurrentTile)
+    {
+        return false;
+    }
+    for (const OULifecycle::LifecycleRecord& Facility : SessionState->Session.Facilities())
+    {
+        if (Facility.Kind == OULifecycle::RecordKind::Facility
+            && Facility.Status == OULifecycle::EstablishmentStatus::Established
+            && Facility.TileX == CurrentTileX
+            && Facility.TileY == CurrentTileY)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void AOUSurveyGameMode::RescueExplorerPawn(APawn* InExplorer)
+{
+    if (!InExplorer)
+    {
+        return;
+    }
+    InExplorer->SetActorLocation(GetRescueLocation());
+    if (ACharacter* AsCharacter = Cast<ACharacter>(InExplorer))
+    {
+        if (UCharacterMovementComponent* Move = AsCharacter->GetCharacterMovement())
+        {
+            Move->StopMovementImmediately();
+        }
     }
 }
 
@@ -1019,12 +1155,17 @@ void AOUSurveyGameMode::GetInteractionPrompt(FOUInteractionPrompt& OutPrompt) co
             || !SessionState->Session.ExperimentRuns().empty()
             || !SessionState->Session.ScanLayers().empty();
         Hints.bCatalogDirty = Progress.TilesMeasured > 0 || Hints.bJournalHasRecords;
+        Hints.bVitalsImpaired = ExplorerVitals.Hp < ExplorerVitals.MaxHp;
         if (const OULogic::Proposal* Pending = SessionState->Session.Pending())
         {
             Hints.bHasPendingProposal = true;
             Hints.PendingKind = OULogic::ToString(Pending->Kind);
             Hints.PendingSummary = Pending->Summary;
         }
+    }
+    else
+    {
+        Hints.bVitalsImpaired = ExplorerVitals.Hp < ExplorerVitals.MaxHp;
     }
     if (bHasCurrentTile)
     {
@@ -1108,6 +1249,8 @@ FString AOUSurveyGameMode::GetStatusText() const
         return TEXT("Session not open.");
     }
     FString Status = Utf8ToFString(SessionState->Session.ProgressText());
+    Status += TEXT("\n");
+    Status += Utf8ToFString(OUHealth::FormatHudLine(ExplorerVitals));
     if (SurveyWorld)
     {
         Status += TEXT("\n");
@@ -1120,6 +1263,24 @@ FString AOUSurveyGameMode::GetStatusText() const
         }
     }
     return Status;
+}
+
+void AOUSurveyGameMode::GetVitalsSnapshot(FOUVitalsSnapshot& OutVitals) const
+{
+    OutVitals = FOUVitalsSnapshot();
+    OutVitals.Hp = ExplorerVitals.Hp;
+    OutVitals.MaxHp = ExplorerVitals.MaxHp;
+    OutVitals.Fraction = ExplorerVitals.MaxHp > 0.f
+        ? FMath::Clamp(ExplorerVitals.Hp / ExplorerVitals.MaxHp, 0.f, 1.f)
+        : 0.f;
+    OutVitals.Status = UTF8_TO_TCHAR(OUHealth::ToString(ExplorerVitals.State));
+    OutVitals.HudLine = Utf8ToFString(OUHealth::FormatHudLine(ExplorerVitals));
+    OutVitals.bDowned = ExplorerVitals.State == OUHealth::Status::Downed;
+}
+
+FString AOUSurveyGameMode::GetVitalsStatusText() const
+{
+    return Utf8ToFString(OUHealth::FormatStatusText(ExplorerVitals));
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

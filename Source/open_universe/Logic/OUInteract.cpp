@@ -165,6 +165,10 @@ PromptFrame BuildPrompt(
     {
         AppendAffordance(Frame.Affordances, "R", "request report", true);
     }
+    if (Hints.bVitalsImpaired)
+    {
+        AppendAffordance(Frame.Affordances, "Y", "field kit", true);
+    }
     AppendAffordance(Frame.Affordances, "B", "PartBuilder", true);
     AppendAffordance(Frame.Affordances, "H", "dispatch builder", true);
     AppendAffordance(Frame.Affordances, "K", "builder status", false);

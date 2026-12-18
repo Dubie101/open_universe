@@ -1,5 +1,6 @@
 #include "Logic/OULogic.h"
 #include "Logic/OUExperiment.h"
+#include "Logic/OUHealth.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -682,6 +683,60 @@ void TestAiBuilderAgent()
     Expect(OUBuilderAgent::ClaimLimit().find("not an LLM") != std::string::npos, "builder claim limit rejects LLM framing");
 }
 
+void TestFieldVitals()
+{
+    OUHealth::Vitals Vitals = OUHealth::MakeDefault();
+    Expect(Vitals.Hp == OUHealth::DefaultMaxHp, "default vitals start at max HP");
+    Expect(Vitals.State == OUHealth::Status::Nominal, "default status is Nominal");
+    Expect(OUHealth::FormatHudLine(Vitals).find("VITALS") != std::string::npos, "HUD line names VITALS");
+    Expect(OUHealth::ClaimLimit().find("not medical") != std::string::npos, "claim limit rejects medical framing");
+
+    std::string Message;
+    Expect(OUHealth::ApplyDamage(Vitals, OUHealth::FallDamage, OUHealth::HazardKind::Fall, Message), "fall damage applies");
+    Expect(Vitals.FallCount == 1, "fall count increments");
+    Expect(Vitals.Hp == OUHealth::DefaultMaxHp - OUHealth::FallDamage, "HP reduced by fall damage");
+    Expect(Vitals.State == OUHealth::Status::Nominal, "one fall of 35 stays Nominal above 50%");
+    Expect(Message.find("Fall") != std::string::npos, "fall message names hazard");
+
+    Expect(OUHealth::ApplyDamage(Vitals, OUHealth::AnomalyExposureDamage, OUHealth::HazardKind::AnomalyExposure, Message),
+        "anomaly exposure applies");
+    Expect(Vitals.ExposureCount == 1, "exposure count increments");
+
+    Expect(OUHealth::ApplyDamage(Vitals, 20.f, OUHealth::HazardKind::Other, Message), "extra damage reaches Impaired");
+    Expect(Vitals.State == OUHealth::Status::Impaired, "HP at or below 50% is Impaired");
+
+    Expect(OUHealth::ApplyFieldKit(Vitals, false, Message), "field kit heals when impaired");
+    Expect(Vitals.HealCount == 1, "heal count increments");
+    Expect(Vitals.Hp > 50.f, "field kit restores HP above impaired band");
+
+    // Drain to downed.
+    while (Vitals.State != OUHealth::Status::Downed)
+    {
+        Expect(OUHealth::ApplyDamage(Vitals, 40.f, OUHealth::HazardKind::Other, Message), "drain damage applies");
+    }
+    Expect(Vitals.Hp <= 0.f, "downed HP is depleted");
+    Expect(!OUHealth::ApplyHeal(Vitals, 10.f, Message), "heal refuses while downed");
+    Expect(!OUHealth::ApplyDamage(Vitals, 5.f, OUHealth::HazardKind::Fall, Message), "damage refuses while already downed");
+
+    Expect(OUHealth::RespawnFromDowned(Vitals, Message), "respawn recovers from downed");
+    Expect(Vitals.RespawnCount == 1, "respawn count increments");
+    Expect(Vitals.State != OUHealth::Status::Downed, "respawn clears Downed");
+    Expect(std::fabs(Vitals.Hp - OUHealth::DefaultMaxHp * OUHealth::RespawnHpFraction) < 0.01f,
+        "respawn restores fraction of max HP");
+    Expect(Message.find("Rescued") != std::string::npos, "respawn message mentions rescue");
+
+    Expect(OUHealth::ApplyFieldKit(Vitals, true, Message), "facility rest kit applies");
+    Expect(Message.find("Established facility") != std::string::npos, "facility bonus is labeled");
+    Expect(OUHealth::FormatStatusText(Vitals).find("FIELD VITALS") != std::string::npos, "status text has header");
+
+    OUInteract::SessionHints Hints;
+    Hints.bVitalsImpaired = true;
+    OUInteract::FocusTile Focus;
+    Focus.bValid = true;
+    const OUInteract::PromptFrame Impaired = OUInteract::BuildPrompt(Hints, Focus, nullptr);
+    Expect(Impaired.Hints.find("Y field kit") != std::string::npos, "impaired vitals surface field-kit affordance");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -729,6 +784,7 @@ int RunUnitTests()
     TestInteractionPrompts();
     TestPartBuilderLoop();
     TestAiBuilderAgent();
+    TestFieldVitals();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
