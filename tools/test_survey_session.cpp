@@ -3,6 +3,7 @@
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUSampling.h"
+#include "Logic/OUSimCore.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -916,6 +917,94 @@ void TestSurveySampling()
     Expect(Tile->ObservationData.PlatformLabel == "GroundWalk", "observation keeps platform label");
 }
 
+struct SimCounters
+{
+    int CriticalRuns = 0;
+    int BackgroundRuns = 0;
+    int LastCriticalStep = -1;
+};
+
+void SimCriticalTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    SimCounters* Counters = static_cast<SimCounters*>(UserData);
+    ++Counters->CriticalRuns;
+    Counters->LastCriticalStep = static_cast<int>(Ctx.StepIndex);
+}
+
+void SimBackgroundTick(void* UserData, const OUSimCore::StepContext& Ctx)
+{
+    (void)Ctx;
+    SimCounters* Counters = static_cast<SimCounters*>(UserData);
+    ++Counters->BackgroundRuns;
+    // Burn a little wall time so soft-budget skips can trigger under a tiny budget.
+    volatile double Acc = 0.0;
+    for (int I = 0; I < 20000; ++I)
+    {
+        Acc += static_cast<double>(I) * 0.000001;
+    }
+    (void)Acc;
+}
+
+void TestSimCore()
+{
+    OUSimCore::Config Cfg;
+    Cfg.FixedDtSeconds = 0.1f;
+    Cfg.MaxSubstepsPerPump = 4;
+    Cfg.SoftBudgetMicros = 1.0; // intentionally tight so budget-aware systems can skip
+    Cfg.Seed = 42;
+
+    OUSimCore::Engine EngineA(Cfg);
+    OUSimCore::Engine EngineB(Cfg);
+    SimCounters CountersA;
+    SimCounters CountersB;
+
+    OUSimCore::SystemDesc Critical;
+    Critical.Id = "test.critical";
+    Critical.PriorityBand = OUSimCore::Priority::Critical;
+    Critical.PeriodSteps = 1;
+    Critical.bRespectBudget = false;
+
+    OUSimCore::SystemDesc Background;
+    Background.Id = "test.background";
+    Background.PriorityBand = OUSimCore::Priority::Background;
+    Background.PeriodSteps = 2;
+    Background.bRespectBudget = true;
+
+    Expect(EngineA.Register(Critical, &SimCriticalTick, &CountersA), "register critical A");
+    Expect(EngineA.Register(Background, &SimBackgroundTick, &CountersA), "register background A");
+    Expect(!EngineA.Register(Critical, &SimCriticalTick, &CountersA), "duplicate id rejected");
+    Expect(EngineB.Register(Critical, &SimCriticalTick, &CountersB), "register critical B");
+    Expect(EngineB.Register(Background, &SimBackgroundTick, &CountersB), "register background B");
+
+    EngineA.Step(4);
+    EngineB.Step(4);
+    Expect(CountersA.CriticalRuns == 4, "critical runs every step");
+    Expect(CountersA.BackgroundRuns >= 1, "background runs on even cadence");
+    Expect(CountersA.BackgroundRuns <= 2, "background period=2 caps runs at 2 over 4 steps");
+    Expect(EngineA.GetTelemetry().StepIndex == 4, "step index advances");
+    Expect(std::fabs(EngineA.GetTelemetry().SimTimeSeconds - 0.4) < 1e-6, "sim time is step*dt");
+    Expect(EngineA.GetTelemetry().Fingerprint == EngineB.GetTelemetry().Fingerprint, "identical schedules share fingerprint");
+    Expect(EngineA.FormatHudLine().find("SIM step") != std::string::npos, "hud line names SIM");
+    Expect(EngineA.FormatStatusText().find("not a finished simulation game") != std::string::npos, "status keeps claim limit");
+    Expect(OUSimCore::ClaimLimit().find("not a physical experiment") != std::string::npos, "claim limit is bounded");
+
+    // Pump with large dt should clamp substeps.
+    OUSimCore::Engine PumpEngine(Cfg);
+    SimCounters PumpCounters;
+    Expect(PumpEngine.Register(Critical, &SimCriticalTick, &PumpCounters), "register pump critical");
+    const int Substeps = PumpEngine.Pump(1.0f); // 10 steps of debt, clamp to 4
+    Expect(Substeps == 4, "pump clamps to MaxSubstepsPerPump");
+    Expect(PumpCounters.CriticalRuns == 4, "clamped pump still runs critical");
+    Expect(PumpEngine.GetTelemetry().ClampedSubsteps >= 1, "clamp is recorded");
+
+    // Budget-aware skip: critical still runs; background may skip after overrun.
+    Expect(CountersA.CriticalRuns == PumpCounters.CriticalRuns
+               || CountersA.CriticalRuns == 4,
+           "critical path remains authoritative");
+    const auto Stats = EngineA.GetSystemStats();
+    Expect(Stats.size() == 2, "system stats lists both registrations");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -971,6 +1060,7 @@ int RunUnitTests()
     TestFieldVitals();
     TestSurveyFlight();
     TestSurveySampling();
+    TestSimCore();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
