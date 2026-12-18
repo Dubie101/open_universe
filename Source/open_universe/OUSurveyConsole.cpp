@@ -162,6 +162,42 @@ void ListScanLayersCommand()
     }
 }
 
+void ExportCommunityPackCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ExportCommunityPack needs a running survey game."));
+        return;
+    }
+    FString Path;
+    FString Result;
+    const bool bOk = Mode->ExportCommunityPackFile(Path, Result);
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Result);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, bOk ? FColor(180, 220, 170) : FColor(220, 120, 90), Result.Left(240));
+    }
+}
+
+void ImportCommunityPackCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ImportCommunityPack needs a running survey game."));
+        return;
+    }
+    FString Path;
+    FString Result;
+    const bool bOk = Mode->ImportCommunityPackFile(Path, Result);
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Result);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, bOk ? FColor(180, 220, 170) : FColor(220, 120, 90), Result.Left(240));
+    }
+}
+
 void LoadSessionCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -214,6 +250,14 @@ void RegisterSurveyConsole()
         TEXT("ou.ListScanLayers"),
         TEXT("List base-layer and higher-quality scan-detail overlays for the live survey session."),
         FConsoleCommandDelegate::CreateStatic(&ListScanLayersCommand));
+    static FAutoConsoleCommand ExportCommunityPackConsoleCommand(
+        TEXT("ou.ExportCommunityPack"),
+        TEXT("Write a shareable community scan-detail pack under Saved/CommunityPacks from local detail overlays."),
+        FConsoleCommandDelegate::CreateStatic(&ExportCommunityPackCommand));
+    static FAutoConsoleCommand ImportCommunityPackConsoleCommand(
+        TEXT("ou.ImportCommunityPack"),
+        TEXT("Stage the newest Saved/CommunityPacks pack for authorize-gated local merge (E to apply)."),
+        FConsoleCommandDelegate::CreateStatic(&ImportCommunityPackCommand));
     static FAutoConsoleCommand LoadSessionConsoleCommand(
         TEXT("ou.LoadSession"),
         TEXT("Restore the newest portable survey catalog under Saved/Sessions into the live session."),
@@ -226,6 +270,8 @@ void RegisterSurveyConsole()
     (void)ListRecipesConsoleCommand;
     (void)ShowJournalConsoleCommand;
     (void)ListScanLayersConsoleCommand;
+    (void)ExportCommunityPackConsoleCommand;
+    (void)ImportCommunityPackConsoleCommand;
     (void)LoadSessionConsoleCommand;
 }
 

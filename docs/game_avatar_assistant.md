@@ -30,12 +30,16 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
 | Console `ou.ListScanLayers` | List base-layer tiles and higher-quality detail overlays |
+| Console `ou.ExportCommunityPack` | Write a shareable scan-detail pack under `Saved/CommunityPacks/` |
+| Console `ou.ImportCommunityPack` | Stage the newest pack under `Saved/CommunityPacks/` for authorize-gated merge |
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
 Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
 
-After the physics-probe decision, Iona may propose **ContributeScanDetail**: an authorize-gated higher-quality overlay on the base layer for a tile. The base stays on record; detail refines it. This is a local survey twin record, not GIS ground truth and not community pack sharing yet.
+After the physics-probe decision, Iona may propose **ContributeScanDetail**: an authorize-gated higher-quality overlay on the base layer for a tile. The base stays on record; detail refines it. This is a local survey twin record, not GIS ground truth.
+
+Share detail overlays as files: `ou.ExportCommunityPack` writes `Saved/CommunityPacks/pack_*.json` (`ou_community_pack_v1`). Another session can `ou.ImportCommunityPack` to stage the newest pack; Iona proposes **MergeCommunityPack**, and E authorize-merges overlays locally (existing local detail is not overwritten). This is file export/import only — not an online workshop, not multiplayer sync, and not GIS ground truth.
 
 After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
@@ -63,6 +67,7 @@ Implemented:
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
+- Portable community scan-detail packs (`OUCommunityPack`) with `ou.ExportCommunityPack` / `ou.ImportCommunityPack` and authorize-gated `MergeCommunityPack`.
 - Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
 - Portable experiment recipes (`OUExperiment`) with authorize-gated `RunExperimentRecipe`, method capability labels, recipe chaining, and `ou.ListRecipes`.

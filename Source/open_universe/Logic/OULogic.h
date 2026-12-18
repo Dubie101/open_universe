@@ -4,6 +4,7 @@
 // Observations stay separate from interpretations. Consequential actions require authorization.
 // This header is Unreal-free so the same rules can be tested without the engine.
 
+#include "OUCommunityPack.h"
 #include "OUExperiment.h"
 #include "OULifecycle.h"
 #include "OUPartRegistry.h"
@@ -43,6 +44,7 @@ enum class ProposalKind
     MountPartOnFacility,
     RunExperimentRecipe,
     ContributeScanDetail,
+    MergeCommunityPack,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -217,6 +219,11 @@ struct Progress
     int ScanBaseTiles = 0;
     int ScanDetailTiles = 0;
     int ScanTilesWithBoth = 0;
+    bool bCommunityPackMergeDecided = false;
+    bool bCommunityPackMergeAuthorized = false;
+    bool bCommunityPackMergeExecuted = false;
+    int CommunityPackMerges = 0;
+    bool bCommunityPackStaged = false;
     bool bCatalogPersisted = false;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
@@ -320,6 +327,26 @@ public:
     // Compact research/parts/experiment journal for HUD and console (record, not a score).
     std::string FieldJournalText() const;
 
+    // Export a shareable community pack of local detail overlays (+ base context).
+    OUCommunityPack::Pack ExportCommunityPack(
+        const std::string& PackId,
+        const std::string& Title,
+        const std::string& AuthorLabel,
+        const std::string& CreatedAtUtc,
+        const std::string& Notes = "") const;
+    std::string ExportCommunityPackJson(
+        const std::string& PackId,
+        const std::string& Title,
+        const std::string& AuthorLabel,
+        const std::string& CreatedAtUtc,
+        const std::string& Notes = "") const;
+    // Stage a parsed pack for authorize-gated merge. Does not mutate layers until execute.
+    bool StageCommunityPack(const OUCommunityPack::Pack& Pack, std::string& OutError);
+    bool StageCommunityPackJson(const std::string& Json, std::string& OutError);
+    bool HasStagedCommunityPack() const;
+    const OUCommunityPack::Pack* StagedCommunityPack() const;
+    void ClearStagedCommunityPack();
+
 private:
     IClock* Clock = nullptr;
     std::string SessionId;
@@ -332,6 +359,8 @@ private:
     std::vector<OUExperiment::RecipeRun> ExperimentRunRecords;
     std::vector<std::string> CapabilityRecords;
     std::vector<OUScanLayers::LayerRecord> ScanLayerRecords;
+    OUCommunityPack::Pack StagedPack;
+    bool bHasStagedPack = false;
     Proposal PendingProposal;
     ActionToken OpenToken;
     bool bPresent = true;
@@ -368,6 +397,10 @@ private:
     bool bScanDetailDecided = false;
     bool bScanDetailAuthorized = false;
     bool bScanDetailExecuted = false;
+    bool bCommunityPackMergeDecided = false;
+    bool bCommunityPackMergeAuthorized = false;
+    bool bCommunityPackMergeExecuted = false;
+    int CommunityPackMergeCount = 0;
     bool bCatalogPersisted = false;
     bool bReportFiled = false;
     int NextProposalId = 1;

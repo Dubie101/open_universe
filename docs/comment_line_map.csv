@@ -79,6 +79,21 @@ Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
 Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
 Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
 Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
+Source/open_universe/Logic/OUCommunityPack.cpp,327,namespace
+Source/open_universe/Logic/OUCommunityPack.cpp,436,First pass: optional base fill for missing foundation tiles.
+Source/open_universe/Logic/OUCommunityPack.cpp,459,Second pass: detail overlays that refine existing (or just-imported) bases.
+Source/open_universe/Logic/OUCommunityPack.cpp,540,namespace OUCommunityPack
+Source/open_universe/Logic/OUCommunityPack.h,3,Portable community scan-detail packs.
+Source/open_universe/Logic/OUCommunityPack.h,4,A pack carries shareable higher-quality detail overlays (and matching base context)
+Source/open_universe/Logic/OUCommunityPack.h,5,that others can authorize-merge onto their local foundation map.
+Source/open_universe/Logic/OUCommunityPack.h,6,"Not an online workshop, not multiplayer sync, and not GIS ground truth."
+Source/open_universe/Logic/OUCommunityPack.h,7,Unreal-free so rules tests exercise the same format without the engine.
+Source/open_universe/Logic/OUCommunityPack.h,36,Build a pack from session scan layers. Prefer including Detail overlays plus any Base
+Source/open_universe/Logic/OUCommunityPack.h,37,records needed so a recipient can see foundation context for those tiles.
+Source/open_universe/Logic/OUCommunityPack.h,49,Merge pack layers into the local session layers.
+Source/open_universe/Logic/OUCommunityPack.h,50,Detail overlays require a local (or pack-supplied) base and must not overwrite an existing detail.
+Source/open_universe/Logic/OUCommunityPack.h,51,Pack base rows may fill missing local base tiles only — they never replace an existing base.
+Source/open_universe/Logic/OUCommunityPack.h,61,namespace OUCommunityPack
 Source/open_universe/Logic/OUExperiment.cpp,230,namespace OUExperiment
 Source/open_universe/Logic/OUExperiment.h,3,Portable experiment recipes for the survey loop.
 Source/open_universe/Logic/OUExperiment.h,4,"Recipes are inspectable method steps (observation protocol + interpretation of outcome),"
@@ -99,16 +114,21 @@ Source/open_universe/Logic/OULifecycle.h,50,Builds a Prototype modular-part stub
 Source/open_universe/Logic/OULifecycle.h,53,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
 Source/open_universe/Logic/OULifecycle.h,59,namespace OULifecycle
 Source/open_universe/Logic/OULogic.cpp,104,namespace
-Source/open_universe/Logic/OULogic.cpp,1677,Chain available recipes after a successful mount. A denial stops further recipe proposals;
-Source/open_universe/Logic/OULogic.cpp,1678,a completed authorize+execute frees the next Available recipe (e.g. site consistency).
-Source/open_universe/Logic/OULogic.cpp,2690,namespace OULogic
+Source/open_universe/Logic/OULogic.cpp,636,Each newly staged pack gets a fresh authorize-gated merge decision.
+Source/open_universe/Logic/OULogic.cpp,1592,Staged community packs surface immediately so import → Ask → authorize works
+Source/open_universe/Logic/OULogic.cpp,1593,without waiting out the facility / recipe chain.
+Source/open_universe/Logic/OULogic.cpp,1781,Chain available recipes after a successful mount. A denial stops further recipe proposals;
+Source/open_universe/Logic/OULogic.cpp,1782,a completed authorize+execute frees the next Available recipe (e.g. site consistency).
+Source/open_universe/Logic/OULogic.cpp,2846,namespace OULogic
 Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
 Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
 Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
-Source/open_universe/Logic/OULogic.h,75,Negative means the comparison was not computed. Zero is real agreement.
-Source/open_universe/Logic/OULogic.h,292,"Build / restore a portable catalog of facilities, research, parts, and mounts."
-Source/open_universe/Logic/OULogic.h,320,"Compact research/parts/experiment journal for HUD and console (record, not a score)."
-Source/open_universe/Logic/OULogic.h,401,namespace OULogic
+Source/open_universe/Logic/OULogic.h,77,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,299,"Build / restore a portable catalog of facilities, research, parts, and mounts."
+Source/open_universe/Logic/OULogic.h,327,"Compact research/parts/experiment journal for HUD and console (record, not a score)."
+Source/open_universe/Logic/OULogic.h,330,Export a shareable community pack of local detail overlays (+ base context).
+Source/open_universe/Logic/OULogic.h,343,Stage a parsed pack for authorize-gated merge. Does not mutate layers until execute.
+Source/open_universe/Logic/OULogic.h,434,namespace OULogic
 Source/open_universe/Logic/OUPartRegistry.cpp,12,Non-cryptographic stable fingerprint for audit labels (same pattern family as OULogic).
 Source/open_universe/Logic/OUPartRegistry.cpp,24,namespace
 Source/open_universe/Logic/OUPartRegistry.cpp,193,Part commits stay Prototype until a later Establish action. Do not auto-promote.
@@ -160,12 +180,15 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,232,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyConsole.cpp,278,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyGameMode.cpp,54,namespace
 Source/open_universe/OUSurveyGameMode.h,54,* Write the portable session catalog + committed parts under Saved/.
 Source/open_universe/OUSurveyGameMode.h,58,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,74,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,78,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"
 Source/open_universe/OUSurveyWorld.cpp,381,Last argument cooks complex collision from the same triangles the player sees.
 Source/open_universe/OUSurveyWorld.cpp,446,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
+Source/open_universe/OUSurveyWorld.cpp,861,Pack merges are session-wide; still succeed with a labeled note when outside the grid.

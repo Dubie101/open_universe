@@ -854,6 +854,27 @@ bool AOUSurveyWorld::PlaceScanDetailMarker(int32 X, int32 Y, FString& OutResult)
     return true;
 }
 
+bool AOUSurveyWorld::PlaceCommunityPackMergeMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        // Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+        OutResult = TEXT("Community pack merge recorded in the session. No world marker was placed because the tile is outside the surveyed grid.");
+        return true;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 350.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Community pack\nDetail merge\nTile %d,%d\nLocal authorize only\nNot online workshop"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
+        FVector(0.2f, 0.2f, 0.55f));
+    OutResult = FString::Printf(
+        TEXT("Placed a community-pack merge marker at tile %d,%d. Shareable detail overlays were authorize-merged locally. This is not an online workshop sync and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
 bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
 {
     if (!GetWorld())

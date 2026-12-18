@@ -71,6 +71,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetScanLayerSummary() const;
 
+    /** Write a community scan-detail pack under Saved/CommunityPacks. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    bool ExportCommunityPackFile(FString& OutPath, FString& OutResult);
+
+    /** Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    bool ImportCommunityPackFile(FString& OutPath, FString& OutResult);
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetFieldJournalText() const;
 
