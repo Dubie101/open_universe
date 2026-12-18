@@ -143,8 +143,12 @@ const char* ToString(ProposalKind Kind)
         return "FileResearchHypothesis";
     case ProposalKind::CommitModularPart:
         return "CommitModularPart";
+    case ProposalKind::EstablishModularPart:
+        return "EstablishModularPart";
     case ProposalKind::RecordReplicationNote:
         return "RecordReplicationNote";
+    case ProposalKind::MountPartOnFacility:
+        return "MountPartOnFacility";
     case ProposalKind::ExportMesh:
         return "ExportMesh";
     case ProposalKind::RebuildVolume:
@@ -503,6 +507,138 @@ const std::vector<OUPartRegistry::CommittedPart>& SurveySession::CommittedParts(
     return Parts.AllCommitted();
 }
 
+const std::vector<OUPartRegistry::MountRecord>& SurveySession::MountedParts() const
+{
+    return Parts.AllMounts();
+}
+
+OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedAtUtc) const
+{
+    OUSessionPersist::Catalog Catalog;
+    Catalog.SessionId = SessionId;
+    Catalog.SavedAtUtc = SavedAtUtc;
+    Catalog.Facilities = FacilityRecords;
+    Catalog.Hypotheses = HypothesisRecords;
+    Catalog.Parts = Parts.AllCommitted();
+    Catalog.Mounts = Parts.AllMounts();
+    Catalog.bFacilityEstablishDecided = bFacilityEstablishDecided;
+    Catalog.bFacilityEstablishAuthorized = bFacilityEstablishAuthorized;
+    Catalog.bFacilityEstablishExecuted = bFacilityEstablishExecuted;
+    Catalog.bResearchHypothesisDecided = bResearchHypothesisDecided;
+    Catalog.bResearchHypothesisAuthorized = bResearchHypothesisAuthorized;
+    Catalog.bResearchHypothesisExecuted = bResearchHypothesisExecuted;
+    Catalog.bPartCommitDecided = bPartCommitDecided;
+    Catalog.bPartCommitAuthorized = bPartCommitAuthorized;
+    Catalog.bPartCommitExecuted = bPartCommitExecuted;
+    Catalog.bPartEstablishDecided = bPartEstablishDecided;
+    Catalog.bPartEstablishAuthorized = bPartEstablishAuthorized;
+    Catalog.bPartEstablishExecuted = bPartEstablishExecuted;
+    Catalog.bReplicationNoteDecided = bReplicationNoteDecided;
+    Catalog.bReplicationNoteAuthorized = bReplicationNoteAuthorized;
+    Catalog.bReplicationNoteExecuted = bReplicationNoteExecuted;
+    Catalog.bPartMountDecided = bPartMountDecided;
+    Catalog.bPartMountAuthorized = bPartMountAuthorized;
+    Catalog.bPartMountExecuted = bPartMountExecuted;
+    return Catalog;
+}
+
+std::string SurveySession::ExportCatalogJson(const std::string& SavedAtUtc) const
+{
+    return OUSessionPersist::SerializeCatalog(ExportCatalog(SavedAtUtc));
+}
+
+bool SurveySession::ImportCatalog(const OUSessionPersist::Catalog& Catalog, std::string& OutError)
+{
+    for (const OUPartRegistry::CommittedPart& Part : Catalog.Parts)
+    {
+        std::string Limit;
+        if (!Parts.RestoreCommitted(Part, Limit) && Limit.find("already present") == std::string::npos)
+        {
+            OutError = Limit;
+            return false;
+        }
+    }
+    Parts.ReplaceMounts(Catalog.Mounts);
+    for (const OULifecycle::LifecycleRecord& Facility : Catalog.Facilities)
+    {
+        bool bExists = false;
+        for (const OULifecycle::LifecycleRecord& Existing : FacilityRecords)
+        {
+            if (Existing.Id == Facility.Id && Existing.TileX == Facility.TileX && Existing.TileY == Facility.TileY
+                && Existing.Zoom == Facility.Zoom)
+            {
+                bExists = true;
+                break;
+            }
+        }
+        if (!bExists)
+        {
+            FacilityRecords.push_back(Facility);
+        }
+    }
+    for (const OUResearch::Hypothesis& Hypothesis : Catalog.Hypotheses)
+    {
+        bool bExists = false;
+        for (const OUResearch::Hypothesis& Existing : HypothesisRecords)
+        {
+            if (Existing.Id == Hypothesis.Id)
+            {
+                bExists = true;
+                break;
+            }
+        }
+        if (!bExists)
+        {
+            HypothesisRecords.push_back(Hypothesis);
+        }
+    }
+    bFacilityEstablishDecided = Catalog.bFacilityEstablishDecided;
+    bFacilityEstablishAuthorized = Catalog.bFacilityEstablishAuthorized;
+    bFacilityEstablishExecuted = Catalog.bFacilityEstablishExecuted;
+    bResearchHypothesisDecided = Catalog.bResearchHypothesisDecided;
+    bResearchHypothesisAuthorized = Catalog.bResearchHypothesisAuthorized;
+    bResearchHypothesisExecuted = Catalog.bResearchHypothesisExecuted;
+    bPartCommitDecided = Catalog.bPartCommitDecided;
+    bPartCommitAuthorized = Catalog.bPartCommitAuthorized;
+    bPartCommitExecuted = Catalog.bPartCommitExecuted;
+    bPartEstablishDecided = Catalog.bPartEstablishDecided;
+    bPartEstablishAuthorized = Catalog.bPartEstablishAuthorized;
+    bPartEstablishExecuted = Catalog.bPartEstablishExecuted;
+    bReplicationNoteDecided = Catalog.bReplicationNoteDecided;
+    bReplicationNoteAuthorized = Catalog.bReplicationNoteAuthorized;
+    bReplicationNoteExecuted = Catalog.bReplicationNoteExecuted;
+    bPartMountDecided = Catalog.bPartMountDecided;
+    bPartMountAuthorized = Catalog.bPartMountAuthorized;
+    bPartMountExecuted = Catalog.bPartMountExecuted;
+    bCatalogPersisted = true;
+    OutError.clear();
+    Audit("survey", "import", "catalog", "Imported persisted survey catalog. " + OUSessionPersist::ClaimLimit(), true, true, "");
+    return true;
+}
+
+bool SurveySession::ImportCatalogJson(const std::string& Json, std::string& OutError)
+{
+    OUSessionPersist::Catalog Catalog;
+    if (!OUSessionPersist::ParseCatalog(Json, Catalog, OutError))
+    {
+        return false;
+    }
+    return ImportCatalog(Catalog, OutError);
+}
+
+void SurveySession::MarkCatalogPersisted(bool bSucceeded)
+{
+    bCatalogPersisted = bSucceeded;
+    Audit(
+        "survey",
+        bSucceeded ? "persist" : "persist_failed",
+        "catalog",
+        bSucceeded ? ("Wrote survey catalog. " + OUSessionPersist::ClaimLimit()) : "Catalog write failed.",
+        true,
+        bSucceeded,
+        "");
+}
+
 const Proposal* SurveySession::Pending() const
 {
     if (PendingProposal.Kind == ProposalKind::None)
@@ -651,9 +787,16 @@ Progress SurveySession::GetProgress() const
     State.bPartCommitDecided = bPartCommitDecided;
     State.bPartCommitAuthorized = bPartCommitAuthorized;
     State.bPartCommitExecuted = bPartCommitExecuted;
+    State.bPartEstablishDecided = bPartEstablishDecided;
+    State.bPartEstablishAuthorized = bPartEstablishAuthorized;
+    State.bPartEstablishExecuted = bPartEstablishExecuted;
     State.bReplicationNoteDecided = bReplicationNoteDecided;
     State.bReplicationNoteAuthorized = bReplicationNoteAuthorized;
     State.bReplicationNoteExecuted = bReplicationNoteExecuted;
+    State.bPartMountDecided = bPartMountDecided;
+    State.bPartMountAuthorized = bPartMountAuthorized;
+    State.bPartMountExecuted = bPartMountExecuted;
+    State.bCatalogPersisted = bCatalogPersisted;
     for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
     {
         if (Facility.Kind == OULifecycle::RecordKind::Part)
@@ -685,11 +828,16 @@ Progress SurveySession::GetProgress() const
         }
     }
     State.PartsCommitted = static_cast<int>(Parts.AllCommitted().size());
+    State.PartsMounted = static_cast<int>(Parts.AllMounts().size());
     for (const OUPartRegistry::CommittedPart& Part : Parts.AllCommitted())
     {
         if (Part.Lifecycle.Status == OULifecycle::EstablishmentStatus::Prototype)
         {
             ++State.PartsPrototype;
+        }
+        else if (Part.Lifecycle.Status == OULifecycle::EstablishmentStatus::Established)
+        {
+            ++State.PartsEstablished;
         }
     }
     State.bReportFiled = bReportFiled;
@@ -730,7 +878,9 @@ Progress SurveySession::GetProgress() const
     State.bSurveyCountMet = State.TilesMeasured >= TargetMeasuredTiles;
     State.bResearchGoalMet = bResearchHypothesisDecided
         && (!bResearchHypothesisAuthorized || bReplicationNoteDecided);
-    State.bPartGoalMet = bPartCommitDecided;
+    State.bPartGoalMet = bPartCommitDecided
+        && (!bPartCommitAuthorized || bPartEstablishDecided)
+        && (!(bPartEstablishAuthorized && bFacilityEstablishAuthorized) || bPartMountDecided);
     const bool bRebuildSatisfied = State.LoadsAuthorized == 0 || bRebuildDecided;
     State.bReadyForReport = State.bSurveyCountMet && State.bAnomalyGoalMet && State.bResearchGoalMet
         && State.bPartGoalMet && bExportDecided && bRebuildSatisfied && !bReportFiled;
@@ -769,6 +919,14 @@ std::string SurveySession::MissingGoalsText() const
     if (!State.bPartCommitDecided)
     {
         Add("A modular part commit has not been authorized or denied.");
+    }
+    else if (State.bPartCommitAuthorized && !State.bPartEstablishDecided)
+    {
+        Add("A modular part establish has not been authorized or denied.");
+    }
+    else if (State.bPartEstablishAuthorized && State.bFacilityEstablishAuthorized && !State.bPartMountDecided)
+    {
+        Add("A modular part mount on the field facility has not been authorized or denied.");
     }
     if (!State.bExportDecided)
     {
@@ -831,13 +989,28 @@ std::string SurveySession::ProgressText() const
             : "denied")
         : "not decided")
            << " | committed " << State.PartsCommitted
-           << " prototypes " << State.PartsPrototype << "\n";
+           << " prototypes " << State.PartsPrototype
+           << " established " << State.PartsEstablished
+           << " mounted " << State.PartsMounted << "\n";
+    Stream << "Part establish " << (State.bPartEstablishDecided
+        ? (State.bPartEstablishAuthorized
+            ? (State.bPartEstablishExecuted ? "established (authorized lifecycle label)" : "authorized, awaiting execute")
+            : "denied")
+        : (State.bPartCommitAuthorized ? "not decided" : "not required"))
+           << "\n";
     Stream << "Replication note " << (State.bReplicationNoteDecided
         ? (State.bReplicationNoteAuthorized
             ? (State.bReplicationNoteExecuted ? "recorded" : "authorized, awaiting execute")
             : "denied")
         : (State.bResearchHypothesisAuthorized ? "not decided" : "not required"))
            << "\n";
+    Stream << "Part mount " << (State.bPartMountDecided
+        ? (State.bPartMountAuthorized
+            ? (State.bPartMountExecuted ? "mounted on facility" : "authorized, awaiting execute")
+            : "denied")
+        : (State.bPartEstablishAuthorized && State.bFacilityEstablishAuthorized ? "not decided" : "not required"))
+           << "\n";
+    Stream << "Catalog " << (State.bCatalogPersisted ? "persisted" : "not persisted") << "\n";
     Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Report " << (State.bReportFiled ? "filed" : (State.bReadyForReport ? "ready for decision" : "not ready")) << "\n";
@@ -939,6 +1112,23 @@ std::string SurveySession::BuildReport() const
                << " fingerprint=" << Part.CommitFingerprint << "\n";
     }
     Stream << OUPartRegistry::ClaimLimit() << "\n";
+    Stream << "\nPART MOUNTS\n";
+    if (Parts.AllMounts().empty())
+    {
+        Stream << "- none recorded\n";
+    }
+    for (const OUPartRegistry::MountRecord& Mount : Parts.AllMounts())
+    {
+        Stream << "- mount " << Mount.MountId << " part=" << Mount.PartId << " facility=" << Mount.FacilityId
+               << " socket=" << Mount.SocketName
+               << " at z" << Mount.Zoom << "/x" << Mount.TileX << "/y" << Mount.TileY << "\n"
+               << "  Observation: " << Mount.ObservationNotes << "\n"
+               << "  Interpretation: " << Mount.InterpretationNotes << "\n";
+    }
+    Stream << OUPartRegistry::MountClaimLimit() << "\n";
+    Stream << "\nPERSISTENCE\n";
+    Stream << "Catalog persisted: " << (bCatalogPersisted ? "yes" : "no") << "\n";
+    Stream << OUSessionPersist::ClaimLimit() << "\n";
     Stream << "\nLIMITS\n";
     Stream << "This report records the session. It is not an independently replicated result.\n";
     Stream << "Procedural or synthetic inputs, if noted above, are not validated sensor reads.\n";
@@ -982,9 +1172,17 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
         Item.Summary = "Commit a Prototype modular part (instrument mount) at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " via the portable PartBuilder registry.";
         Item.Consequence = "This authorize-commits a Prototype part record with sockets and a mesh label. It does not cook assets, open PartBuilder UI, or promote the part to Established.";
         break;
+    case ProposalKind::EstablishModularPart:
+        Item.Summary = "Establish the committed Prototype modular part at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + " (Prototype to Established).";
+        Item.Consequence = "This promotes the committed part lifecycle to Established under human authorization. It does not cook assets, validate engineering, or claim physical fitness.";
+        break;
     case ProposalKind::RecordReplicationNote:
         Item.Summary = "Record a replication note against the filed research hypothesis at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This appends a replication attempt note to the hypothesis. It is not independent physical replication and does not rewrite the linked observation.";
+        break;
+    case ProposalKind::MountPartOnFacility:
+        Item.Summary = "Mount the Established modular part onto the Established field facility at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence = "This records an authorized socket mount linking the part to the facility. It places a world marker only. It is not a cooked asset pack and not engineering validation.";
         break;
     case ProposalKind::ExportMesh:
         Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
@@ -1089,6 +1287,28 @@ Proposal SurveySession::NextProposal() const
             return MakeProposal(ProposalKind::CommitModularPart, PartTile);
         }
     }
+    if (bPartCommitAuthorized && bPartCommitExecuted && !bPartEstablishDecided)
+    {
+        const TileRecord* EstablishTile = FindLast();
+        if (!Parts.AllCommitted().empty())
+        {
+            const OUPartRegistry::CommittedPart& Part = Parts.AllCommitted().front();
+            for (const TileRecord& Candidate : Tiles)
+            {
+                if (Candidate.ObservationData.TileX == Part.Definition.TileX
+                    && Candidate.ObservationData.TileY == Part.Definition.TileY
+                    && Candidate.ObservationData.Zoom == Part.Definition.Zoom)
+                {
+                    EstablishTile = &Candidate;
+                    break;
+                }
+            }
+        }
+        if (EstablishTile != nullptr && EstablishTile->ObservationData.SampleCount > 0)
+        {
+            return MakeProposal(ProposalKind::EstablishModularPart, EstablishTile);
+        }
+    }
     if (bResearchHypothesisAuthorized && bResearchHypothesisExecuted && !bReplicationNoteDecided)
     {
         const TileRecord* ReplicationTile = nullptr;
@@ -1112,6 +1332,29 @@ Proposal SurveySession::NextProposal() const
         if (ReplicationTile != nullptr && ReplicationTile->ObservationData.SampleCount > 0)
         {
             return MakeProposal(ProposalKind::RecordReplicationNote, ReplicationTile);
+        }
+    }
+    if (bPartEstablishAuthorized && bPartEstablishExecuted && bFacilityEstablishAuthorized && bFacilityEstablishExecuted
+        && !bPartMountDecided)
+    {
+        const TileRecord* MountTile = FindLast();
+        if (!FacilityRecords.empty())
+        {
+            const OULifecycle::LifecycleRecord& Facility = FacilityRecords.front();
+            for (const TileRecord& Candidate : Tiles)
+            {
+                if (Candidate.ObservationData.TileX == Facility.TileX
+                    && Candidate.ObservationData.TileY == Facility.TileY
+                    && Candidate.ObservationData.Zoom == Facility.Zoom)
+                {
+                    MountTile = &Candidate;
+                    break;
+                }
+            }
+        }
+        if (MountTile != nullptr && MountTile->ObservationData.SampleCount > 0)
+        {
+            return MakeProposal(ProposalKind::MountPartOnFacility, MountTile);
         }
     }
     for (const TileRecord& Tile : Tiles)
@@ -1361,9 +1604,17 @@ void SurveySession::MarkAuthorized(const Proposal& Item)
         bPartCommitDecided = true;
         bPartCommitAuthorized = true;
         break;
+    case ProposalKind::EstablishModularPart:
+        bPartEstablishDecided = true;
+        bPartEstablishAuthorized = true;
+        break;
     case ProposalKind::RecordReplicationNote:
         bReplicationNoteDecided = true;
         bReplicationNoteAuthorized = true;
+        break;
+    case ProposalKind::MountPartOnFacility:
+        bPartMountDecided = true;
+        bPartMountAuthorized = true;
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -1415,9 +1666,17 @@ void SurveySession::MarkDenied(const Proposal& Item)
         Parts.DenyCommit();
         Parts.Clear();
         break;
+    case ProposalKind::EstablishModularPart:
+        bPartEstablishDecided = true;
+        bPartEstablishAuthorized = false;
+        break;
     case ProposalKind::RecordReplicationNote:
         bReplicationNoteDecided = true;
         bReplicationNoteAuthorized = false;
+        break;
+    case ProposalKind::MountPartOnFacility:
+        bPartMountDecided = true;
+        bPartMountAuthorized = false;
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -1649,6 +1908,33 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         bPartCommitExecuted = bPartOk;
         bEffectiveSucceeded = bPartOk;
     }
+    else if (Kind == ProposalKind::EstablishModularPart)
+    {
+        bool bEstablishOk = false;
+        std::string EstablishLimit = OUPartRegistry::ClaimLimit();
+        if (bSucceeded && !Parts.AllCommitted().empty())
+        {
+            bEstablishOk = Parts.PromoteCommitted(Parts.AllCommitted().front().Definition.PartId, EstablishLimit);
+            if (bEstablishOk)
+            {
+                EffectiveOutcome = Outcome + " " + EstablishLimit;
+            }
+            else
+            {
+                EffectiveOutcome = "Part establish refused. " + EstablishLimit;
+            }
+        }
+        else if (!bSucceeded)
+        {
+            EffectiveOutcome = Outcome;
+        }
+        else
+        {
+            EffectiveOutcome = "Part establish refused: no committed part is available.";
+        }
+        bPartEstablishExecuted = bEstablishOk;
+        bEffectiveSucceeded = bEstablishOk;
+    }
     else if (Kind == ProposalKind::RecordReplicationNote)
     {
         bReplicationNoteExecuted = bSucceeded;
@@ -1670,6 +1956,36 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
                 }
             }
         }
+    }
+    else if (Kind == ProposalKind::MountPartOnFacility)
+    {
+        bool bMountOk = false;
+        std::string MountLimit = OUPartRegistry::MountClaimLimit();
+        if (bSucceeded && !Parts.AllCommitted().empty() && !FacilityRecords.empty())
+        {
+            OUPartRegistry::MountRecord Mount;
+            const std::string PartId = Parts.AllCommitted().front().Definition.PartId;
+            const std::string FacilityId = FacilityRecords.front().Id;
+            bMountOk = Parts.MountOnFacility(PartId, FacilityId, "mount", TileX, TileY, Zoom, Mount, MountLimit);
+            if (bMountOk)
+            {
+                EffectiveOutcome = Outcome + " " + MountLimit;
+            }
+            else
+            {
+                EffectiveOutcome = "Part mount refused. " + MountLimit;
+            }
+        }
+        else if (!bSucceeded)
+        {
+            EffectiveOutcome = Outcome;
+        }
+        else
+        {
+            EffectiveOutcome = "Part mount refused: established facility and part are required.";
+        }
+        bPartMountExecuted = bMountOk;
+        bEffectiveSucceeded = bMountOk;
     }
     else if (Kind == ProposalKind::ExportMesh)
     {
@@ -1771,7 +2087,7 @@ DemoResult RunScriptedDemo()
         }
 
         int Guard = 0;
-        while (Session.Pending() != nullptr && Guard++ < 24)
+        while (Session.Pending() != nullptr && Guard++ < 40)
         {
             const ProposalKind Kind = Session.Pending()->Kind;
             if (Kind == ProposalKind::FileFieldReport)
@@ -1823,7 +2139,7 @@ DemoResult RunScriptedDemo()
     }
 
     int Guard = 0;
-    while (!Session.GetProgress().bReportFiled && Guard++ < 32)
+    while (!Session.GetProgress().bReportFiled && Guard++ < 48)
     {
         if (Session.Pending() == nullptr)
         {
@@ -1846,10 +2162,11 @@ DemoResult RunScriptedDemo()
                 Decision.Token.Payload.find("INTERPRETATIONS") == std::string::npos ||
                 Decision.Token.Payload.find("RESEARCH HYPOTHESES") == std::string::npos ||
                 Decision.Token.Payload.find("MODULAR PARTS") == std::string::npos ||
+                Decision.Token.Payload.find("PART MOUNTS") == std::string::npos ||
                 Decision.Token.Payload.find("not an independently replicated result") == std::string::npos ||
                 Decision.Token.Payload.find("sampling artifact") == std::string::npos)
             {
-                return Fail("field report did not separate observations, interpretations, research, parts, and the challenge");
+                return Fail("field report did not separate observations, interpretations, research, parts, mounts, and the challenge");
             }
         }
         Append(Session.NoteExecuted(Decision.Token, "demo write finished", true));

@@ -40,7 +40,9 @@ public:
     bool EstablishFieldFacility(int32 X, int32 Y, FString& OutResult);
     bool PlaceResearchHypothesisMarker(int32 X, int32 Y, FString& OutResult);
     bool PlaceModularPartMarker(int32 X, int32 Y, FString& OutResult);
+    bool EstablishModularPartMarker(int32 X, int32 Y, FString& OutResult);
     bool PlaceReplicationNoteMarker(int32 X, int32 Y, FString& OutResult);
+    bool PlacePartMountMarker(int32 X, int32 Y, FString& OutResult);
     FString GetWorldTwinStatusText() const;
     bool GetTwinContactPrediction(int32 X, int32 Y, float& OutSimulatedContactZCm, FString& OutObservation, FString& OutSimulation, FString& OutLimit) const;
     AOUPhysicsProbe* GetActivePhysicsProbe() const { return ActiveProbe; }

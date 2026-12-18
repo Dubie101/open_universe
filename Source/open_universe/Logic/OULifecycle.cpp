@@ -91,7 +91,7 @@ std::string DescribeRecord(const LifecycleRecord& Record)
 
 std::string StatusClaimLimit()
 {
-    return "Established is an authorized lifecycle label in the survey twin. It is not proof of real-world validation. A simulation is not a physical experiment.";
+    return "Established is an authorized lifecycle label in the survey twin. It does not establish real-world validation. A simulation is not a physical experiment.";
 }
 
 } // namespace OULifecycle

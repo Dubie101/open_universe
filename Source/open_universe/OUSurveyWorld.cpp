@@ -754,6 +754,26 @@ bool AOUSurveyWorld::PlaceModularPartMarker(int32 X, int32 Y, FString& OutResult
     return true;
 }
 
+bool AOUSurveyWorld::EstablishModularPartMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No established-part marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 200.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Modular part\nInstrument mount\nPrototype→Established\nTile %d,%d\nAuthorized lifecycle label"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")),
+        FVector(0.34f, 0.34f, 0.85f));
+    OutResult = FString::Printf(
+        TEXT("Promoted the instrument-mount marker at tile %d,%d to Established. This is an authorized lifecycle label, not engineering validation and not a physical experiment."),
+        X,
+        Y);
+    return true;
+}
+
 bool AOUSurveyWorld::PlaceReplicationNoteMarker(int32 X, int32 Y, FString& OutResult)
 {
     if (!IsInside(X, Y))
@@ -769,6 +789,26 @@ bool AOUSurveyWorld::PlaceReplicationNoteMarker(int32 X, int32 Y, FString& OutRe
         FVector(0.3f, 0.3f, 0.3f));
     OutResult = FString::Printf(
         TEXT("Placed a replication-note marker at tile %d,%d. This records a session re-inspection note on the filed hypothesis. It is not independent physical replication."),
+        X,
+        Y);
+    return true;
+}
+
+bool AOUSurveyWorld::PlacePartMountMarker(int32 X, int32 Y, FString& OutResult)
+{
+    if (!IsInside(X, Y))
+    {
+        OutResult = TEXT("Tile is outside the surveyed grid. No part-mount marker was placed.");
+        return false;
+    }
+    const FVector LocationCm = TileCenterCm(X, Y, SurfaceZCm(X, Y, 165.f));
+    SpawnMarker(
+        LocationCm,
+        FString::Printf(TEXT("Part mount\nSocket: mount\nOn field facility\nTile %d,%d\nNot engineering validation"), X, Y),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cone.Cone")),
+        FVector(0.22f, 0.22f, 0.4f));
+    OutResult = FString::Printf(
+        TEXT("Placed a socket-mount marker at tile %d,%d linking the Established instrument mount to the Established staging pad. This is not a cooked asset pack and not engineering validation."),
         X,
         Y);
     return true;
