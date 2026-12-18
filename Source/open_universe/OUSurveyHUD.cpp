@@ -143,36 +143,6 @@ void AOUSurveyHUD::DrawHUD()
             false);
     }
 
-    FOUSamplingSnapshot Sampling;
-    if (Mode)
-    {
-        Mode->GetSamplingSnapshot(Sampling);
-    }
-    else
-    {
-        Sampling.HudLine = TEXT("SAMPLE unavailable");
-    }
-    const float SampleY = FlightY + 116.f;
-    DrawPanel(20.f, SampleY, 430.f, 54.f, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
-    DrawText(TEXT("SURVEY SAMPLING"), FLinearColor(0.72f, 0.78f, 0.66f), 36.f, SampleY + 8.f, Small, 1.f, false);
-    DrawText(TEXT("fidelity labels, not sensors"), FLinearColor(0.55f, 0.6f, 0.56f), 168.f, SampleY + 8.f, Small, 1.f, false);
-    DrawText(Sampling.HudLine, FLinearColor(0.88f, 0.9f, 0.84f), 36.f, SampleY + 28.f, Small, 1.f, false);
-
-    FOUSimSnapshot Sim;
-    if (Mode)
-    {
-        Mode->GetSimSnapshot(Sim);
-    }
-    else
-    {
-        Sim.HudLine = TEXT("SIM unavailable");
-    }
-    const float SimY = SampleY + 62.f;
-    DrawPanel(20.f, SimY, 430.f, 48.f, FLinearColor(0.025f, 0.035f, 0.045f, 0.8f));
-    DrawText(TEXT("SIM CORE"), FLinearColor(0.66f, 0.78f, 0.86f), 36.f, SimY + 6.f, Small, 1.f, false);
-    DrawText(TEXT("STEP 1 scheduler, not finished product"), FLinearColor(0.52f, 0.58f, 0.62f), 120.f, SimY + 6.f, Small, 1.f, false);
-    DrawText(Sim.HudLine, FLinearColor(0.86f, 0.9f, 0.94f), 36.f, SimY + 26.f, Small, 0.9f, false);
-
     FOUInteractionPrompt Prompt;
     if (Mode)
     {
@@ -188,6 +158,42 @@ void AOUSurveyHUD::DrawHUD()
 
     const float InteractHeight = Prompt.bShowAuthorizeKeys ? 148.f : 128.f;
     const float InteractY = Height - InteractHeight - 12.f;
+
+    FOUSamplingSnapshot Sampling;
+    if (Mode)
+    {
+        Mode->GetSamplingSnapshot(Sampling);
+    }
+    else
+    {
+        Sampling.HudLine = TEXT("SAMPLE unavailable");
+    }
+    const float SampleY = FlightY + 116.f;
+    DrawPanel(20.f, SampleY, 430.f, 54.f, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
+    DrawText(TEXT("SURVEY SAMPLING"), FLinearColor(0.72f, 0.78f, 0.66f), 36.f, SampleY + 8.f, Small, 1.f, false);
+    DrawText(TEXT("fidelity labels, not sensors"), FLinearColor(0.55f, 0.6f, 0.56f), 168.f, SampleY + 8.f, Small, 1.f, false);
+    DrawText(Sampling.HudLine, FLinearColor(0.88f, 0.9f, 0.84f), 36.f, SampleY + 28.f, Small, 1.f, false);
+
+    // SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
+    // SESSION status + ou.ShowSim still expose telemetry).
+    FOUSimSnapshot Sim;
+    if (Mode)
+    {
+        Mode->GetSimSnapshot(Sim);
+    }
+    else
+    {
+        Sim.HudLine = TEXT("SIM unavailable");
+    }
+    const float SimPanelH = 48.f;
+    const float SimY = SampleY + 62.f;
+    if (SimY + SimPanelH + 8.f <= InteractY)
+    {
+        DrawPanel(20.f, SimY, 430.f, SimPanelH, FLinearColor(0.025f, 0.035f, 0.045f, 0.8f));
+        DrawText(TEXT("SIM CORE"), FLinearColor(0.66f, 0.78f, 0.86f), 36.f, SimY + 6.f, Small, 1.f, false);
+        DrawText(TEXT("STEP 1 scheduler, not finished product"), FLinearColor(0.52f, 0.58f, 0.62f), 120.f, SimY + 6.f, Small, 1.f, false);
+        DrawText(Sim.HudLine, FLinearColor(0.86f, 0.9f, 0.94f), 36.f, SimY + 26.f, Small, 0.9f, false);
+    }
     const FLinearColor InteractPanel = Prompt.bShowAuthorizeKeys
         ? FLinearColor(0.12f, 0.09f, 0.02f, 0.9f)
         : FLinearColor(0.07f, 0.06f, 0.025f, 0.84f);

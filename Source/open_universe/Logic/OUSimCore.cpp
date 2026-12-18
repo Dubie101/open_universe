@@ -225,6 +225,7 @@ void Engine::AdvanceOneStep()
     const auto BudgetStart = std::chrono::steady_clock::now();
     double SpentMicros = 0.0;
     bool bOverBudget = false;
+    const bool bFakeBudget = Cfg.FakeSystemCostMicros > 0.0;
 
     for (Registered& Sys : Systems)
     {
@@ -235,6 +236,10 @@ void Engine::AdvanceOneStep()
             ++Tele.SystemsSkippedCadence;
             continue;
         }
+
+        // Schedule fingerprint is cadence-based (eligible systems), not wall-clock skips.
+        const uint64_t IdLen = Sys.Desc.Id != nullptr ? static_cast<uint64_t>(std::char_traits<char>::length(Sys.Desc.Id)) : 0ull;
+        Tele.Fingerprint = MixFingerprint(Tele.Fingerprint, IdLen);
 
         if (Sys.Desc.bRespectBudget && bOverBudget)
         {
@@ -250,7 +255,14 @@ void Engine::AdvanceOneStep()
         ++Sys.RunCount;
         ++Tele.SystemsRun;
 
-        SpentMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - BudgetStart).count();
+        if (bFakeBudget)
+        {
+            SpentMicros += Cfg.FakeSystemCostMicros;
+        }
+        else
+        {
+            SpentMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - BudgetStart).count();
+        }
         if (SpentMicros > Cfg.SoftBudgetMicros)
         {
             if (!bOverBudget)
@@ -259,10 +271,6 @@ void Engine::AdvanceOneStep()
             }
             bOverBudget = true;
         }
-
-        // Fold system id length into fingerprint for inspectable step identity.
-        const uint64_t IdLen = Sys.Desc.Id != nullptr ? static_cast<uint64_t>(std::char_traits<char>::length(Sys.Desc.Id)) : 0ull;
-        Tele.Fingerprint = MixFingerprint(Tele.Fingerprint, IdLen);
     }
 }
 

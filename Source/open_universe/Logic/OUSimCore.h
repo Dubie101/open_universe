@@ -81,6 +81,9 @@ struct Config
     int MaxSubstepsPerPump = DefaultMaxSubsteps;
     double SoftBudgetMicros = DefaultSoftBudgetMicros;
     uint64_t Seed = DefaultSeed;
+    // When > 0, budget accounting charges this fixed cost per system run instead of
+    // wall-clock time. Keeps tests and replay fingerprints machine-independent.
+    double FakeSystemCostMicros = 0.0;
 };
 
 // Deterministic mix for step fingerprints (inspectable, not a crypto claim).
