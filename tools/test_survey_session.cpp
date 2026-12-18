@@ -1,6 +1,7 @@
 #include "Logic/OULogic.h"
 #include "Logic/OUExperiment.h"
 #include "Logic/OUInteract.h"
+#include "Logic/OUPartBuilder.h"
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
@@ -531,6 +532,7 @@ void TestInteractionPrompts()
     Expect(Explore.Banner.find("INTERACT") != std::string::npos, "explore banner names interact");
     Expect(Explore.Focus.find("x1/y2") != std::string::npos, "focus names underfoot tile");
     Expect(Explore.Hints.find("F ask") != std::string::npos, "explore hints include ask");
+    Expect(Explore.Hints.find("B PartBuilder") != std::string::npos, "explore hints include PartBuilder");
     Expect(!Explore.bShowAuthorizeKeys, "explore does not show authorize chips");
 
     Hints.bHasPendingProposal = true;
@@ -560,6 +562,67 @@ void TestInteractionPrompts()
     Expect(Text.find("INTERACTION PROMPT") != std::string::npos, "formatted prompt has header");
     Expect(Text.find("Authorized") != std::string::npos, "formatted prompt includes feedback kind");
     Expect(OUInteract::ClaimLimit().find("not a score") != std::string::npos, "claim limit rejects score framing");
+}
+
+void TestPartBuilderLoop()
+{
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock);
+    Session.Start();
+    Expect(!Session.HasActivePartDraft(), "session starts with no PartBuilder draft");
+
+    // Survey a tile (opens DeployPhysicsProbe). Assemble the draft while that proposal waits.
+    Session.Observe(Measured(0, 0, 8.f, 12.f, 10.f, 1.f, 0.1f));
+    Expect(Session.Pending() != nullptr, "observe queues an early proposal");
+
+    const std::vector<OULogic::Line> BeginLines = Session.BeginPartDraft(0, 0, 0);
+    Expect(!BeginLines.empty(), "begin draft returns speech");
+    Expect(Session.HasActivePartDraft(), "begin draft activates PartBuilder draft");
+    Expect(Session.CurrentPartDraft().PartId == "part.player_mount", "draft uses player part id");
+    Expect(!Session.CurrentPartDraft().MeshLabel.empty(), "begin applies a mesh preset");
+
+    Session.CyclePartDraftMesh();
+    Expect(Session.PartBuilderMeshPresetIndex() == 1, "mesh cycle advances preset index");
+    Session.AddPartDraftSocket();
+    Expect(Session.CurrentPartDraft().Sockets.size() == 1, "socket preset is recorded");
+    Session.AddPartDraftSocket();
+    Expect(Session.CurrentPartDraft().Sockets.size() == 2, "second socket preset is recorded");
+
+    const OUPartRegistry::ValidationReport Ready = Session.ValidatePartDraft();
+    Expect(Ready.bReady, "assembled draft is ready to propose");
+
+    const std::string Panel = Session.PartBuilderPanelText();
+    Expect(Panel.find("PART BUILDER") != std::string::npos, "panel text names PartBuilder");
+    Expect(Panel.find("Ready") != std::string::npos || Panel.find("ready") != std::string::npos, "panel reflects ready step");
+
+    // Clear earlier loop proposals. Denying CommitModularPart with an active draft keeps the part goal open.
+    while (Session.Pending() != nullptr
+        && Session.Pending()->Kind != OULogic::ProposalKind::CommitModularPart)
+    {
+        Session.Deny();
+        Session.Ask();
+    }
+    if (Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart)
+    {
+        Session.Deny();
+    }
+    Expect(Session.HasActivePartDraft(), "deny keeps the player draft for iteration");
+    Expect(!Session.GetProgress().bPartCommitDecided, "deny of player draft does not close the part goal");
+
+    const std::vector<OULogic::Line> ProposeLines = Session.ProposePartCommit();
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart,
+        "propose queues CommitModularPart");
+    Expect(!ProposeLines.empty() && ProposeLines[0].Kind == OULogic::LineKind::Proposal, "propose speaks a proposal line");
+
+    const OULogic::DecisionResult Authorized = Session.Authorize();
+    Expect(Authorized.Token.bValid && Authorized.Token.Kind == OULogic::ProposalKind::CommitModularPart,
+        "authorize returns CommitModularPart token");
+    Session.NoteExecuted(Authorized.Token, "unit PartBuilder commit marker placed", true);
+    Expect(!Session.HasActivePartDraft(), "successful commit clears the draft");
+    Expect(Session.CommittedParts().size() == 1, "commit lands in the registry");
+    Expect(Session.CommittedParts().front().Definition.PartId == "part.player_mount", "committed part keeps player id");
+    Expect(Session.CommittedParts().front().Definition.Sockets.size() == 2, "committed part keeps sockets");
+    Expect(OUPartBuilder::ClaimLimit().find("not a cooked asset") != std::string::npos, "PartBuilder claim limit stays proportional");
 }
 
 void TestWorldTwinContact()
@@ -607,6 +670,7 @@ int RunUnitTests()
     TestScanLayers();
     TestCommunityPacks();
     TestInteractionPrompts();
+    TestPartBuilderLoop();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

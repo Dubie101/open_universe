@@ -24,6 +24,12 @@ private:
     void ToggleAvatar();
     void ToggleAudit();
     void ToggleJournal();
+    void TogglePartBuilder();
+    void BeginPartBuilderDraft();
+    void CyclePartBuilderMesh();
+    void AddPartBuilderSocket();
+    void ClearPartBuilderDraft();
+    void ProposePartBuilderCommit();
     void RequestReport();
     void PersistSession();
 };

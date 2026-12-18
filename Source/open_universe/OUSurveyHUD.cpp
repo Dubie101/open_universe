@@ -163,7 +163,31 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("green measured  amber unresolved"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 188.f, Small, 0.75f, false);
     DrawText(TEXT("orange harness  white border you"), FLinearColor(0.68f, 0.7f, 0.62f), MapX + 10.f, MapY + 200.f, Small, 0.75f, false);
 
-    if (Mode && Mode->IsJournalVisible())
+    if (Mode && Mode->IsPartBuilderVisible())
+    {
+        const float BuilderX = Width - 430.f;
+        const float BuilderY = 246.f;
+        const float BuilderH = FMath::Min(360.f, Height - BuilderY - 160.f);
+        DrawPanel(BuilderX, BuilderY, 412.f, BuilderH, FLinearColor(0.035f, 0.03f, 0.02f, 0.92f));
+        DrawText(TEXT("PART BUILDER"), FLinearColor(0.9f, 0.78f, 0.42f), BuilderX + 16.f, BuilderY + 10.f, Small, 1.f, false);
+        DrawText(TEXT("draft, not a cook"), FLinearColor(0.62f, 0.58f, 0.48f), BuilderX + 150.f, BuilderY + 10.f, Small, 1.f, false);
+        DrawKeyChip(BuilderX + 16.f, BuilderY + 34.f, TEXT("N"), TEXT("begin"), FLinearColor(0.28f, 0.42f, 0.55f, 0.95f));
+        DrawKeyChip(BuilderX + 120.f, BuilderY + 34.f, TEXT("M"), TEXT("mesh"), FLinearColor(0.28f, 0.42f, 0.55f, 0.95f));
+        DrawKeyChip(BuilderX + 224.f, BuilderY + 34.f, TEXT("O"), TEXT("socket"), FLinearColor(0.28f, 0.42f, 0.55f, 0.95f));
+        DrawKeyChip(BuilderX + 16.f, BuilderY + 70.f, TEXT("G"), TEXT("propose"), FLinearColor(0.42f, 0.48f, 0.22f, 0.95f));
+        DrawKeyChip(BuilderX + 140.f, BuilderY + 70.f, TEXT("U"), TEXT("clear"), FLinearColor(0.48f, 0.28f, 0.22f, 0.95f));
+        DrawKeyChip(BuilderX + 264.f, BuilderY + 70.f, TEXT("B"), TEXT("close"), FLinearColor(0.32f, 0.32f, 0.3f, 0.95f));
+        DrawWrapped(
+            Small,
+            Mode->GetPartBuilderPanelText(),
+            BuilderX + 16.f,
+            BuilderY + 110.f,
+            380.f,
+            FLinearColor(0.9f, 0.9f, 0.84f),
+            0.9f,
+            14);
+    }
+    else if (Mode && Mode->IsJournalVisible())
     {
         const float JournalX = Width - 430.f;
         const float JournalY = 246.f;
@@ -181,7 +205,7 @@ void AOUSurveyHUD::DrawHUD()
             16);
     }
 
-    if (Mode && Mode->IsAuditVisible())
+    if (Mode && Mode->IsAuditVisible() && !Mode->IsPartBuilderVisible())
     {
         DrawPanel(Width - 390.f, 246.f, 372.f, 220.f, FLinearColor(0.02f, 0.02f, 0.03f, 0.86f));
         DrawText(TEXT("AUDIT TAIL"), FLinearColor(0.78f, 0.74f, 0.55f), Width - 374.f, 256.f, Small, 1.f, false);

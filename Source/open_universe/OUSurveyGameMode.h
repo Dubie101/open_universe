@@ -66,8 +66,30 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void ToggleJournal();
 
+    /** Toggle the in-game PartBuilder assemble panel (B). */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void TogglePartBuilder();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void BeginPartBuilderDraft();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void CyclePartBuilderMesh();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void AddPartBuilderSocket();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ClearPartBuilderDraft();
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ProposePartBuilderCommit();
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetPartsSummary() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetPartBuilderPanelText() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetExperimentSummary() const;
@@ -91,6 +113,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsJournalVisible() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsPartBuilderVisible() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAssistantPresent() const;
@@ -154,6 +179,7 @@ protected:
     int32 ObserveAttempts = 0;
     bool bAuditVisible = false;
     bool bJournalVisible = false;
+    bool bPartBuilderVisible = false;
     bool bHasCurrentTile = false;
     bool bOutsideNoted = false;
     int32 CurrentTileX = 0;

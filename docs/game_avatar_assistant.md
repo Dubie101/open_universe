@@ -47,7 +47,7 @@ Share detail overlays as files: `ou.ExportCommunityPack` writes `Saved/Community
 
 After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
-After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established, then **RunExperimentRecipe** (field instrument baseline → optional site consistency when that recipe unlocks). Press **J** for the field journal. On start, the newest `Saved/Sessions/catalog_*.json` is restored when present (`ou.LoadSession` does the same). Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
+After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established, then **RunExperimentRecipe** (field instrument baseline → optional site consistency when that recipe unlocks). Press **J** for the field journal. Press **B** for the in-game PartBuilder: **N** begin a draft at the current tile, **M** cycle mesh presets, **O** add socket presets, **G** propose an authorize-gated commit, **U** clear the draft (`ou.ShowPartBuilder` dumps the same panel). A ready player draft is what gets committed; otherwise CommitModularPart still uses the default instrument-mount draft. On start, the newest `Saved/Sessions/catalog_*.json` is restored when present (`ou.LoadSession` does the same). Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
 ## What Iona will and will not do
 
@@ -77,13 +77,15 @@ Implemented:
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
 - Portable experiment recipes (`OUExperiment`) with authorize-gated `RunExperimentRecipe`, method capability labels, recipe chaining, and `ou.ListRecipes`.
 - Field journal HUD/console (`J` / `ou.ShowJournal`) summarizing facilities, hypotheses, parts, mounts, and recipes as records.
-- Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers; not the UObject PartBuilder UI under `Asset/`).
+- Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers).
+- In-game PartBuilder assemble HUD (`OUPartBuilder` + **B** panel): mesh/socket presets, draft validation, propose → E/X authorize-gated commit; not CAD import and not cooked asset packs.
 - Portable session catalog persistence (`OUSessionPersist`) with auto-write, start restore, `ou.SaveSession`, and `ou.LoadSession` (includes experiment runs + capabilities).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:
 
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
+- No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.
 - No full experiment recipe authoring UI. Catalog restore does not rewrite tile observations already walked this session.
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
 - No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
