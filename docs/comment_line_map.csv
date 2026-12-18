@@ -292,12 +292,38 @@ Source/open_universe/Logic/OUSessionPersist.h,3,"Portable session catalog persis
 Source/open_universe/Logic/OUSessionPersist.h,4,JSON text only — Unreal-free so rules tests can round-trip without the engine.
 Source/open_universe/Logic/OUSessionPersist.h,5,A saved catalog is a survey twin record. It is not a cooked asset pack or a physical experiment.
 Source/open_universe/Logic/OUSessionPersist.h,62,namespace OUSessionPersist
-Source/open_universe/Logic/OUSimCore.cpp,24,namespace
-Source/open_universe/Logic/OUSimCore.cpp,44,SplitMix64-style mix: stable across platforms for identical inputs.
-Source/open_universe/Logic/OUSimCore.cpp,175,Spill remaining accumulator so the next pump can catch up gradually.
-Source/open_universe/Logic/OUSimCore.cpp,176,Cap spill to one max-substeps window to avoid unbounded debt after a stall.
-Source/open_universe/Logic/OUSimCore.cpp,240,"Schedule fingerprint is cadence-based (eligible systems), not wall-clock skips."
-Source/open_universe/Logic/OUSimCore.cpp,341,namespace OUSimCore
+Source/open_universe/Logic/OUSimBatch.cpp,35,namespace
+Source/open_universe/Logic/OUSimBatch.cpp,76,GameThread before Independent within a priority band.
+Source/open_universe/Logic/OUSimBatch.cpp,124,One Independent wave per priority band: distinct lanes are parallel width.
+Source/open_universe/Logic/OUSimBatch.cpp,211,Literal prefixes keep claim-check needles and UE Insights filters aligned.
+Source/open_universe/Logic/OUSimBatch.cpp,240,Modeled wall time for an Independent wave = max lane cost.
+Source/open_universe/Logic/OUSimBatch.cpp,241,"With one system per lane and uniform FakeSystemCost, that is one charge."
+Source/open_universe/Logic/OUSimBatch.cpp,245,namespace OUSimBatch
+Source/open_universe/Logic/OUSimBatch.h,3,STEP 4 — worker-friendly parallel batch planner for OUSimCore systems.
+Source/open_universe/Logic/OUSimBatch.h,4,Partitions Independent systems into lanes that may share a wave; GameThread
+Source/open_universe/Logic/OUSimBatch.h,5,systems stay serial (authorize-before-act / audit stay off workers).
+Source/open_universe/Logic/OUSimBatch.h,6,Portable / Unreal-free. Execution remains ordered for fingerprints; parallel
+Source/open_universe/Logic/OUSimBatch.h,7,width is used for soft-budget charging and Insights-style labels only.
+Source/open_universe/Logic/OUSimBatch.h,8,Not a multithreaded runtime claim and not a finished product.
+Source/open_universe/Logic/OUSimBatch.h,33,Independent wave: members share a parallel budget charge (max lane cost).
+Source/open_universe/Logic/OUSimBatch.h,34,Serial wave: members run one-by-one (GameThread / authorize / audit).
+Source/open_universe/Logic/OUSimBatch.h,62,Build an ordered plan for one fixed step. Cadence-ineligible systems are omitted.
+Source/open_universe/Logic/OUSimBatch.h,63,"Within each priority band: GameThread serial wave first, then Independent waves"
+Source/open_universe/Logic/OUSimBatch.h,64,grouped by lane (stable Id order). Fingerprint-safe when consumers run members
+Source/open_universe/Logic/OUSimBatch.h,65,in the returned order.
+Source/open_universe/Logic/OUSimBatch.h,73,Harness helper: charge soft budget as if Independent lanes in a wave ran together.
+Source/open_universe/Logic/OUSimBatch.h,76,namespace OUSimBatch
+Source/open_universe/Logic/OUSimCore.cpp,25,namespace
+Source/open_universe/Logic/OUSimCore.cpp,57,SplitMix64-style mix: stable across platforms for identical inputs.
+Source/open_universe/Logic/OUSimCore.cpp,189,Spill remaining accumulator so the next pump can catch up gradually.
+Source/open_universe/Logic/OUSimCore.cpp,190,Cap spill to one max-substeps window to avoid unbounded debt after a stall.
+Source/open_universe/Logic/OUSimCore.cpp,239,Cadence skips for systems omitted from the batch plan.
+Source/open_universe/Logic/OUSimCore.cpp,278,"Schedule fingerprint is cadence-based (eligible systems), not wall-clock skips."
+Source/open_universe/Logic/OUSimCore.cpp,289,"Modeled parallel wave: charge once (max lane), then run all members"
+Source/open_universe/Logic/OUSimCore.cpp,290,that are not individually blocked by a prior overrun when budget-aware.
+Source/open_universe/Logic/OUSimCore.cpp,297,Wall-clock path still measures sequentially; Insights label records intent.
+Source/open_universe/Logic/OUSimCore.cpp,337,Serial GameThread wave — authorize / audit / twin stay ordered.
+Source/open_universe/Logic/OUSimCore.cpp,460,namespace OUSimCore
 Source/open_universe/Logic/OUSimCore.h,3,Portable fixed-timestep simulation core (STEP 1 of the advanced sim engine).
 Source/open_universe/Logic/OUSimCore.h,4,"Unifies cadence, soft frame budgets, deterministic step indexing, and a"
 Source/open_universe/Logic/OUSimCore.h,5,fingerprint for inspectable replay. Unreal-free so tools/test_survey_session.cpp
@@ -305,15 +331,23 @@ Source/open_universe/Logic/OUSimCore.h,6,exercises the same scheduler the game m
 Source/open_universe/Logic/OUSimCore.h,7,"This is an optimized sim scheduler — not a finished simulation game,"
 Source/open_universe/Logic/OUSimCore.h,8,"not validated multi-physics, and not a physical experiment."
 Source/open_universe/Logic/OUSimCore.h,19,Soft budget for Background systems only (Critical/High always run).
-Source/open_universe/Logic/OUSimCore.h,47,Run every N fixed steps (1 = every step). Cadence is the primary LOD lever.
-Source/open_universe/Logic/OUSimCore.h,49,"When true, the system may be skipped if the soft budget is already spent."
-Source/open_universe/Logic/OUSimCore.h,84,"When > 0, budget accounting charges this fixed cost per system run instead of"
-Source/open_universe/Logic/OUSimCore.h,85,wall-clock time. Keeps tests and replay fingerprints machine-independent.
-Source/open_universe/Logic/OUSimCore.h,89,"Deterministic mix for step fingerprints (inspectable, not a crypto claim)."
-Source/open_universe/Logic/OUSimCore.h,102,Registers a subsystem. Ids must be unique. Returns false on duplicate/invalid.
-Source/open_universe/Logic/OUSimCore.h,107,Pump wall/render delta into zero-or-more fixed steps. Returns substeps executed.
-Source/open_universe/Logic/OUSimCore.h,110,Advance exactly Count fixed steps (tests / deterministic replay).
-Source/open_universe/Logic/OUSimCore.h,140,namespace OUSimCore
+Source/open_universe/Logic/OUSimCore.h,31,STEP 4 thread affinity for worker-friendly batching.
+Source/open_universe/Logic/OUSimCore.h,34,Must run serially (authorize / audit / twin)
+Source/open_universe/Logic/OUSimCore.h,35,May share a parallel wave with other Independent systems
+Source/open_universe/Logic/OUSimCore.h,38,Named lanes for Independent systems (distinct lanes → parallel width).
+Source/open_universe/Logic/OUSimCore.h,62,Run every N fixed steps (1 = every step). Cadence is the primary LOD lever.
+Source/open_universe/Logic/OUSimCore.h,64,"When true, the system may be skipped if the soft budget is already spent."
+Source/open_universe/Logic/OUSimCore.h,66,STEP 4: GameThread stays serial; Independent systems share parallel waves.
+Source/open_universe/Logic/OUSimCore.h,68,Lane name for Independent systems (distinct lanes → parallel width).
+Source/open_universe/Logic/OUSimCore.h,95,STEP 4 batch planner telemetry (last completed fixed step).
+Source/open_universe/Logic/OUSimCore.h,108,"When > 0, budget accounting charges this fixed cost per system run instead of"
+Source/open_universe/Logic/OUSimCore.h,109,wall-clock time. Keeps tests and replay fingerprints machine-independent.
+Source/open_universe/Logic/OUSimCore.h,113,"Deterministic mix for step fingerprints (inspectable, not a crypto claim)."
+Source/open_universe/Logic/OUSimCore.h,126,Registers a subsystem. Ids must be unique. Returns false on duplicate/invalid.
+Source/open_universe/Logic/OUSimCore.h,131,Pump wall/render delta into zero-or-more fixed steps. Returns substeps executed.
+Source/open_universe/Logic/OUSimCore.h,134,Advance exactly Count fixed steps (tests / deterministic replay).
+Source/open_universe/Logic/OUSimCore.h,142,STEP 4: last batch plan status / Insights marker text.
+Source/open_universe/Logic/OUSimCore.h,168,namespace OUSimCore
 Source/open_universe/Logic/OUTwinSim.cpp,114,namespace OUTwinSim
 Source/open_universe/Logic/OUTwinSim.h,3,STEP 2 — deterministic twin integration helpers.
 Source/open_universe/Logic/OUTwinSim.h,4,Tags world-twin contact predictions with OUSimCore step / fingerprint so soft-ground
@@ -348,17 +382,17 @@ Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / t
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,68,namespace
 Source/open_universe/OUSurveyGameMode.cpp,176,"""OU"""
-Source/open_universe/OUSurveyGameMode.cpp,181,0.5 s env cadence at 60 Hz fixed step → every 30 steps.
-Source/open_universe/OUSurveyGameMode.cpp,189,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
-Source/open_universe/OUSurveyGameMode.cpp,197,Twin contact sample ~1 Hz (every 60 fixed steps); soft-ground settle labeled with sim fp.
-Source/open_universe/OUSurveyGameMode.cpp,205,Docked craft pad regen every fixed step under the sim clock (STEP 2).
-Source/open_universe/OUSurveyGameMode.cpp,213,STEP 3: refresh interest snapshot ~4 Hz from explorer/craft focus tile.
-Source/open_universe/OUSurveyGameMode.cpp,221,STEP 3: stream one interest-band tile per tick (budget-aware Background).
-Source/open_universe/OUSurveyGameMode.cpp,229,STEP 3: record deferred mesh mode jobs for Far/Mid (Background).
-Source/open_universe/OUSurveyGameMode.cpp,581,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
-Source/open_universe/OUSurveyGameMode.cpp,843,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,942,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1274,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,181,0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
+Source/open_universe/OUSurveyGameMode.cpp,191,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
+Source/open_universe/OUSurveyGameMode.cpp,201,Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
+Source/open_universe/OUSurveyGameMode.cpp,211,Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
+Source/open_universe/OUSurveyGameMode.cpp,221,STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
+Source/open_universe/OUSurveyGameMode.cpp,231,STEP 3/4: stream one interest-band tile (Independent stream lane).
+Source/open_universe/OUSurveyGameMode.cpp,241,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
+Source/open_universe/OUSurveyGameMode.cpp,595,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+Source/open_universe/OUSurveyGameMode.cpp,857,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,956,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1288,"If the agent assembled while blocked on another proposal, retry once the path is clear."
 Source/open_universe/OUSurveyGameMode.h,42,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,46,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,50,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.

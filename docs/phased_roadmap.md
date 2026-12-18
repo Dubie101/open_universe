@@ -184,6 +184,18 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not GIS tiling science, not a completed DualContouring/SurfaceNets extract, not a physical experiment.
 
+## Phase 7d — Parallel subsystem batches (STEP 4)
+
+**Implemented (slice)**
+
+- Portable `OUSimBatch` planner + `OUSimCore` Affinity/Lane on system descs.
+- Independent env/builder/stream/mesh lanes; GameThread serial for twin/interest/dock (authorize/audit stay off workers).
+- Soft-budget parallel wave charging; Insights-style markers in `ou.ShowSim`.
+
+**Not claimed**
+
+- Not a multithreaded runtime, not UE task-graph integration, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

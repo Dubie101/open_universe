@@ -142,7 +142,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–3 portable sim core — fixed-timestep scheduler, twin contact keyed to sim fingerprints, and spatial interest LOD that demotes far tiles (coarser stream/mesh cadence). Voxel RequestRegion uses interest resolution scales; DualContouring/SurfaceNets/Deferred are budget labels. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–4 portable sim core — fixed-timestep scheduler, twin contact keyed to sim fingerprints, spatial interest LOD, and Independent lane batches (env/builder/stream/mesh) with GameThread serial for authorize/audit/twin. Parallel width models soft-budget waves; not a multithreaded runtime. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -178,60 +178,74 @@ void AOUSurveyGameMode::EnsureSimCore()
     SimEngine.ClearSystems();
     SimEngine.Reset(Cfg.Seed);
 
-    // 0.5 s env cadence at 60 Hz fixed step → every 30 steps.
+    // 0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
     OUSimCore::SystemDesc EnvDesc;
     EnvDesc.Id = "env.passive";
     EnvDesc.PriorityBand = OUSimCore::Priority::High;
     EnvDesc.PeriodSteps = 30;
     EnvDesc.bRespectBudget = false;
+    EnvDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    EnvDesc.Lane = OUSimCore::LaneEnv;
     SimEngine.Register(EnvDesc, &AOUSurveyGameMode::SimEnvThunk, this);
 
-    // 0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware.
+    // 0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
     OUSimCore::SystemDesc BuilderDesc;
     BuilderDesc.Id = "builder.agent";
     BuilderDesc.PriorityBand = OUSimCore::Priority::Normal;
     BuilderDesc.PeriodSteps = 15;
     BuilderDesc.bRespectBudget = true;
+    BuilderDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    BuilderDesc.Lane = OUSimCore::LaneBuilder;
     SimEngine.Register(BuilderDesc, &AOUSurveyGameMode::SimBuilderThunk, this);
 
-    // Twin contact sample ~1 Hz (every 60 fixed steps); soft-ground settle labeled with sim fp.
+    // Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
     OUSimCore::SystemDesc TwinDesc;
     TwinDesc.Id = "twin.contact";
     TwinDesc.PriorityBand = OUSimCore::Priority::High;
     TwinDesc.PeriodSteps = 60;
     TwinDesc.bRespectBudget = false;
+    TwinDesc.AffinityBand = OUSimCore::Affinity::GameThread;
+    TwinDesc.Lane = OUSimCore::LaneSerial;
     SimEngine.Register(TwinDesc, &AOUSurveyGameMode::SimTwinThunk, this);
 
-    // Docked craft pad regen every fixed step under the sim clock (STEP 2).
+    // Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
     OUSimCore::SystemDesc FlightDockDesc;
     FlightDockDesc.Id = "flight.dock_regen";
     FlightDockDesc.PriorityBand = OUSimCore::Priority::Normal;
     FlightDockDesc.PeriodSteps = 1;
     FlightDockDesc.bRespectBudget = true;
+    FlightDockDesc.AffinityBand = OUSimCore::Affinity::GameThread;
+    FlightDockDesc.Lane = OUSimCore::LaneSerial;
     SimEngine.Register(FlightDockDesc, &AOUSurveyGameMode::SimFlightDockThunk, this);
 
-    // STEP 3: refresh interest snapshot ~4 Hz from explorer/craft focus tile.
+    // STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
     OUSimCore::SystemDesc InterestDesc;
     InterestDesc.Id = "spatial.interest";
     InterestDesc.PriorityBand = OUSimCore::Priority::High;
     InterestDesc.PeriodSteps = 15;
     InterestDesc.bRespectBudget = false;
+    InterestDesc.AffinityBand = OUSimCore::Affinity::GameThread;
+    InterestDesc.Lane = OUSimCore::LaneSerial;
     SimEngine.Register(InterestDesc, &AOUSurveyGameMode::SimInterestThunk, this);
 
-    // STEP 3: stream one interest-band tile per tick (budget-aware Background).
+    // STEP 3/4: stream one interest-band tile (Independent stream lane).
     OUSimCore::SystemDesc VoxelDesc;
     VoxelDesc.Id = "voxel.stream";
     VoxelDesc.PriorityBand = OUSimCore::Priority::Background;
     VoxelDesc.PeriodSteps = 30;
     VoxelDesc.bRespectBudget = true;
+    VoxelDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    VoxelDesc.Lane = OUSimCore::LaneStream;
     SimEngine.Register(VoxelDesc, &AOUSurveyGameMode::SimVoxelStreamThunk, this);
 
-    // STEP 3: record deferred mesh mode jobs for Far/Mid (Background).
+    // STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
     OUSimCore::SystemDesc MeshDesc;
     MeshDesc.Id = "mesh.budget";
     MeshDesc.PriorityBand = OUSimCore::Priority::Background;
     MeshDesc.PeriodSteps = 60;
     MeshDesc.bRespectBudget = true;
+    MeshDesc.AffinityBand = OUSimCore::Affinity::Independent;
+    MeshDesc.Lane = OUSimCore::LaneMesh;
     SimEngine.Register(MeshDesc, &AOUSurveyGameMode::SimMeshBudgetThunk, this);
 
     bSimCoreReady = true;

@@ -52,9 +52,17 @@ Play/check: SESSION twin hud line; probe label after settle; `python3 tools/chec
 
 ## STEP 4 — Parallel subsystem batches
 
-- Partition Independent systems (env labels vs builder FSM) for worker-friendly batches.
-- Keep authorize-before-act and audit on the game thread.
-- Benchmark portable harness + optional UE Insights markers.
+**Status: implemented (slice)**
+
+| Capability | What it does |
+|---|---|
+| `OUSimBatch` | Plans GameThread serial waves + Independent lane waves per priority |
+| Affinity / Lane | `env` / `builder` / `stream` / `mesh` Independent; twin/interest/dock serial |
+| Soft budget | Parallel waves charge modeled max-lane cost (FakeSystemCost harness) |
+| Insights label | `OUSim/Parallel|Serial/wN/...` markers in sim status / telemetry |
+| HUD | SIM line includes `batch=waves×width` |
+
+**Not claimed:** multithreaded runtime, UE task graph integration, finished product, physical experiment.
 
 ## STEP 5 — Higher-fidelity field models (labeled)
 
