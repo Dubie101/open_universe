@@ -80,9 +80,17 @@ Play/check: SESSION twin hud line; probe label after settle; `python3 tools/chec
 
 ## STEP 6 — Playable presentation + packaging
 
-- Expose sim telemetry in packaged builds; cook path already in `docs/packaging.md`.
-- Stress grids beyond 3×3 under budget; document perf envelopes.
-- Still not “the most advanced simulation game ever” until evidence says so.
+**Status: implemented (slice)**
+
+| Capability | What it does |
+|---|---|
+| Packaged telemetry | `ou.ShowSim` / `GetSimStatusText` include `PACKAGED SIM TELEMETRY` (Shipping-safe labels) |
+| `OUSimPerf` | Portable stress envelopes for 3×3 (play), 5×5, 7×7 under soft budget |
+| `ou.ShowSimPerf` | Console dump of envelope report |
+| Grid clamp | Survey world allows up to 7×7 for stress (default remains 3×3) |
+| Docs | Perf envelopes noted in `docs/packaging.md` |
+
+**Not claimed:** finished product, platform benchmark guarantee, “most advanced sim game,” physical experiment.
 
 ## Decision test
 

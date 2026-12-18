@@ -191,7 +191,7 @@ void AOUSurveyHUD::DrawHUD()
     {
         DrawPanel(20.f, SimY, 430.f, SimPanelH, FLinearColor(0.025f, 0.035f, 0.045f, 0.8f));
         DrawText(TEXT("SIM CORE"), FLinearColor(0.66f, 0.78f, 0.86f), 36.f, SimY + 6.f, Small, 1.f, false);
-        DrawText(TEXT("STEP 1 scheduler, not finished product"), FLinearColor(0.52f, 0.58f, 0.62f), 120.f, SimY + 6.f, Small, 1.f, false);
+        DrawText(TEXT("packaged telemetry, not finished product"), FLinearColor(0.52f, 0.58f, 0.62f), 120.f, SimY + 6.f, Small, 1.f, false);
         DrawText(Sim.HudLine, FLinearColor(0.86f, 0.9f, 0.94f), 36.f, SimY + 26.f, Small, 0.9f, false);
     }
     const FLinearColor InteractPanel = Prompt.bShowAuthorizeKeys

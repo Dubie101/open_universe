@@ -109,8 +109,22 @@ Packaging settings live under `[/Script/UnrealEd.ProjectPackagingSettings]` in `
 
 It does **not** run RunUAT. GitHub-hosted runners have no licensed UE binary and no Epic credentials in this project by design.
 
+## Sim telemetry in packaged builds (STEP 6)
+
+Playable packages keep sim telemetry available without editor-only gates:
+
+| Surface | What you get |
+|---------|----------------|
+| HUD **SIM CORE** | Step / time / batch / fingerprint (skipped only when the interact strip overlaps) |
+| `ou.ShowSim` | Full sim status + **PACKAGED SIM TELEMETRY** block |
+| `ou.ShowSimPerf` | Portable stress envelopes (3×3 play; 5×5 / 7×7 under soft budget) |
+| SESSION status | Same HUD lines including LOD / FIELD / twin |
+
+Default survey grid remains **3×3**. World clamp allows up to **7×7** for stress. Envelopes are portable harness labels (`OUSimPerf`) — not a platform FPS/GPU guarantee.
+
 ## Honest limits
 
 - Portable success ≠ a cooked game.
 - Chaos world-twin contact in the survey remains a simulation, not a physical experiment.
+- Perf envelopes are soft-budget labels, not hardware benchmarks.
 - Engine Tools container images must stay private (EULA). See `docker/UE_ENGINE_IMAGE.md`.

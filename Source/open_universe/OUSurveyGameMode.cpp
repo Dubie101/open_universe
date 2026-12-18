@@ -9,6 +9,7 @@
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
 #include "Logic/OUFieldModel.h"
+#include "Logic/OUSimPerf.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
@@ -143,7 +144,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Vitals note: basin and low-relief tiles are labeled contaminant-candidate zones. Entering them applies a one-shot chemical exposure cost; remaining there (or surveying away from an Established facility) applies a passive readiness drain. Field vitals are simulation readiness — not chemistry, toxicology, or medical truth. Press Y for a field kit.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Flight note: a survey craft parks near the start pad. Press L to board for a thin aerial / transit / survey-orbit skim over the field. Altitude bands and propellant are playable labels, not orbital mechanics or chemistry. Descend near the surface and press L to disembark. This is not a space sim.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–5 portable sim core — fixed-timestep scheduler, twin fingerprints, spatial interest LOD, Independent lane batches, and inspectable field models (sampling/atmosphere/soft-ground knobs + multi-pass aerial survey modes keyed to sim time and craft band). Procedural fixtures only. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Sim core note: STEP 1–6 portable sim core — fixed-timestep scheduler, twin fingerprints, spatial interest LOD, Independent lane batches, inspectable field models, and packaged telemetry + stress envelopes (3×3 play; 5×5/7×7 under soft budget). Procedural fixtures only. Not a finished simulation game and not a physical experiment. See docs/sim_engine_steps.md and docs/packaging.md.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -2010,7 +2011,20 @@ void AOUSurveyGameMode::GetSimSnapshot(FOUSimSnapshot& OutSim) const
 
 FString AOUSurveyGameMode::GetSimStatusText() const
 {
-    return Utf8ToFString(SimEngine.FormatStatusText());
+    FString Text = Utf8ToFString(SimEngine.FormatStatusText());
+    Text += TEXT("\n");
+    Text += Utf8ToFString(OUSimPerf::FormatPackagedTelemetry(
+        SimEngine.GetTelemetry(),
+        bHasInterestSnap ? &InterestSnap : nullptr,
+        nullptr));
+    Text += TEXT("\n");
+    Text += Utf8ToFString(OUSimPerf::BuildDefaultReport().StatusText);
+    return Text;
+}
+
+FString AOUSurveyGameMode::GetSimPerfStatusText() const
+{
+    return Utf8ToFString(OUSimPerf::BuildDefaultReport().StatusText);
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

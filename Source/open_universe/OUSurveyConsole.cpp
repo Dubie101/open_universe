@@ -373,6 +373,22 @@ void ShowSimCommand()
     }
 }
 
+void ShowSimPerfCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowSimPerf needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetSimPerfStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(160, 180, 200), Text.Left(240));
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -457,8 +473,12 @@ void RegisterSurveyConsole()
         FConsoleCommandDelegate::CreateStatic(&ShowSamplingCommand));
     static FAutoConsoleCommand ShowSimConsoleCommand(
         TEXT("ou.ShowSim"),
-        TEXT("Print portable sim-core status (fixed step / cadence / fingerprint). STEP 1 scheduler, not a finished sim game."),
+        TEXT("Print portable sim-core status (fixed step / cadence / fingerprint / packaged telemetry). Not a finished sim game."),
         FConsoleCommandDelegate::CreateStatic(&ShowSimCommand));
+    static FAutoConsoleCommand ShowSimPerfConsoleCommand(
+        TEXT("ou.ShowSimPerf"),
+        TEXT("Print STEP 6 stress envelopes (3×3 / 5×5 / 7×7 under soft budget). Portable labels, not a platform benchmark."),
+        FConsoleCommandDelegate::CreateStatic(&ShowSimPerfCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
@@ -480,6 +500,7 @@ void RegisterSurveyConsole()
     (void)ToggleFlightConsoleCommand;
     (void)ShowSamplingConsoleCommand;
     (void)ShowSimConsoleCommand;
+    (void)ShowSimPerfConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

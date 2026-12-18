@@ -69,6 +69,7 @@ public:
 
 protected:
     UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "1", ClampMax = "6"))
+    // Default play grid is 3×3. STEP 6 stress envelopes cover 5×5 and 7×7 under soft budget.
     int32 GridDim = 3;
 
     UPROPERTY(EditAnywhere, Category = "Survey", meta = (ClampMin = "8", ClampMax = "64"))

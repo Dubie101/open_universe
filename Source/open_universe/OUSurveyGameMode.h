@@ -202,6 +202,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void GetSimSnapshot(FOUSimSnapshot& OutSim) const;
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    FString GetSimPerfStatusText() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetSimStatusText() const;
