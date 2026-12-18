@@ -86,14 +86,57 @@ for open_universe (e.g. your own Hub user/org or `ghcr.io/<your-account>`).
 If bake is enabled but archive/publish secrets are missing, the job **fails with a
 blocker message** listing exactly what to add. Credentials are never invented.
 
-### C. Compile-from-source inside CI / this agent
+### C. Compile-from-source inside CI / this agent (not automatic)
 
-**Not implemented as an automatic path.** Compiling UnrealEditor Linux from the
-8.7 G source tree needs Setup/GitDependencies bandwidth, tens of GB disk during
-build, and far more RAM than GitHub-hosted runners or this cloud agent provide.
+Compiling UnrealEditor Linux from the 8.7 G source tree needs Setup/GitDependencies
+bandwidth, tens of GB disk during build, and far more RAM than GitHub-hosted
+runners or this cloud agent provide. Do not expect path D to succeed on
+`ubuntu-latest`.
 
 Use a **self-hosted** high-memory runner or build the engine on a workstation,
-then use path A or B.
+then use path A, B, or D.
+
+### D. From-source Installed Build (ue4-docker combined Dockerfile)
+
+`docker/ue-engine-source/` holds the **ue4-docker 0.0.124** combined Dockerfile
+(prerequisites → source → builder → minimal Installed Build Linux) plus the
+required helper scripts. Defaults clone **`https://github.com/Dubie101/UnrealEngine.git`**
+branch **`release`** (override with `GIT_REPO` / `GIT_BRANCH`).
+
+```bash
+# Workstation / self-hosted builder with large RAM+disk + Docker Buildx
+./docker/bake-ue-engine-from-source.sh
+# optional overrides:
+#   GIT_REPO=… GIT_BRANCH=… TAG=ou:ue-engine-source BASEIMAGE=ubuntu:22.04
+# private git remote only — do not invent tokens; set UE_GIT_USERNAME / UE_GIT_PASSWORD
+#   or UE_GIT_USERNAME_FILE / UE_GIT_PASSWORD_FILE
+```
+
+Resulting image layout: `UE_ROOT=/home/ue4/UnrealEngine` (Installed Build). Keep
+it **private**. After a successful build you can also point path A’s
+`bake-ue-engine.sh` at an extracted tree if you want the `/opt/unreal-engine`
+project bake layout.
+
+#### CI (secret-gated `workflow_dispatch`)
+
+`Docker Image CI` input `bake_ue_engine_from_source=true` runs job
+`bake-ue-engine-from-source` only when configuration is present. It never runs on
+PR push. GitHub-hosted runners are expected to be **too small**; prefer
+self-hosted.
+
+| Name | Type | Purpose |
+|------|------|---------|
+| `UE_ENGINE_SOURCE_BAKE_ENABLED` | **Variable** | Set to `true` to allow the from-source bake job |
+| `UE_GIT_USERNAME` | **Secret** (optional for public remotes) | BuildKit `username` secret for git clone |
+| `UE_GIT_PASSWORD` | **Secret** (optional for public remotes) | BuildKit `password` secret for git clone |
+| `UE_ENGINE_GIT_REPO` | **Variable** (optional) | Override default Dubie101/UnrealEngine URL |
+| `UE_ENGINE_GIT_BRANCH` | **Variable** (optional) | Override default `release` |
+
+Optional publish uses the same private-registry rules as path B (`UE_ENGINE_PUBLISH`,
+`DOCKER_USER`, `DOCKER_PAT`, …) and still **refuses Unreal/Epic org namespaces**.
+Credentials are never invented; missing config fails with a blocker list.
+
+Helper scripts provenance: `docker/ue-engine-source/ORIGIN.md`.
 
 ## Compose
 
@@ -103,6 +146,16 @@ Optional bake-oriented service (image must already exist):
 
 ```bash
 docker compose -f docker/docker-compose.yml --profile baked run --rm open-universe-baked
+```
+
+From-source Installed Build image (path D):
+
+```bash
+OU_UE_ENGINE_SOURCE_IMAGE=ou:ue-engine-source \
+  docker compose -f docker/docker-compose.yml --profile engine-source run --rm open-universe-engine-source
+# cook against that image:
+OU_UE_ENGINE_IMAGE=ou:ue-engine-source OU_UE_ROOT=/home/ue4/UnrealEngine \
+  docker compose -f docker/docker-compose.yml --profile cook-baked run --rm open-universe-cook-baked
 ```
 
 Cook/package (RunUAT) with a mounted or baked engine — see `docs/packaging.md`:
