@@ -7,6 +7,7 @@
 #include "OULifecycle.h"
 #include "OUPartRegistry.h"
 #include "OUResearch.h"
+#include "OUSessionPersist.h"
 
 #include <cstdint>
 #include <string>
@@ -35,7 +36,9 @@ enum class ProposalKind
     EstablishFieldFacility,
     FileResearchHypothesis,
     CommitModularPart,
+    EstablishModularPart,
     RecordReplicationNote,
+    MountPartOnFacility,
     ExportMesh,
     RebuildVolume,
     FileFieldReport
@@ -186,11 +189,20 @@ struct Progress
     bool bPartCommitDecided = false;
     bool bPartCommitAuthorized = false;
     bool bPartCommitExecuted = false;
+    bool bPartEstablishDecided = false;
+    bool bPartEstablishAuthorized = false;
+    bool bPartEstablishExecuted = false;
     int PartsPrototype = 0;
+    int PartsEstablished = 0;
     int PartsCommitted = 0;
+    int PartsMounted = 0;
     bool bReplicationNoteDecided = false;
     bool bReplicationNoteAuthorized = false;
     bool bReplicationNoteExecuted = false;
+    bool bPartMountDecided = false;
+    bool bPartMountAuthorized = false;
+    bool bPartMountExecuted = false;
+    bool bCatalogPersisted = false;
     bool bReportFiled = false;
     bool bAvatarPresent = true;
     int TargetMeasuredTiles = 6;
@@ -260,6 +272,13 @@ public:
     std::vector<Line> RefuseUnauthenticated(ProposalKind Kind);
     std::vector<Line> NoteSystem(const std::string& Text);
 
+    // Build / restore a portable catalog of facilities, research, parts, and mounts.
+    OUSessionPersist::Catalog ExportCatalog(const std::string& SavedAtUtc) const;
+    std::string ExportCatalogJson(const std::string& SavedAtUtc) const;
+    bool ImportCatalog(const OUSessionPersist::Catalog& Catalog, std::string& OutError);
+    bool ImportCatalogJson(const std::string& Json, std::string& OutError);
+    void MarkCatalogPersisted(bool bSucceeded);
+
     const Proposal* Pending() const;
     bool HasOpenToken() const;
     Progress GetProgress() const;
@@ -274,6 +293,7 @@ public:
     const std::vector<OULifecycle::LifecycleRecord>& Facilities() const;
     const std::vector<OUResearch::Hypothesis>& Hypotheses() const;
     const std::vector<OUPartRegistry::CommittedPart>& CommittedParts() const;
+    const std::vector<OUPartRegistry::MountRecord>& MountedParts() const;
 
 private:
     IClock* Clock = nullptr;
@@ -304,9 +324,16 @@ private:
     bool bPartCommitDecided = false;
     bool bPartCommitAuthorized = false;
     bool bPartCommitExecuted = false;
+    bool bPartEstablishDecided = false;
+    bool bPartEstablishAuthorized = false;
+    bool bPartEstablishExecuted = false;
     bool bReplicationNoteDecided = false;
     bool bReplicationNoteAuthorized = false;
     bool bReplicationNoteExecuted = false;
+    bool bPartMountDecided = false;
+    bool bPartMountAuthorized = false;
+    bool bPartMountExecuted = false;
+    bool bCatalogPersisted = false;
     bool bReportFiled = false;
     int NextProposalId = 1;
     int NextNonce = 1;

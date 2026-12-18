@@ -51,6 +51,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void RequestFieldReport();
 
+    /** Write the portable session catalog + committed parts under Saved/. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    bool PersistSessionCatalog(FString& OutPath, FString& OutResult);
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetPartsSummary() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAuditVisible() const;
 

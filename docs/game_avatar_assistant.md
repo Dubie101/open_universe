@@ -22,6 +22,9 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | R | Ask for a field report proposal |
 | Console `ou.Challenge <reason>` | Challenge with custom text |
 | Console `ou.RunRulesDemo` | Run the portable rules demo. Does not change the live survey. |
+| Console `ou.SaveSession` | Write the survey catalog under `Saved/Sessions/` and committed parts under `Saved/Parts/` |
+| Console `ou.ShowProgress` | Print lifecycle / progress status to the log |
+| Console `ou.ListParts` | List committed modular parts and socket mounts |
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
@@ -29,7 +32,7 @@ After the first measured tile, Iona proposes deploying a Chaos physics probe ont
 
 After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
-After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **RecordReplicationNote** if the hypothesis was authorized. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
+After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established. Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
 ## What Iona will and will not do
 
@@ -54,7 +57,8 @@ Implemented:
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
-- Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart` (Prototype part + world marker; not the UObject PartBuilder UI under `Asset/`).
+- Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers; not the UObject PartBuilder UI under `Asset/`).
+- Portable session catalog persistence (`OUSessionPersist`) with auto-write and `ou.SaveSession`.
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:

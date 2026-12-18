@@ -8,7 +8,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 |---|---|
 | **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe |
 | **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note; not a tech tree |
-| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish + portable PartBuilder registry commit; PartBuilder UI still later |
+| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence; UObject PartBuilder UI still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
 
 ## Phase 0 — Foundations (done)
@@ -51,11 +51,14 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Portable **Prototype vs Established** lifecycle (`OULifecycle`) including `MakePrototypePart`.
 - Authorize-gated `EstablishFieldFacility` (marker + session record).
 - Portable PartBuilder core `OUPartRegistry` + authorize-gated `CommitModularPart` (Prototype instrument mount; world marker).
-- Report readiness requires the part-commit decision.
+- Authorize-gated `EstablishModularPart` (Prototype → Established for committed parts).
+- Authorize-gated `MountPartOnFacility` (socket mount record + world marker).
+- Portable catalog persistence `OUSessionPersist` + `Saved/Sessions` / `Saved/Parts` writes; console `ou.SaveSession` / `ou.ListParts` / `ou.ShowProgress`.
+- Report readiness requires the part-commit decision and, when authorized, establish (+ mount when a facility was also authorized).
 
 **Later**
 
-- Promote UObject PartBuilder under `Asset/` into `Source/open_universe/Asset/`, finish import, persist commits, spawn socketed actors.
+- Promote UObject PartBuilder under `Asset/` into `Source/open_universe/Asset/`, finish mesh/CAD import, spawn socketed actors from cooked meshes.
 - Optional density volumes + VoxelMeshing for voxel-native prototypes.
 
 ## Phase 4 — Prototype → Established lifecycle
@@ -69,8 +72,9 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Implemented (thin hooks)**
 
-- Data model + survey-loop `EstablishFieldFacility` proposal/stub.
-- World marker / session record only — not a full construction sim.
+- Data model + survey-loop `EstablishFieldFacility` and `EstablishModularPart`.
+- Socket mount record `MountPartOnFacility`.
+- World markers / session + catalog records — not a full construction sim.
 
 ## Phase 5 — Continuous authorize-before-act
 
@@ -81,7 +85,7 @@ All consequential kinds remain behind `OULogic` proposals and single-use tokens:
 | LoadRegion, PreserveAnomaly, ExportMesh, RebuildVolume, FileFieldReport | Phase 0 |
 | DeployPhysicsProbe | Phase 1 |
 | FileResearchHypothesis, RecordReplicationNote | Phase 2 |
-| EstablishFieldFacility, CommitModularPart | Phase 3/4 hooks |
+| EstablishFieldFacility, CommitModularPart, EstablishModularPart, MountPartOnFacility | Phase 3/4 hooks |
 
 Unauthenticated execution paths must refuse and audit.
 

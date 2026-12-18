@@ -64,6 +64,56 @@ void ChallengeCommand(const TArray<FString>& Args)
     Mode->ChallengeCurrent(Reason);
 }
 
+void SaveSessionCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.SaveSession needs a running survey game."));
+        return;
+    }
+    FString Path;
+    FString Result;
+    const bool bOk = Mode->PersistSessionCatalog(Path, Result);
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Result);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 10.f, bOk ? FColor(180, 220, 170) : FColor(220, 120, 90), Result);
+    }
+}
+
+void ShowProgressCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowProgress needs a running survey game."));
+        return;
+    }
+    const FString Status = Mode->GetStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Status);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(170, 200, 230), Status.Left(240));
+    }
+}
+
+void ListPartsCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ListParts needs a running survey game."));
+        return;
+    }
+    const FString Summary = Mode->GetPartsSummary();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Summary);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(180, 210, 170), Summary.Left(240));
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -74,8 +124,23 @@ void RegisterSurveyConsole()
         TEXT("ou.Challenge"),
         TEXT("Record a dissent against the current interpretation. Usage: ou.Challenge <reason>"),
         FConsoleCommandWithArgsDelegate::CreateStatic(&ChallengeCommand));
+    static FAutoConsoleCommand SaveSessionConsoleCommand(
+        TEXT("ou.SaveSession"),
+        TEXT("Write the portable survey catalog and committed parts under Saved/Sessions and Saved/Parts."),
+        FConsoleCommandDelegate::CreateStatic(&SaveSessionCommand));
+    static FAutoConsoleCommand ShowProgressConsoleCommand(
+        TEXT("ou.ShowProgress"),
+        TEXT("Print the current survey progress / lifecycle status to the log."),
+        FConsoleCommandDelegate::CreateStatic(&ShowProgressCommand));
+    static FAutoConsoleCommand ListPartsConsoleCommand(
+        TEXT("ou.ListParts"),
+        TEXT("List committed modular parts and socket mounts for the live survey session."),
+        FConsoleCommandDelegate::CreateStatic(&ListPartsCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
+    (void)SaveSessionConsoleCommand;
+    (void)ShowProgressConsoleCommand;
+    (void)ListPartsConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

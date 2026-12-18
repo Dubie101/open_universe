@@ -2,6 +2,7 @@
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
+#include "Logic/OUSessionPersist.h"
 #include "Logic/OUWorldTwin.h"
 
 #include <cmath>
@@ -175,7 +176,15 @@ void TestAuthorizationGates()
     Expect(Session.CommittedParts()[0].Lifecycle.Status == OULifecycle::EstablishmentStatus::Prototype, "committed part stays Prototype");
     Expect(Session.GetProgress().PartsPrototype == 1, "progress counts Prototype parts");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RecordReplicationNote, "after part commit, the next proposal records a replication note");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishModularPart, "after part commit, the next proposal establishes the part");
+    const OULogic::DecisionResult EstablishPartDecision = Session.Authorize();
+    Expect(EstablishPartDecision.Token.bValid && EstablishPartDecision.Token.Kind == OULogic::ProposalKind::EstablishModularPart, "authorize returns the establish-part token");
+    Session.NoteExecuted(EstablishPartDecision.Token, "part establish marker placed", true);
+    Expect(Session.GetProgress().bPartEstablishExecuted, "execution marks part establish");
+    Expect(Session.CommittedParts()[0].Lifecycle.Status == OULifecycle::EstablishmentStatus::Established, "part promote reaches Established");
+    Expect(Session.GetProgress().PartsEstablished == 1, "progress counts Established parts");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RecordReplicationNote, "after part establish, the next proposal records a replication note");
     const OULogic::DecisionResult ReplicationDecision = Session.Authorize();
     Expect(ReplicationDecision.Token.bValid && ReplicationDecision.Token.Kind == OULogic::ProposalKind::RecordReplicationNote, "authorize returns the replication note token");
     Session.NoteExecuted(ReplicationDecision.Token, "replication marker placed", true);
@@ -183,7 +192,26 @@ void TestAuthorizationGates()
     Expect(Session.Hypotheses()[0].Status == OUResearch::HypothesisStatus::ReplicationNoted, "replication note updates hypothesis status");
     Expect(Session.GetProgress().bResearchGoalMet, "research goal is met after replication note");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/replication, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::MountPartOnFacility, "after replication, the next proposal mounts the part on the facility");
+    const OULogic::DecisionResult MountDecision = Session.Authorize();
+    Expect(MountDecision.Token.bValid && MountDecision.Token.Kind == OULogic::ProposalKind::MountPartOnFacility, "authorize returns the mount token");
+    Session.NoteExecuted(MountDecision.Token, "mount marker placed", true);
+    Expect(Session.GetProgress().bPartMountExecuted, "execution marks part mount");
+    Expect(Session.MountedParts().size() == 1, "execution records one socket mount");
+    Expect(Session.GetProgress().bPartGoalMet, "part goal is met after mount decision");
+
+    const std::string CatalogJson = Session.ExportCatalogJson("2026-01-01T00:00:00Z");
+    Expect(CatalogJson.find("ou_session_catalog_v1") != std::string::npos, "catalog json names the format");
+    Expect(CatalogJson.find("part.instrument_mount") != std::string::npos, "catalog json includes the committed part");
+    OULogic::SurveySession Restored(&Clock, "gates-restored");
+    std::string ImportError;
+    Expect(Restored.ImportCatalogJson(CatalogJson, ImportError), "catalog json imports into a fresh session");
+    Expect(Restored.CommittedParts().size() == 1, "import restores committed parts");
+    Expect(Restored.MountedParts().size() == 1, "import restores mounts");
+    Expect(Restored.Facilities().size() == 1, "import restores facilities");
+    Expect(Restored.Hypotheses().size() == 1, "import restores hypotheses");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
@@ -314,6 +342,20 @@ void TestResearchAndPartRegistry()
     Expect(Committed.Lifecycle.Status == OULifecycle::EstablishmentStatus::Prototype, "committed part stays Prototype");
     Expect(Parts.HasCommittedPart("part.mount"), "registry retains the committed part");
     Expect(Limit.find("not a physical experiment") != std::string::npos, "part claim limit stays proportional");
+
+    Expect(Parts.PromoteCommitted("part.mount", Limit), "promote committed part");
+    Expect(Parts.FindCommitted("part.mount")->Lifecycle.Status == OULifecycle::EstablishmentStatus::Established, "promoted part is Established");
+    OUPartRegistry::MountRecord Mount;
+    Expect(Parts.MountOnFacility("part.mount", "facility.test", "mount", 0, 0, 0, Mount, Limit), "mount established part");
+    Expect(Parts.AllMounts().size() == 1, "registry retains the mount");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "mount claim limit stays proportional");
+
+    const std::string PartJson = OUSessionPersist::SerializePart(*Parts.FindCommitted("part.mount"));
+    OUPartRegistry::CommittedPart RoundTrip;
+    std::string PersistError;
+    Expect(OUSessionPersist::ParsePart(PartJson, RoundTrip, PersistError), "part json round-trips");
+    Expect(RoundTrip.Definition.PartId == "part.mount", "round-trip keeps part id");
+    Expect(RoundTrip.Lifecycle.Status == OULifecycle::EstablishmentStatus::Established, "round-trip keeps Established");
 
     OUPartRegistry::CommitToken Bogus = Token;
     Expect(!Parts.AuthorizeAndCommit(Bogus, Committed, Limit), "spent token cannot commit again");

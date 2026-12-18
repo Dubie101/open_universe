@@ -28,6 +28,11 @@ std::string ClaimLimit()
     return "A committed modular part is a Prototype lifecycle record in the survey twin. It is not a cooked asset pack, not PartBuilder UI, and not engineering validation. A simulation is not a physical experiment.";
 }
 
+std::string MountClaimLimit()
+{
+    return "A socket mount records an authorized attachment of an Established part to an Established facility in the survey twin. It is not a cooked asset pack and not engineering validation. A simulation is not a physical experiment.";
+}
+
 void Registry::BeginPart(const std::string& PartId, const std::string& DisplayName, int TileX, int TileY, int Zoom)
 {
     Draft = PartDraft();
@@ -219,6 +224,148 @@ const CommittedPart* Registry::FindCommitted(const std::string& PartId) const
 const std::vector<CommittedPart>& Registry::AllCommitted() const
 {
     return Committed;
+}
+
+const std::vector<MountRecord>& Registry::AllMounts() const
+{
+    return Mounts;
+}
+
+void Registry::ReplaceMounts(const std::vector<MountRecord>& InMounts)
+{
+    Mounts = InMounts;
+}
+
+CommittedPart* Registry::FindMutableCommitted(const std::string& PartId)
+{
+    for (CommittedPart& Entry : Committed)
+    {
+        if (Entry.Definition.PartId == PartId)
+        {
+            return &Entry;
+        }
+    }
+    return nullptr;
+}
+
+bool Registry::PromoteCommitted(const std::string& PartId, std::string& OutLimit)
+{
+    CommittedPart* Entry = FindMutableCommitted(PartId);
+    if (Entry == nullptr)
+    {
+        OutLimit = "Promote refused: no committed part with that id.";
+        return false;
+    }
+    if (!OULifecycle::PromoteToEstablished(Entry->Lifecycle, OutLimit))
+    {
+        return false;
+    }
+    Entry->Lifecycle.bEstablishDecided = true;
+    Entry->Lifecycle.bEstablishAuthorized = true;
+    Entry->Lifecycle.bEstablishExecuted = true;
+    OutLimit = ClaimLimit() + " " + OutLimit;
+    return true;
+}
+
+bool Registry::RestoreCommitted(const CommittedPart& Part, std::string& OutLimit)
+{
+    if (Part.Definition.PartId.empty())
+    {
+        OutLimit = "Restore refused: part id is empty.";
+        return false;
+    }
+    if (FindCommitted(Part.Definition.PartId) != nullptr)
+    {
+        OutLimit = "Restore skipped: part id already present in the registry.";
+        return false;
+    }
+    Committed.push_back(Part);
+    OutLimit = ClaimLimit();
+    return true;
+}
+
+bool Registry::MountOnFacility(
+    const std::string& PartId,
+    const std::string& FacilityId,
+    const std::string& SocketName,
+    int TileX,
+    int TileY,
+    int Zoom,
+    MountRecord& OutMount,
+    std::string& OutLimit)
+{
+    OutMount = MountRecord();
+    const CommittedPart* Part = FindCommitted(PartId);
+    if (Part == nullptr)
+    {
+        OutLimit = "Mount refused: part is not committed.";
+        return false;
+    }
+    if (Part->Lifecycle.Status != OULifecycle::EstablishmentStatus::Established)
+    {
+        OutLimit = "Mount refused: only an Established part may be mounted on a facility.";
+        return false;
+    }
+    if (FacilityId.empty())
+    {
+        OutLimit = "Mount refused: facility id is empty.";
+        return false;
+    }
+    std::string ChosenSocket = SocketName;
+    if (ChosenSocket.empty())
+    {
+        if (!Part->Definition.Sockets.empty())
+        {
+            ChosenSocket = Part->Definition.Sockets.front().Name;
+        }
+        else
+        {
+            ChosenSocket = "mount";
+        }
+    }
+    else
+    {
+        bool bFound = Part->Definition.Sockets.empty();
+        for (const Socket& Item : Part->Definition.Sockets)
+        {
+            if (Item.Name == ChosenSocket)
+            {
+                bFound = true;
+                break;
+            }
+        }
+        if (!bFound)
+        {
+            OutLimit = "Mount refused: socket name is not on the committed part.";
+            return false;
+        }
+    }
+    for (const MountRecord& Existing : Mounts)
+    {
+        if (Existing.PartId == PartId && Existing.FacilityId == FacilityId && Existing.SocketName == ChosenSocket)
+        {
+            OutLimit = "Mount refused: that part/facility/socket mount already exists.";
+            return false;
+        }
+    }
+
+    MountRecord Entry;
+    Entry.MountId = "mount." + PartId + "." + FacilityId;
+    Entry.PartId = PartId;
+    Entry.FacilityId = FacilityId;
+    Entry.SocketName = ChosenSocket;
+    Entry.TileX = TileX;
+    Entry.TileY = TileY;
+    Entry.Zoom = Zoom;
+    Entry.ObservationNotes =
+        "Observation: authorized socket mount recorded in the survey twin for part '" + PartId + "' on facility '" + FacilityId
+        + "' at socket '" + ChosenSocket + "'.";
+    Entry.InterpretationNotes =
+        "Interpretation: mount readiness is an authorized session claim only. It is not engineering validation.";
+    Mounts.push_back(Entry);
+    OutMount = Entry;
+    OutLimit = MountClaimLimit();
+    return true;
 }
 
 std::string Registry::FingerprintOf(const PartDraft& Def) const

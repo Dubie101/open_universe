@@ -121,7 +121,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, and recording a replication note. Hypotheses are interpretations linked to observation fingerprints. They are not discoveries, tech unlocks, or independent lab replication.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, and mounting the part on the facility. Hypotheses are interpretations linked to observation fingerprints. They are not discoveries, tech unlocks, or independent lab replication. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -303,8 +303,14 @@ void AOUSurveyGameMode::AuthorizePending()
         case OULogic::ProposalKind::CommitModularPart:
             bSucceeded = SurveyWorld->PlaceModularPartMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
+        case OULogic::ProposalKind::EstablishModularPart:
+            bSucceeded = SurveyWorld->EstablishModularPartMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
         case OULogic::ProposalKind::RecordReplicationNote:
             bSucceeded = SurveyWorld->PlaceReplicationNoteMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
+            break;
+        case OULogic::ProposalKind::MountPartOnFacility:
+            bSucceeded = SurveyWorld->PlacePartMountMarker(Decision.Token.TileX, Decision.Token.TileY, Outcome);
             break;
         case OULogic::ProposalKind::ExportMesh:
         {
@@ -331,6 +337,20 @@ void AOUSurveyGameMode::AuthorizePending()
         }
     }
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteExecuted(Decision.Token, FStringToUtf8(Outcome), bSucceeded)), true);
+
+    if (bSucceeded
+        && (Decision.Token.Kind == OULogic::ProposalKind::EstablishFieldFacility
+            || Decision.Token.Kind == OULogic::ProposalKind::FileResearchHypothesis
+            || Decision.Token.Kind == OULogic::ProposalKind::CommitModularPart
+            || Decision.Token.Kind == OULogic::ProposalKind::EstablishModularPart
+            || Decision.Token.Kind == OULogic::ProposalKind::RecordReplicationNote
+            || Decision.Token.Kind == OULogic::ProposalKind::MountPartOnFacility
+            || Decision.Token.Kind == OULogic::ProposalKind::FileFieldReport))
+    {
+        FString PersistPath;
+        FString PersistResult;
+        PersistSessionCatalog(PersistPath, PersistResult);
+    }
 }
 
 void AOUSurveyGameMode::DenyPending()
@@ -373,6 +393,75 @@ void AOUSurveyGameMode::RequestFieldReport()
 {
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.RequestReport()), true);
+}
+
+bool AOUSurveyGameMode::PersistSessionCatalog(FString& OutPath, FString& OutResult)
+{
+    EnsureSession();
+    const FString SessionDirectory = FPaths::ProjectSavedDir() / TEXT("Sessions");
+    const FString PartsDirectory = FPaths::ProjectSavedDir() / TEXT("Parts");
+    IFileManager::Get().MakeDirectory(*SessionDirectory, true);
+    IFileManager::Get().MakeDirectory(*PartsDirectory, true);
+
+    const FString SessionId = Utf8ToFString(SessionState->Session.GetSessionId());
+    OutPath = SessionDirectory / FString::Printf(TEXT("catalog_%s.json"), *SessionId);
+    const std::string Json = SessionState->Session.ExportCatalogJson(FStringToUtf8(FDateTime::UtcNow().ToIso8601()));
+    const bool bCatalogOk = FFileHelper::SaveStringToFile(Utf8ToFString(Json), *OutPath);
+
+    int32 PartsWritten = 0;
+    for (const OUPartRegistry::CommittedPart& Part : SessionState->Session.CommittedParts())
+    {
+        const FString PartPath = PartsDirectory / FString::Printf(TEXT("%s.json"), *Utf8ToFString(Part.Definition.PartId));
+        const FString PartJson = Utf8ToFString(OUSessionPersist::SerializePart(Part));
+        if (FFileHelper::SaveStringToFile(PartJson, *PartPath))
+        {
+            ++PartsWritten;
+        }
+    }
+
+    SessionState->Session.MarkCatalogPersisted(bCatalogOk);
+    if (!bCatalogOk)
+    {
+        OutResult = TEXT("Failed to write the survey catalog under Saved/Sessions.");
+        return false;
+    }
+    OutResult = FString::Printf(
+        TEXT("Wrote survey catalog to %s and %d committed part file(s) under Saved/Parts. %s"),
+        *OutPath,
+        PartsWritten,
+        UTF8_TO_TCHAR(OUSessionPersist::ClaimLimit().c_str()));
+    return true;
+}
+
+FString AOUSurveyGameMode::GetPartsSummary() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    FString Summary = FString::Printf(TEXT("Committed parts: %d\n"), SessionState->Session.CommittedParts().size());
+    for (const OUPartRegistry::CommittedPart& Part : SessionState->Session.CommittedParts())
+    {
+        Summary += FString::Printf(
+            TEXT("- %s (%s) status %s sockets %d fingerprint %s\n"),
+            *Utf8ToFString(Part.Definition.PartId),
+            *Utf8ToFString(Part.Definition.DisplayName),
+            UTF8_TO_TCHAR(OULifecycle::ToString(Part.Lifecycle.Status)),
+            Part.Definition.Sockets.size(),
+            *Utf8ToFString(Part.CommitFingerprint));
+    }
+    Summary += FString::Printf(TEXT("Mounts: %d\n"), SessionState->Session.MountedParts().size());
+    for (const OUPartRegistry::MountRecord& Mount : SessionState->Session.MountedParts())
+    {
+        Summary += FString::Printf(
+            TEXT("- %s part=%s facility=%s socket=%s\n"),
+            *Utf8ToFString(Mount.MountId),
+            *Utf8ToFString(Mount.PartId),
+            *Utf8ToFString(Mount.FacilityId),
+            *Utf8ToFString(Mount.SocketName));
+    }
+    Summary += UTF8_TO_TCHAR(OUPartRegistry::ClaimLimit().c_str());
+    return Summary;
 }
 
 bool AOUSurveyGameMode::IsAuditVisible() const
