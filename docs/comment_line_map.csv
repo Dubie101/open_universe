@@ -79,6 +79,15 @@ Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
 Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
 Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
 Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
+Source/open_universe/Logic/OUBuilderAgent.cpp,246,namespace OUBuilderAgent
+Source/open_universe/Logic/OUBuilderAgent.h,3,Portable AI builder-agent FSM helpers for survey-twin construction contribution.
+Source/open_universe/Logic/OUBuilderAgent.h,4,Agents assemble PartBuilder drafts and queue authorize-gated commits.
+Source/open_universe/Logic/OUBuilderAgent.h,5,"Unreal-free for rules tests. Local rules FSM only — not an LLM, not authority."
+Source/open_universe/Logic/OUBuilderAgent.h,49,Reset and assign a build job at a surveyed tile.
+Source/open_universe/Logic/OUBuilderAgent.h,52,Mark that the character reached the target tile (GameMode or portable tests).
+Source/open_universe/Logic/OUBuilderAgent.h,55,Advance assemble / propose bookkeeping once the draft is ready or a proposal waits.
+Source/open_universe/Logic/OUBuilderAgent.h,67,Default agent identity for the first playable builder pawn.
+Source/open_universe/Logic/OUBuilderAgent.h,75,namespace OUBuilderAgent
 Source/open_universe/Logic/OUCommunityPack.cpp,327,namespace
 Source/open_universe/Logic/OUCommunityPack.cpp,436,First pass: optional base fill for missing foundation tiles.
 Source/open_universe/Logic/OUCommunityPack.cpp,459,Second pass: detail overlays that refine existing (or just-imported) bases.
@@ -104,7 +113,7 @@ Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the surv
 Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
 Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
 Source/open_universe/Logic/OUInteract.cpp,68,namespace
-Source/open_universe/Logic/OUInteract.cpp,206,namespace OUInteract
+Source/open_universe/Logic/OUInteract.cpp,208,namespace OUInteract
 Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
 Source/open_universe/Logic/OUInteract.h,4,"Builds context-sensitive affordances (authorize/deny, ask, journal, save) from"
 Source/open_universe/Logic/OUInteract.h,5,session hints and the tile underfoot. Unreal-free so the same text is tested
@@ -124,24 +133,29 @@ Source/open_universe/Logic/OULifecycle.h,53,Authorized promotion Prototype -> Es
 Source/open_universe/Logic/OULifecycle.h,59,namespace OULifecycle
 Source/open_universe/Logic/OULogic.cpp,104,namespace
 Source/open_universe/Logic/OULogic.cpp,636,Each newly staged pack gets a fresh authorize-gated merge decision.
-Source/open_universe/Logic/OULogic.cpp,1644,Staged community packs surface immediately so import → Ask → authorize works
-Source/open_universe/Logic/OULogic.cpp,1645,without waiting out the facility / recipe chain.
-Source/open_universe/Logic/OULogic.cpp,1833,Chain available recipes after a successful mount. A denial stops further recipe proposals;
-Source/open_universe/Logic/OULogic.cpp,1834,a completed authorize+execute frees the next Available recipe (e.g. site consistency).
-Source/open_universe/Logic/OULogic.cpp,2382,Player cancelled a PartBuilder proposal; keep the draft and allow assemble → propose again.
-Source/open_universe/Logic/OULogic.cpp,2660,Keep a player draft so PartBuilder can revise after a failed execute.
-Source/open_universe/Logic/OULogic.cpp,3091,namespace OULogic
+Source/open_universe/Logic/OULogic.cpp,1671,Staged community packs surface immediately so import → Ask → authorize works
+Source/open_universe/Logic/OULogic.cpp,1672,without waiting out the facility / recipe chain.
+Source/open_universe/Logic/OULogic.cpp,1860,Chain available recipes after a successful mount. A denial stops further recipe proposals;
+Source/open_universe/Logic/OULogic.cpp,1861,a completed authorize+execute frees the next Available recipe (e.g. site consistency).
+Source/open_universe/Logic/OULogic.cpp,2360,Immediately assemble + propose so the playable loop does not stall without a Tick driver.
+Source/open_universe/Logic/OULogic.cpp,2395,"Keep the assembled draft ready, but do not steal another open decision."
+Source/open_universe/Logic/OULogic.cpp,2679,Player cancelled a PartBuilder proposal; keep the draft and allow assemble → propose again.
+Source/open_universe/Logic/OULogic.cpp,2978,Keep a player/agent draft so PartBuilder can revise after a failed execute.
+Source/open_universe/Logic/OULogic.cpp,3415,namespace OULogic
 Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
 Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
 Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
-Source/open_universe/Logic/OULogic.h,78,Negative means the comparison was not computed. Zero is real agreement.
-Source/open_universe/Logic/OULogic.h,291,"In-game PartBuilder: assemble a draft, then queue authorize-gated CommitModularPart."
-Source/open_universe/Logic/OULogic.h,306,"Build / restore a portable catalog of facilities, research, parts, and mounts."
-Source/open_universe/Logic/OULogic.h,334,"Compact research/parts/experiment journal for HUD and console (record, not a score)."
-Source/open_universe/Logic/OULogic.h,336,"In-game PartBuilder panel text (draft assembly UX, not a score)."
-Source/open_universe/Logic/OULogic.h,344,Export a shareable community pack of local detail overlays (+ base context).
-Source/open_universe/Logic/OULogic.h,357,Stage a parsed pack for authorize-gated merge. Does not mutate layers until execute.
-Source/open_universe/Logic/OULogic.h,450,namespace OULogic
+Source/open_universe/Logic/OULogic.h,79,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,292,"In-game PartBuilder: assemble a draft, then queue authorize-gated CommitModularPart."
+Source/open_universe/Logic/OULogic.h,298,"AI builder character: dispatch to a tile, assemble a draft, queue authorize-gated commit."
+Source/open_universe/Logic/OULogic.h,312,"Build / restore a portable catalog of facilities, research, parts, and mounts."
+Source/open_universe/Logic/OULogic.h,340,"Compact research/parts/experiment journal for HUD and console (record, not a score)."
+Source/open_universe/Logic/OULogic.h,342,"In-game PartBuilder panel text (draft assembly UX, not a score)."
+Source/open_universe/Logic/OULogic.h,344,"AI builder agent panel text (local rules FSM status, not a score)."
+Source/open_universe/Logic/OULogic.h,353,Convenience accessors used by GameMode movement / HUD.
+Source/open_universe/Logic/OULogic.h,357,Export a shareable community pack of local detail overlays (+ base context).
+Source/open_universe/Logic/OULogic.h,370,Stage a parsed pack for authorize-gated merge. Does not mutate layers until execute.
+Source/open_universe/Logic/OULogic.h,464,namespace OULogic
 Source/open_universe/Logic/OUPartBuilder.cpp,106,namespace
 Source/open_universe/Logic/OUPartBuilder.cpp,310,namespace OUPartBuilder
 Source/open_universe/Logic/OUPartBuilder.h,3,Portable in-game PartBuilder assemble loop helpers.
@@ -200,19 +214,23 @@ Source/open_universe/Logic/OUWorldTwin.h,45,Display lift applied to the visible 
 Source/open_universe/Logic/OUWorldTwin.h,46,Spoken/observed heights remain in sample meters; twin contact predictions use lifted Z for physics alignment.
 Source/open_universe/Logic/OUWorldTwin.h,95,namespace OUWorldTwin
 Source/open_universe/OUAvatarAssistant.cpp,53,namespace
+Source/open_universe/OUBuilderPawn.h,11,AI-controlled interactive builder character. Driven by AOUSurveyGameMode + portable OUBuilderAgent — no player possession. Assembles PartBuilder drafts and queues authorize-gated commits; does not auto-authorize.
 Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,321,namespace OUSurveyConsolePrivate
-Source/open_universe/OUSurveyGameMode.cpp,55,namespace
-Source/open_universe/OUSurveyGameMode.h,54,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,58,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,62,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,69,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,100,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,104,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,135,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyConsole.cpp,365,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyGameMode.cpp,56,namespace
+Source/open_universe/OUSurveyGameMode.cpp,564,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.h,55,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,59,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,63,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,70,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,89,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,93,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,112,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,116,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,150,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
@@ -220,3 +238,4 @@ Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"
 Source/open_universe/OUSurveyWorld.cpp,381,Last argument cooks complex collision from the same triangles the player sees.
 Source/open_universe/OUSurveyWorld.cpp,446,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
 Source/open_universe/OUSurveyWorld.cpp,861,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."

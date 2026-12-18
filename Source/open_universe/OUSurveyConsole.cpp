@@ -179,6 +179,40 @@ void ShowPartBuilderCommand()
     }
 }
 
+void ShowBuilderAgentCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowBuilderAgent needs a running survey game."));
+        return;
+    }
+    Mode->ToggleBuilderAgent();
+    const FString Panel = Mode->GetBuilderAgentStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Panel);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(210, 180, 120), Panel.Left(240));
+    }
+}
+
+void SpawnBuilderCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.SpawnBuilder needs a running survey game."));
+        return;
+    }
+    Mode->DispatchBuilderAgentToCurrentTile();
+    const FString Panel = Mode->GetBuilderAgentStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Panel);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(200, 190, 130), Panel.Left(240));
+    }
+}
+
 void ListScanLayersCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -287,6 +321,14 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowPartBuilder"),
         TEXT("Toggle the in-game PartBuilder panel and print the draft assemble status to the log."),
         FConsoleCommandDelegate::CreateStatic(&ShowPartBuilderCommand));
+    static FAutoConsoleCommand ShowBuilderAgentConsoleCommand(
+        TEXT("ou.ShowBuilderAgent"),
+        TEXT("Toggle the AI builder status panel and print agent FSM status to the log."),
+        FConsoleCommandDelegate::CreateStatic(&ShowBuilderAgentCommand));
+    static FAutoConsoleCommand SpawnBuilderConsoleCommand(
+        TEXT("ou.SpawnBuilder"),
+        TEXT("Spawn/dispatch an AI builder pawn to the current tile to assemble and propose a PartBuilder commit."),
+        FConsoleCommandDelegate::CreateStatic(&SpawnBuilderCommand));
     static FAutoConsoleCommand ListScanLayersConsoleCommand(
         TEXT("ou.ListScanLayers"),
         TEXT("List base-layer and higher-quality scan-detail overlays for the live survey session."),
@@ -312,6 +354,8 @@ void RegisterSurveyConsole()
     (void)ListRecipesConsoleCommand;
     (void)ShowJournalConsoleCommand;
     (void)ShowPartBuilderConsoleCommand;
+    (void)ShowBuilderAgentConsoleCommand;
+    (void)SpawnBuilderConsoleCommand;
     (void)ListScanLayersConsoleCommand;
     (void)ExportCommunityPackConsoleCommand;
     (void)ImportCommunityPackConsoleCommand;

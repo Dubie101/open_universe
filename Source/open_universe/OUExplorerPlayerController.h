@@ -30,6 +30,8 @@ private:
     void AddPartBuilderSocket();
     void ClearPartBuilderDraft();
     void ProposePartBuilderCommit();
+    void ToggleBuilderAgent();
+    void DispatchBuilderAgent();
     void RequestReport();
     void PersistSession();
 };

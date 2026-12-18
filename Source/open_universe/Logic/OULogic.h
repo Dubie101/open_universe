@@ -4,6 +4,7 @@
 // Observations stay separate from interpretations. Consequential actions require authorization.
 // This header is Unreal-free so the same rules can be tested without the engine.
 
+#include "OUBuilderAgent.h"
 #include "OUCommunityPack.h"
 #include "OUExperiment.h"
 #include "OULifecycle.h"
@@ -294,6 +295,11 @@ public:
     std::vector<Line> AddPartDraftSocket();
     std::vector<Line> ClearPartDraft();
     std::vector<Line> ProposePartCommit();
+    // AI builder character: dispatch to a tile, assemble a draft, queue authorize-gated commit.
+    std::vector<Line> DispatchBuilderAgent(const std::string& AgentId, int TileX, int TileY, int Zoom = 0);
+    std::vector<Line> NotifyBuilderAgentTraveling();
+    std::vector<Line> NotifyBuilderAgentArrived();
+    std::vector<Line> AdvanceBuilderAgent();
     DecisionResult Authorize();
     std::vector<Line> Deny();
     std::vector<Line> Challenge(const std::string& Reason);
@@ -335,11 +341,18 @@ public:
     std::string FieldJournalText() const;
     // In-game PartBuilder panel text (draft assembly UX, not a score).
     std::string PartBuilderPanelText() const;
+    // AI builder agent panel text (local rules FSM status, not a score).
+    std::string BuilderAgentStatusText() const;
     const OUPartRegistry::PartDraft& CurrentPartDraft() const;
     OUPartRegistry::ValidationReport ValidatePartDraft() const;
     bool HasActivePartDraft() const;
     int PartBuilderMeshPresetIndex() const;
     int PartBuilderNextSocketPresetIndex() const;
+    bool HasBuilderAgent() const;
+    const OUBuilderAgent::Agent& CurrentBuilderAgent() const;
+    // Convenience accessors used by GameMode movement / HUD.
+    bool IsBuilderAgentTraveling() const;
+    bool IsBuilderAgentWaitingAuth() const;
 
     // Export a shareable community pack of local detail overlays (+ base context).
     OUCommunityPack::Pack ExportCommunityPack(
@@ -371,6 +384,7 @@ private:
     OUPartRegistry::Registry Parts;
     int PartMeshPresetIndex = 0;
     int PartNextSocketPresetIndex = 0;
+    OUBuilderAgent::Agent Builder;
     std::vector<OUExperiment::RecipeDefinition> Recipes;
     std::vector<OUExperiment::RecipeRun> ExperimentRunRecords;
     std::vector<std::string> CapabilityRecords;

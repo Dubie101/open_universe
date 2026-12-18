@@ -2,6 +2,7 @@
 
 #include "Logic/OUInteract.h"
 #include "OUAvatarAssistant.h"
+#include "OUBuilderPawn.h"
 #include "OUExplorerPawn.h"
 #include "OUExplorerPlayerController.h"
 #include "OUPhysicsProbe.h"
@@ -97,6 +98,7 @@ void AOUSurveyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
         World->GetTimerManager().ClearTimer(SpeechTimer);
         World->GetTimerManager().ClearTimer(ObserveTimer);
         World->GetTimerManager().ClearTimer(FeedbackTimer);
+        World->GetTimerManager().ClearTimer(BuilderTimer);
     }
     Super::EndPlay(EndPlayReason);
 }
@@ -124,6 +126,7 @@ void AOUSurveyGameMode::StartPlay()
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Measured tiles also record a coarse base-layer map; Iona may later propose a higher-quality scan detail overlay that does not delete the base. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
     IntroSpeechCount = Speech.Num();
     SpeechIndex = 0;
     Super::StartPlay();
@@ -139,6 +142,7 @@ void AOUSurveyGameMode::StartPlay()
     {
         World->GetTimerManager().SetTimer(SpeechTimer, this, &AOUSurveyGameMode::AdvanceSpeech, 5.5f, true);
         World->GetTimerManager().SetTimer(ObserveTimer, this, &AOUSurveyGameMode::ObserveCurrentTile, 0.6f, false);
+        World->GetTimerManager().SetTimer(BuilderTimer, this, &AOUSurveyGameMode::TickBuilderAgent, 0.25f, true);
     }
 }
 
@@ -442,6 +446,7 @@ void AOUSurveyGameMode::ToggleJournal()
     if (bJournalVisible)
     {
         bPartBuilderVisible = false;
+        bBuilderAgentVisible = false;
     }
 }
 
@@ -452,7 +457,127 @@ void AOUSurveyGameMode::TogglePartBuilder()
     {
         bJournalVisible = false;
         bAuditVisible = false;
+        bBuilderAgentVisible = false;
     }
+}
+
+void AOUSurveyGameMode::ToggleBuilderAgent()
+{
+    bBuilderAgentVisible = !bBuilderAgentVisible;
+    if (bBuilderAgentVisible)
+    {
+        bJournalVisible = false;
+        bAuditVisible = false;
+        bPartBuilderVisible = false;
+    }
+}
+
+void AOUSurveyGameMode::EnsureBuilderPawn()
+{
+    if (BuilderPawn || !GetWorld())
+    {
+        return;
+    }
+    const FVector SpawnAt = Explorer
+        ? Explorer->GetActorLocation() + FVector(-110.f, 90.f, 20.f)
+        : (SurveyWorld ? SurveyWorld->GetSpawnLocationCm() + FVector(-110.f, 90.f, 0.f) : FVector(0.f, 0.f, 200.f));
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    BuilderPawn = GetWorld()->SpawnActor<AOUBuilderPawn>(AOUBuilderPawn::StaticClass(), SpawnAt, FRotator::ZeroRotator, Params);
+    if (BuilderPawn)
+    {
+        BuilderPawn->SetDisplayLabel(TEXT("Field Tech"));
+        BuilderPawn->SetStatusLine(TEXT("ready"));
+    }
+}
+
+void AOUSurveyGameMode::SyncBuilderPawnVisual()
+{
+    if (!BuilderPawn || !SessionState)
+    {
+        return;
+    }
+    if (!SessionState->Session.HasBuilderAgent())
+    {
+        BuilderPawn->SetStatusLine(TEXT("idle"));
+        return;
+    }
+    const OUBuilderAgent::Agent& Agent = SessionState->Session.CurrentBuilderAgent();
+    BuilderPawn->SetDisplayLabel(Utf8ToFString(Agent.DisplayName));
+    BuilderPawn->SetStatusLine(Utf8ToFString(OUBuilderAgent::ToString(Agent.CurrentStep)));
+}
+
+void AOUSurveyGameMode::DispatchBuilderAgentToCurrentTile()
+{
+    EnsureSession();
+    EnsureBuilderPawn();
+    bBuilderAgentVisible = true;
+    bPartBuilderVisible = false;
+    bJournalVisible = false;
+    bAuditVisible = false;
+
+    const int32 TileX = bHasCurrentTile ? CurrentTileX : 0;
+    const int32 TileY = bHasCurrentTile ? CurrentTileY : 0;
+    EnqueueSpeech(
+        ToSpeech(SessionState->Session.DispatchBuilderAgent(OUBuilderAgent::DefaultAgentId(), TileX, TileY, 0)),
+        true);
+
+    if (BuilderPawn && SurveyWorld)
+    {
+        const FVector Target = SurveyWorld->GetTileCenterCm(TileX, TileY, 140.f);
+        BuilderPawn->SetMoveTarget(Target);
+    }
+    SyncBuilderPawnVisual();
+    PushFeedback(TEXT("Builder"), TEXT("Field Tech dispatched — walks, assembles, then waits for E/X."), true);
+}
+
+void AOUSurveyGameMode::TickBuilderAgent()
+{
+    if (!SessionState || !SessionState->Session.HasBuilderAgent())
+    {
+        return;
+    }
+
+    const OUBuilderAgent::Agent& Agent = SessionState->Session.CurrentBuilderAgent();
+    if (BuilderPawn && SurveyWorld
+        && (Agent.CurrentStep == OUBuilderAgent::Step::Assigned
+            || Agent.CurrentStep == OUBuilderAgent::Step::Traveling))
+    {
+        if (!BuilderPawn->HasMoveTarget())
+        {
+            BuilderPawn->SetMoveTarget(SurveyWorld->GetTileCenterCm(Agent.TileX, Agent.TileY, 140.f));
+        }
+        if (BuilderPawn->HasReachedMoveTarget(140.f))
+        {
+            BuilderPawn->ClearMoveTarget();
+            EnqueueSpeech(ToSpeech(SessionState->Session.NotifyBuilderAgentArrived()), true);
+            SyncBuilderPawnVisual();
+            if (SessionState->Session.Pending() != nullptr
+                && SessionState->Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart)
+            {
+                PushFeedback(TEXT("Builder"), TEXT("Commit proposal waiting — E authorize or X deny."), true);
+            }
+            return;
+        }
+    }
+
+    // If the agent assembled while blocked on another proposal, retry once the path is clear.
+    if (Agent.CurrentStep == OUBuilderAgent::Step::Blocked
+        || Agent.CurrentStep == OUBuilderAgent::Step::Proposing)
+    {
+        if (SessionState->Session.Pending() == nullptr && !SessionState->Session.HasOpenToken())
+        {
+            EnqueueSpeech(ToSpeech(SessionState->Session.AdvanceBuilderAgent()), true);
+            SyncBuilderPawnVisual();
+            if (SessionState->Session.Pending() != nullptr
+                && SessionState->Session.Pending()->Kind == OULogic::ProposalKind::CommitModularPart)
+            {
+                PushFeedback(TEXT("Builder"), TEXT("Commit proposal waiting — E authorize or X deny."), true);
+            }
+        }
+    }
+
+    SyncBuilderPawnVisual();
 }
 
 void AOUSurveyGameMode::BeginPartBuilderDraft()
@@ -810,6 +935,15 @@ FString AOUSurveyGameMode::GetPartBuilderPanelText() const
     return Utf8ToFString(SessionState->Session.PartBuilderPanelText());
 }
 
+FString AOUSurveyGameMode::GetBuilderAgentStatusText() const
+{
+    if (SessionState == nullptr)
+    {
+        return TEXT("Session not open.");
+    }
+    return Utf8ToFString(SessionState->Session.BuilderAgentStatusText());
+}
+
 bool AOUSurveyGameMode::IsAuditVisible() const
 {
     return bAuditVisible;
@@ -823,6 +957,11 @@ bool AOUSurveyGameMode::IsJournalVisible() const
 bool AOUSurveyGameMode::IsPartBuilderVisible() const
 {
     return bPartBuilderVisible;
+}
+
+bool AOUSurveyGameMode::IsBuilderAgentVisible() const
+{
+    return bBuilderAgentVisible;
 }
 
 bool AOUSurveyGameMode::IsAssistantPresent() const

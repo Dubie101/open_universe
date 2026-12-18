@@ -29,6 +29,8 @@ void AOUExplorerPlayerController::SetupInputComponent()
     InputComponent->BindAction(TEXT("PartBuilderSocket"), IE_Pressed, this, &AOUExplorerPlayerController::AddPartBuilderSocket);
     InputComponent->BindAction(TEXT("PartBuilderClear"), IE_Pressed, this, &AOUExplorerPlayerController::ClearPartBuilderDraft);
     InputComponent->BindAction(TEXT("PartBuilderPropose"), IE_Pressed, this, &AOUExplorerPlayerController::ProposePartBuilderCommit);
+    InputComponent->BindAction(TEXT("ToggleBuilderAgent"), IE_Pressed, this, &AOUExplorerPlayerController::ToggleBuilderAgent);
+    InputComponent->BindAction(TEXT("DispatchBuilderAgent"), IE_Pressed, this, &AOUExplorerPlayerController::DispatchBuilderAgent);
     InputComponent->BindAction(TEXT("RequestReport"), IE_Pressed, this, &AOUExplorerPlayerController::RequestReport);
     InputComponent->BindAction(TEXT("PersistSession"), IE_Pressed, this, &AOUExplorerPlayerController::PersistSession);
 }
@@ -139,6 +141,22 @@ void AOUExplorerPlayerController::ProposePartBuilderCommit()
     if (AOUSurveyGameMode* Mode = GetSurveyMode())
     {
         Mode->ProposePartBuilderCommit();
+    }
+}
+
+void AOUExplorerPlayerController::ToggleBuilderAgent()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->ToggleBuilderAgent();
+    }
+}
+
+void AOUExplorerPlayerController::DispatchBuilderAgent()
+{
+    if (AOUSurveyGameMode* Mode = GetSurveyMode())
+    {
+        Mode->DispatchBuilderAgentToCurrentTile();
     }
 }
 
