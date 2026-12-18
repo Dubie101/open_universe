@@ -55,11 +55,30 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     bool PersistSessionCatalog(FString& OutPath, FString& OutResult);
 
+    /** Restore the newest portable catalog under Saved/Sessions into this session. */
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    bool RestoreSessionCatalog(FString& OutPath, FString& OutResult);
+
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void ToggleJournal();
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetPartsSummary() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetExperimentSummary() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetScanLayerSummary() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetFieldJournalText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAuditVisible() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    bool IsJournalVisible() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsAssistantPresent() const;
@@ -113,6 +132,7 @@ protected:
     int32 IntroSpeechCount = 0;
     int32 ObserveAttempts = 0;
     bool bAuditVisible = false;
+    bool bJournalVisible = false;
     bool bHasCurrentTile = false;
     bool bOutsideNoted = false;
     int32 CurrentTileX = 0;

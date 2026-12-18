@@ -1,7 +1,9 @@
 #include "Logic/OULogic.h"
+#include "Logic/OUExperiment.h"
 #include "Logic/OULifecycle.h"
 #include "Logic/OUPartRegistry.h"
 #include "Logic/OUResearch.h"
+#include "Logic/OUScanLayers.h"
 #include "Logic/OUSessionPersist.h"
 #include "Logic/OUWorldTwin.h"
 
@@ -140,8 +142,17 @@ void TestAuthorizationGates()
     Expect(!Session.HasOpenToken(), "execution consumes the token");
     Expect(Session.GetProgress().bPhysicsProbeDeployed, "execution marks the probe deploy");
     Expect(Session.NoteExecuted(ProbeDecision.Token, "again", true)[0].Text.find("does not match") != std::string::npos, "token is single use");
+    Expect(!Session.ScanLayers().empty(), "observing a measured tile records a base scan layer");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishFieldFacility, "after the probe, the next proposal establishes a field facility");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::ContributeScanDetail, "after the probe, the next proposal contributes scan detail");
+    const OULogic::DecisionResult ScanDetailDecision = Session.Authorize();
+    Expect(ScanDetailDecision.Token.bValid && ScanDetailDecision.Token.Kind == OULogic::ProposalKind::ContributeScanDetail, "authorize returns the scan detail token");
+    Session.NoteExecuted(ScanDetailDecision.Token, "scan detail marker placed", true);
+    Expect(Session.GetProgress().bScanDetailExecuted, "execution marks scan detail");
+    Expect(Session.GetProgress().ScanDetailTiles == 1, "progress counts detail overlays");
+    Expect(Session.GetProgress().bScanDetailGoalMet, "scan detail goal is met after decision");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::EstablishFieldFacility, "after scan detail, the next proposal establishes a field facility");
     const OULogic::DecisionResult FacilityDecision = Session.Authorize();
     Expect(FacilityDecision.Token.bValid && FacilityDecision.Token.Kind == OULogic::ProposalKind::EstablishFieldFacility, "authorize returns the facility token");
     Expect(Session.GetProgress().bFacilityEstablishAuthorized, "facility authorization is recorded before execution");
@@ -200,9 +211,32 @@ void TestAuthorizationGates()
     Expect(Session.MountedParts().size() == 1, "execution records one socket mount");
     Expect(Session.GetProgress().bPartGoalMet, "part goal is met after mount decision");
 
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RunExperimentRecipe, "after mount, the next proposal runs an experiment recipe");
+    const OULogic::DecisionResult ExperimentDecision = Session.Authorize();
+    Expect(ExperimentDecision.Token.bValid && ExperimentDecision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe, "authorize returns the experiment recipe token");
+    Session.NoteExecuted(ExperimentDecision.Token, "experiment marker placed", true);
+    Expect(Session.GetProgress().bExperimentRunExecuted, "execution marks experiment recipe run");
+    Expect(Session.ExperimentRuns().size() == 1, "execution records one experiment run");
+    Expect(Session.MethodCapabilities().size() == 1, "execution awards one method capability");
+    Expect(Session.MethodCapabilities()[0] == "method.instrument_baseline", "capability is instrument baseline");
+    Expect(Session.GetProgress().bExperimentGoalMet, "experiment goal is met after recipe decision");
+    Expect(Session.ExperimentCatalogText().find("recipe.field_instrument_check") != std::string::npos, "catalog text names the field instrument recipe");
+    Expect(Session.FieldJournalText().find("FIELD JOURNAL") != std::string::npos, "field journal header is present");
+    Expect(Session.FieldJournalText().find("hypothesis.survey_followup") != std::string::npos, "field journal lists the hypothesis");
+
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::RunExperimentRecipe, "after baseline recipe, site consistency is proposed");
+    const OULogic::DecisionResult ConsistencyDecision = Session.Authorize();
+    Expect(ConsistencyDecision.Token.bValid && ConsistencyDecision.Token.Kind == OULogic::ProposalKind::RunExperimentRecipe, "authorize returns the site-consistency recipe token");
+    Session.NoteExecuted(ConsistencyDecision.Token, "site consistency marker placed", true);
+    Expect(Session.ExperimentRuns().size() == 2, "second recipe run is recorded");
+    Expect(Session.MethodCapabilities().size() == 2, "site consistency capability is awarded");
+    Expect(OUExperiment::HasCapability(Session.MethodCapabilities(), "method.site_consistency"), "site consistency method is on record");
+
     const std::string CatalogJson = Session.ExportCatalogJson("2026-01-01T00:00:00Z");
     Expect(CatalogJson.find("ou_session_catalog_v1") != std::string::npos, "catalog json names the format");
     Expect(CatalogJson.find("part.instrument_mount") != std::string::npos, "catalog json includes the committed part");
+    Expect(CatalogJson.find("recipe.field_instrument_check") != std::string::npos, "catalog json includes the experiment run");
+    Expect(CatalogJson.find("method.instrument_baseline") != std::string::npos, "catalog json includes the method capability");
     OULogic::SurveySession Restored(&Clock, "gates-restored");
     std::string ImportError;
     Expect(Restored.ImportCatalogJson(CatalogJson, ImportError), "catalog json imports into a fresh session");
@@ -210,8 +244,11 @@ void TestAuthorizationGates()
     Expect(Restored.MountedParts().size() == 1, "import restores mounts");
     Expect(Restored.Facilities().size() == 1, "import restores facilities");
     Expect(Restored.Hypotheses().size() == 1, "import restores hypotheses");
+    Expect(Restored.ExperimentRuns().size() == 2, "import restores experiment runs");
+    Expect(Restored.MethodCapabilities().size() == 2, "import restores method capabilities");
+    Expect(Restored.FieldJournalText().find("method.site_consistency") != std::string::npos, "restored journal names site consistency");
 
-    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount, the next proposal loads the region");
+    Expect(Session.Pending() != nullptr && Session.Pending()->Kind == OULogic::ProposalKind::LoadRegion, "after research/part/mount/experiment chain, the next proposal loads the region");
     const OULogic::DecisionResult Decision = Session.Authorize();
     Expect(Decision.Token.bValid && Decision.Token.Kind == OULogic::ProposalKind::LoadRegion, "authorize returns the load token");
     Expect(Session.GetProgress().LoadsAuthorized == 1, "load authorization is recorded before execution");
@@ -361,6 +398,54 @@ void TestResearchAndPartRegistry()
     Expect(!Parts.AuthorizeAndCommit(Bogus, Committed, Limit), "spent token cannot commit again");
 }
 
+void TestScanLayers()
+{
+    std::vector<OUScanLayers::LayerRecord> Layers;
+    std::string Limit;
+    Expect(!OUScanLayers::EnsureBaseLayer(Layers, 0, 0, 0, 16, 0, "base", Limit), "base refuses empty samples");
+    Expect(OUScanLayers::EnsureBaseLayer(Layers, 0, 0, 0, 16, 4, "base", Limit), "base accepts samples");
+    Expect(Layers.size() == 1 && Layers[0].Kind == OUScanLayers::LayerKind::Base, "base layer recorded");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "scan claim limit stays proportional");
+
+    OUScanLayers::LayerRecord Detail;
+    Expect(!OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 16, 8, "detail", Detail, Limit), "detail must exceed base resolution");
+    Expect(OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 32, 16, "detail", Detail, Limit), "detail accepted at higher resolution");
+    Expect(OUScanLayers::HasDetail(Layers, 0, 0, 0), "detail is findable");
+    Expect(!OUScanLayers::ContributeDetail(Layers, 0, 0, 0, 64, 16, "detail", Detail, Limit), "second detail on same tile refused");
+    const OUScanLayers::Coverage Coverage = OUScanLayers::Summarize(Layers);
+    Expect(Coverage.BaseTiles == 1 && Coverage.DetailTiles == 1 && Coverage.TilesWithBoth == 1, "coverage counts both layers");
+}
+
+void TestExperimentRecipes()
+{
+    const std::vector<OUExperiment::RecipeDefinition> Recipes = OUExperiment::DefaultRecipes();
+    Expect(Recipes.size() >= 2, "default recipes include baseline and site consistency");
+    Expect(Recipes[0].Id == "recipe.field_instrument_check", "first recipe is instrument check");
+
+    OUExperiment::SurveyContext Context;
+    std::vector<OUExperiment::RecipeRun> Runs;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Locked, "recipe locks without prerequisites");
+
+    Context.bHasEstablishedFacility = true;
+    Context.bHasMountedPart = true;
+    Context.bHasFiledHypothesis = true;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Available, "recipe unlocks with prerequisites");
+
+    std::vector<std::string> Capabilities;
+    OUExperiment::RecipeRun Run;
+    std::string Limit;
+    Expect(OUExperiment::AuthorizeAndRecordRun(Recipes[0], Context, 1, 2, 0, Runs, Capabilities, Run, Limit), "authorize records a recipe run");
+    Expect(Runs.size() == 1 && Runs[0].bExecuted, "run is executed");
+    Expect(Capabilities.size() == 1 && Capabilities[0] == "method.instrument_baseline", "capability awarded");
+    Expect(Limit.find("not a physical experiment") != std::string::npos, "experiment claim limit stays proportional");
+    Expect(OUExperiment::EvaluateRecipe(Recipes[0], Context, Runs) == OUExperiment::RecipeAvailability::Completed, "completed recipe is marked");
+
+    Context.bHasReplicationNote = true;
+    Context.Capabilities = Capabilities;
+    Expect(OUExperiment::EvaluateRecipe(Recipes[1], Context, Runs) == OUExperiment::RecipeAvailability::Available, "site consistency unlocks after baseline");
+    Expect(OUExperiment::DescribeCapabilities(Capabilities).find("not tech-tree") != std::string::npos, "capability description rejects tech-tree framing");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -402,6 +487,8 @@ int RunUnitTests()
     TestDismissAndReportGate();
     TestLifecyclePromotion();
     TestResearchAndPartRegistry();
+    TestExperimentRecipes();
+    TestScanLayers();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

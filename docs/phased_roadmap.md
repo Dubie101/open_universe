@@ -6,8 +6,8 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 | Track | Status |
 |---|---|
-| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe |
-| **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note; not a tech tree |
+| **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers |
+| **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note, experiment recipes + method capabilities; not a tech tree |
 | **C. Field facilities + PartBuilder modular parts** | **Implemented (thin)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence; UObject PartBuilder UI still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
 
@@ -31,6 +31,12 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Not GIS ground truth. Not a lab measurement of materials or gravity.
 - Not a full digital twin of Earth or a validated sensor product.
 
+**Scan layers (local)**
+
+- Portable `OUScanLayers`: coarse **Base** foundation per measured tile; authorize-gated **Detail** overlay (`ContributeScanDetail`) at strictly higher resolution.
+- Base is recorded on observe; detail does not delete the base. Journal / `ou.ListScanLayers` show coverage.
+- Community pack sharing of detail overlays is a later slice.
+
 ## Phase 2 — Research system (done, slice)
 
 **Implemented**
@@ -38,11 +44,15 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 - Portable research records in `Source/open_universe/Logic/OUResearch.*` (Open / Challenged / ReplicationNoted / Withdrawn).
 - Authorize-gated `FileResearchHypothesis` and `RecordReplicationNote` in the survey loop.
 - Hypotheses link to observation fingerprints; report section keeps observation ≠ interpretation.
-- Report readiness requires the research goal (hypothesis decided; if authorized, replication note decided).
+- Portable experiment recipes in `Source/open_universe/Logic/OUExperiment.*` with Locked / Available / Completed evaluation.
+- Authorize-gated `RunExperimentRecipe` after a successful part mount; awards inspectable **method capability** labels (not tech-tree unlocks).
+- Built-in recipes: `recipe.field_instrument_check` → `method.instrument_baseline`; `recipe.site_consistency_pass` → `method.site_consistency` (requires baseline + replication note; chained after a successful baseline run).
+- Console `ou.ListRecipes` / `ou.ShowJournal`; HUD field journal (`J`); catalog persistence + start/`ou.LoadSession` restore for runs + capabilities; report section `EXPERIMENT RECIPES`.
+- Report readiness requires the research goal (hypothesis decided; if authorized, replication note decided) and, when a mount was authorized, an experiment recipe decision.
 
 **Out of scope until a later slice**
 
-- Full experiment recipe UI, multiplayer replication orchestration, or claiming independent physical replication from in-engine runs alone.
+- Full experiment recipe authoring UI, multiplayer replication orchestration, or claiming independent physical replication from in-engine runs alone.
 
 ## Phase 3 — Field facilities + PartBuilder (thin playable slice)
 
@@ -83,8 +93,8 @@ All consequential kinds remain behind `OULogic` proposals and single-use tokens:
 | Kind (examples) | Phase |
 |---|---|
 | LoadRegion, PreserveAnomaly, ExportMesh, RebuildVolume, FileFieldReport | Phase 0 |
-| DeployPhysicsProbe | Phase 1 |
-| FileResearchHypothesis, RecordReplicationNote | Phase 2 |
+| DeployPhysicsProbe, ContributeScanDetail | Phase 1 |
+| FileResearchHypothesis, RecordReplicationNote, RunExperimentRecipe | Phase 2 |
 | EstablishFieldFacility, CommitModularPart, EstablishModularPart, MountPartOnFacility | Phase 3/4 hooks |
 
 Unauthenticated execution paths must refuse and audit.

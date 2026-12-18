@@ -79,6 +79,15 @@ Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
 Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
 Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
 Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
+Source/open_universe/Logic/OUExperiment.cpp,230,namespace OUExperiment
+Source/open_universe/Logic/OUExperiment.h,3,Portable experiment recipes for the survey loop.
+Source/open_universe/Logic/OUExperiment.h,4,"Recipes are inspectable method steps (observation protocol + interpretation of outcome),"
+Source/open_universe/Logic/OUExperiment.h,5,not tech-tree unlocks and not claims of independent physical replication.
+Source/open_universe/Logic/OUExperiment.h,6,Unreal-free so rules tests exercise the same records without the engine.
+Source/open_universe/Logic/OUExperiment.h,29,Empty means no prior method capability is required.
+Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the survey campaign. Not a tech tree.
+Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
+Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -90,13 +99,16 @@ Source/open_universe/Logic/OULifecycle.h,50,Builds a Prototype modular-part stub
 Source/open_universe/Logic/OULifecycle.h,53,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
 Source/open_universe/Logic/OULifecycle.h,59,namespace OULifecycle
 Source/open_universe/Logic/OULogic.cpp,104,namespace
-Source/open_universe/Logic/OULogic.cpp,2215,namespace OULogic
+Source/open_universe/Logic/OULogic.cpp,1677,Chain available recipes after a successful mount. A denial stops further recipe proposals;
+Source/open_universe/Logic/OULogic.cpp,1678,a completed authorize+execute frees the next Available recipe (e.g. site consistency).
+Source/open_universe/Logic/OULogic.cpp,2690,namespace OULogic
 Source/open_universe/Logic/OULogic.h,3,"Portable survey rules for Iona, the local field assistant."
 Source/open_universe/Logic/OULogic.h,4,Observations stay separate from interpretations. Consequential actions require authorization.
 Source/open_universe/Logic/OULogic.h,5,This header is Unreal-free so the same rules can be tested without the engine.
-Source/open_universe/Logic/OULogic.h,71,Negative means the comparison was not computed. Zero is real agreement.
-Source/open_universe/Logic/OULogic.h,275,"Build / restore a portable catalog of facilities, research, parts, and mounts."
-Source/open_universe/Logic/OULogic.h,364,namespace OULogic
+Source/open_universe/Logic/OULogic.h,75,Negative means the comparison was not computed. Zero is real agreement.
+Source/open_universe/Logic/OULogic.h,292,"Build / restore a portable catalog of facilities, research, parts, and mounts."
+Source/open_universe/Logic/OULogic.h,320,"Compact research/parts/experiment journal for HUD and console (record, not a score)."
+Source/open_universe/Logic/OULogic.h,401,namespace OULogic
 Source/open_universe/Logic/OUPartRegistry.cpp,12,Non-cryptographic stable fingerprint for audit labels (same pattern family as OULogic).
 Source/open_universe/Logic/OUPartRegistry.cpp,24,namespace
 Source/open_universe/Logic/OUPartRegistry.cpp,193,Part commits stay Prototype until a later Establish action. Do not auto-promote.
@@ -115,12 +127,23 @@ Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked 
 Source/open_universe/Logic/OUResearch.h,5,Unreal-free so rules tests exercise the same records without the engine.
 Source/open_universe/Logic/OUResearch.h,42,Builds an Open hypothesis from a measured tile. Statement is an interpretation claim.
 Source/open_universe/Logic/OUResearch.h,58,namespace OUResearch
-Source/open_universe/Logic/OUSessionPersist.cpp,640,namespace
-Source/open_universe/Logic/OUSessionPersist.cpp,865,namespace OUSessionPersist
+Source/open_universe/Logic/OUScanLayers.cpp,35,namespace
+Source/open_universe/Logic/OUScanLayers.cpp,237,namespace OUScanLayers
+Source/open_universe/Logic/OUScanLayers.h,3,Portable base-layer vs scan-detail records for the survey twin.
+Source/open_universe/Logic/OUScanLayers.h,4,The base layer is the coarse foundation map. Detail contributions are higher-quality
+Source/open_universe/Logic/OUScanLayers.h,5,"overlays for specific tiles — not a replacement of the base, not GIS ground truth,"
+Source/open_universe/Logic/OUScanLayers.h,6,and not independent physical validation.
+Source/open_universe/Logic/OUScanLayers.h,7,Unreal-free so rules tests exercise the same records without the engine.
+Source/open_universe/Logic/OUScanLayers.h,46,Register a coarse base observation for a tile. Idempotent per tile key.
+Source/open_universe/Logic/OUScanLayers.h,57,Authorize a higher-quality detail overlay. Requires an existing base layer on the tile
+Source/open_universe/Logic/OUScanLayers.h,58,and a detail resolution strictly greater than the base resolution.
+Source/open_universe/Logic/OUScanLayers.h,78,namespace OUScanLayers
+Source/open_universe/Logic/OUSessionPersist.cpp,720,namespace
+Source/open_universe/Logic/OUSessionPersist.cpp,1013,namespace OUSessionPersist
 Source/open_universe/Logic/OUSessionPersist.h,3,"Portable session catalog persistence for facilities, research, parts, and mounts."
 Source/open_universe/Logic/OUSessionPersist.h,4,JSON text only — Unreal-free so rules tests can round-trip without the engine.
 Source/open_universe/Logic/OUSessionPersist.h,5,A saved catalog is a survey twin record. It is not a cooked asset pack or a physical experiment.
-Source/open_universe/Logic/OUSessionPersist.h,51,namespace OUSessionPersist
+Source/open_universe/Logic/OUSessionPersist.h,62,namespace OUSessionPersist
 Source/open_universe/Logic/OUWorldTwin.cpp,38,namespace
 Source/open_universe/Logic/OUWorldTwin.cpp,158,Simulated contact places the probe center above the lifted mesh by the probe radius.
 Source/open_universe/Logic/OUWorldTwin.cpp,220,namespace OUWorldTwin
@@ -137,9 +160,10 @@ Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,146,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyConsole.cpp,232,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyGameMode.cpp,54,namespace
 Source/open_universe/OUSurveyGameMode.h,54,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,58,* Restore the newest portable catalog under Saved/Sessions into this session.
 Source/open_universe/OUSurveyWorld.cpp,52,namespace
 Source/open_universe/OUSurveyWorld.cpp,94,"survey/elevation"");"
 Source/open_universe/OUSurveyWorld.cpp,99,"survey/satellite"");"

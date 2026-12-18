@@ -149,6 +149,10 @@ const char* ToString(ProposalKind Kind)
         return "RecordReplicationNote";
     case ProposalKind::MountPartOnFacility:
         return "MountPartOnFacility";
+    case ProposalKind::RunExperimentRecipe:
+        return "RunExperimentRecipe";
+    case ProposalKind::ContributeScanDetail:
+        return "ContributeScanDetail";
     case ProposalKind::ExportMesh:
         return "ExportMesh";
     case ProposalKind::RebuildVolume:
@@ -465,6 +469,7 @@ std::vector<Observation> BuildScriptedSurveyTiles()
 SurveySession::SurveySession(IClock* InClock, std::string InSessionId)
     : Clock(InClock)
     , SessionId(InSessionId.empty() ? "survey" : std::move(InSessionId))
+    , Recipes(OUExperiment::DefaultRecipes())
 {
 }
 
@@ -512,6 +517,151 @@ const std::vector<OUPartRegistry::MountRecord>& SurveySession::MountedParts() co
     return Parts.AllMounts();
 }
 
+const std::vector<OUExperiment::RecipeDefinition>& SurveySession::ExperimentRecipes() const
+{
+    return Recipes;
+}
+
+const std::vector<OUExperiment::RecipeRun>& SurveySession::ExperimentRuns() const
+{
+    return ExperimentRunRecords;
+}
+
+const std::vector<std::string>& SurveySession::MethodCapabilities() const
+{
+    return CapabilityRecords;
+}
+
+const std::vector<OUScanLayers::LayerRecord>& SurveySession::ScanLayers() const
+{
+    return ScanLayerRecords;
+}
+
+OUExperiment::SurveyContext SurveySession::BuildExperimentContext() const
+{
+    OUExperiment::SurveyContext Context;
+    Context.bHasEstablishedFacility = bFacilityEstablishAuthorized && bFacilityEstablishExecuted;
+    Context.bHasMountedPart = bPartMountAuthorized && bPartMountExecuted && !Parts.AllMounts().empty();
+    Context.bHasFiledHypothesis = bResearchHypothesisAuthorized && bResearchHypothesisExecuted;
+    Context.bHasReplicationNote = bReplicationNoteAuthorized && bReplicationNoteExecuted;
+    Context.Capabilities = CapabilityRecords;
+    return Context;
+}
+
+const OUExperiment::RecipeDefinition* SurveySession::NextAvailableRecipe() const
+{
+    const OUExperiment::SurveyContext Context = BuildExperimentContext();
+    for (const OUExperiment::RecipeDefinition& Recipe : Recipes)
+    {
+        if (OUExperiment::EvaluateRecipe(Recipe, Context, ExperimentRunRecords) == OUExperiment::RecipeAvailability::Available)
+        {
+            return &Recipe;
+        }
+    }
+    return nullptr;
+}
+
+std::string SurveySession::ExperimentCatalogText() const
+{
+    std::ostringstream Stream;
+    const OUExperiment::SurveyContext Context = BuildExperimentContext();
+    Stream << "Experiment recipes: " << Recipes.size() << "\n";
+    for (const OUExperiment::RecipeDefinition& Recipe : Recipes)
+    {
+        const OUExperiment::RecipeAvailability Status =
+            OUExperiment::EvaluateRecipe(Recipe, Context, ExperimentRunRecords);
+        Stream << "- " << Recipe.Id << " [" << OUExperiment::ToString(Status) << "] " << Recipe.Title << "\n";
+    }
+    Stream << "Runs: " << ExperimentRunRecords.size() << "\n";
+    for (const OUExperiment::RecipeRun& Run : ExperimentRunRecords)
+    {
+        Stream << "- " << Run.RunId << " recipe=" << Run.RecipeId
+               << " capability=" << (Run.CapabilityAwarded.empty() ? "none" : Run.CapabilityAwarded) << "\n";
+    }
+    Stream << OUExperiment::DescribeCapabilities(CapabilityRecords) << "\n";
+    Stream << OUExperiment::ClaimLimit();
+    return Stream.str();
+}
+
+std::string SurveySession::ScanLayerCatalogText() const
+{
+    std::ostringstream Stream;
+    const OUScanLayers::Coverage Coverage = OUScanLayers::Summarize(ScanLayerRecords);
+    Stream << OUScanLayers::DescribeCoverage(Coverage) << "\n";
+    for (const OUScanLayers::LayerRecord& Layer : ScanLayerRecords)
+    {
+        Stream << "- " << OUScanLayers::DescribeLayer(Layer) << "\n";
+    }
+    Stream << OUScanLayers::ClaimLimit();
+    return Stream.str();
+}
+
+std::string SurveySession::FieldJournalText() const
+{
+    std::ostringstream Stream;
+    Stream << "FIELD JOURNAL (record, not a score)\n";
+    Stream << "Session " << SessionId << "\n";
+    Stream << "Facilities: " << FacilityRecords.size();
+    int EstablishedFacilities = 0;
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        if (Facility.Kind == OULifecycle::RecordKind::Facility
+            && Facility.Status == OULifecycle::EstablishmentStatus::Established)
+        {
+            ++EstablishedFacilities;
+        }
+    }
+    Stream << " (established " << EstablishedFacilities << ")\n";
+    for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
+    {
+        if (Facility.Kind == OULifecycle::RecordKind::Facility)
+        {
+            Stream << "  - " << Facility.Id << " " << OULifecycle::ToString(Facility.Status)
+                   << " @ z" << Facility.Zoom << "/x" << Facility.TileX << "/y" << Facility.TileY << "\n";
+        }
+    }
+    Stream << "Hypotheses: " << HypothesisRecords.size() << "\n";
+    for (const OUResearch::Hypothesis& Item : HypothesisRecords)
+    {
+        Stream << "  - " << Item.Id << " [" << OUResearch::ToString(Item.Status) << "] "
+               << Item.Statement << "\n";
+    }
+    Stream << "Parts: " << Parts.AllCommitted().size()
+           << " mounts " << Parts.AllMounts().size() << "\n";
+    for (const OUPartRegistry::CommittedPart& Part : Parts.AllCommitted())
+    {
+        Stream << "  - " << Part.Definition.PartId << " "
+               << OULifecycle::ToString(Part.Lifecycle.Status)
+               << " sockets " << Part.Definition.Sockets.size() << "\n";
+    }
+    for (const OUPartRegistry::MountRecord& Mount : Parts.AllMounts())
+    {
+        Stream << "  - mount " << Mount.MountId << " " << Mount.PartId
+               << " -> " << Mount.FacilityId << ":" << Mount.SocketName << "\n";
+    }
+    const OUExperiment::SurveyContext Context = BuildExperimentContext();
+    Stream << "Recipes:\n";
+    for (const OUExperiment::RecipeDefinition& Recipe : Recipes)
+    {
+        const OUExperiment::RecipeAvailability Status =
+            OUExperiment::EvaluateRecipe(Recipe, Context, ExperimentRunRecords);
+        Stream << "  - " << Recipe.Id << " [" << OUExperiment::ToString(Status) << "] "
+               << Recipe.Title << "\n";
+    }
+    Stream << "Runs: " << ExperimentRunRecords.size()
+           << " | " << OUExperiment::DescribeCapabilities(CapabilityRecords) << "\n";
+    const OUScanLayers::Coverage Coverage = OUScanLayers::Summarize(ScanLayerRecords);
+    Stream << OUScanLayers::DescribeCoverage(Coverage) << "\n";
+    for (const OUScanLayers::LayerRecord& Layer : ScanLayerRecords)
+    {
+        Stream << "  - " << OUScanLayers::ToString(Layer.Kind) << " " << Layer.Id
+               << " res " << Layer.Resolution << "\n";
+    }
+    Stream << "Claims stay proportional: authorized survey records are not discoveries, "
+              "not tech unlocks, and not independent physical replication.";
+    return Stream.str();
+}
+
 OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedAtUtc) const
 {
     OUSessionPersist::Catalog Catalog;
@@ -539,6 +689,15 @@ OUSessionPersist::Catalog SurveySession::ExportCatalog(const std::string& SavedA
     Catalog.bPartMountDecided = bPartMountDecided;
     Catalog.bPartMountAuthorized = bPartMountAuthorized;
     Catalog.bPartMountExecuted = bPartMountExecuted;
+    Catalog.bExperimentRunDecided = bExperimentRunDecided;
+    Catalog.bExperimentRunAuthorized = bExperimentRunAuthorized;
+    Catalog.bExperimentRunExecuted = bExperimentRunExecuted;
+    Catalog.bScanDetailDecided = bScanDetailDecided;
+    Catalog.bScanDetailAuthorized = bScanDetailAuthorized;
+    Catalog.bScanDetailExecuted = bScanDetailExecuted;
+    Catalog.ExperimentRuns = ExperimentRunRecords;
+    Catalog.Capabilities = CapabilityRecords;
+    Catalog.ScanLayers = ScanLayerRecords;
     return Catalog;
 }
 
@@ -610,6 +769,53 @@ bool SurveySession::ImportCatalog(const OUSessionPersist::Catalog& Catalog, std:
     bPartMountDecided = Catalog.bPartMountDecided;
     bPartMountAuthorized = Catalog.bPartMountAuthorized;
     bPartMountExecuted = Catalog.bPartMountExecuted;
+    bExperimentRunDecided = Catalog.bExperimentRunDecided;
+    bExperimentRunAuthorized = Catalog.bExperimentRunAuthorized;
+    bExperimentRunExecuted = Catalog.bExperimentRunExecuted;
+    for (const OUExperiment::RecipeRun& Run : Catalog.ExperimentRuns)
+    {
+        bool bExists = false;
+        for (const OUExperiment::RecipeRun& Existing : ExperimentRunRecords)
+        {
+            if (Existing.RunId == Run.RunId && Existing.RecipeId == Run.RecipeId)
+            {
+                bExists = true;
+                break;
+            }
+        }
+        if (!bExists)
+        {
+            ExperimentRunRecords.push_back(Run);
+        }
+    }
+    for (const std::string& Capability : Catalog.Capabilities)
+    {
+        if (!OUExperiment::HasCapability(CapabilityRecords, Capability))
+        {
+            CapabilityRecords.push_back(Capability);
+        }
+    }
+    for (const OUScanLayers::LayerRecord& Layer : Catalog.ScanLayers)
+    {
+        bool bExists = false;
+        for (const OUScanLayers::LayerRecord& Existing : ScanLayerRecords)
+        {
+            if (Existing.Id == Layer.Id && Existing.Kind == Layer.Kind
+                && Existing.TileX == Layer.TileX && Existing.TileY == Layer.TileY
+                && Existing.Zoom == Layer.Zoom)
+            {
+                bExists = true;
+                break;
+            }
+        }
+        if (!bExists)
+        {
+            ScanLayerRecords.push_back(Layer);
+        }
+    }
+    bScanDetailDecided = Catalog.bScanDetailDecided;
+    bScanDetailAuthorized = Catalog.bScanDetailAuthorized;
+    bScanDetailExecuted = Catalog.bScanDetailExecuted;
     bCatalogPersisted = true;
     OutError.clear();
     Audit("survey", "import", "catalog", "Imported persisted survey catalog. " + OUSessionPersist::ClaimLimit(), true, true, "");
@@ -796,6 +1002,20 @@ Progress SurveySession::GetProgress() const
     State.bPartMountDecided = bPartMountDecided;
     State.bPartMountAuthorized = bPartMountAuthorized;
     State.bPartMountExecuted = bPartMountExecuted;
+    State.bExperimentRunDecided = bExperimentRunDecided;
+    State.bExperimentRunAuthorized = bExperimentRunAuthorized;
+    State.bExperimentRunExecuted = bExperimentRunExecuted;
+    State.ExperimentRuns = static_cast<int>(ExperimentRunRecords.size());
+    State.MethodCapabilities = static_cast<int>(CapabilityRecords.size());
+    State.bScanDetailDecided = bScanDetailDecided;
+    State.bScanDetailAuthorized = bScanDetailAuthorized;
+    State.bScanDetailExecuted = bScanDetailExecuted;
+    {
+        const OUScanLayers::Coverage Coverage = OUScanLayers::Summarize(ScanLayerRecords);
+        State.ScanBaseTiles = Coverage.BaseTiles;
+        State.ScanDetailTiles = Coverage.DetailTiles;
+        State.ScanTilesWithBoth = Coverage.TilesWithBoth;
+    }
     State.bCatalogPersisted = bCatalogPersisted;
     for (const OULifecycle::LifecycleRecord& Facility : FacilityRecords)
     {
@@ -881,9 +1101,12 @@ Progress SurveySession::GetProgress() const
     State.bPartGoalMet = bPartCommitDecided
         && (!bPartCommitAuthorized || bPartEstablishDecided)
         && (!(bPartEstablishAuthorized && bFacilityEstablishAuthorized) || bPartMountDecided);
+    State.bExperimentGoalMet = !bPartMountAuthorized || bExperimentRunDecided;
+    State.bScanDetailGoalMet = bScanDetailDecided;
     const bool bRebuildSatisfied = State.LoadsAuthorized == 0 || bRebuildDecided;
     State.bReadyForReport = State.bSurveyCountMet && State.bAnomalyGoalMet && State.bResearchGoalMet
-        && State.bPartGoalMet && bExportDecided && bRebuildSatisfied && !bReportFiled;
+        && State.bPartGoalMet && State.bExperimentGoalMet && State.bScanDetailGoalMet
+        && bExportDecided && bRebuildSatisfied && !bReportFiled;
     return State;
 }
 
@@ -927,6 +1150,14 @@ std::string SurveySession::MissingGoalsText() const
     else if (State.bPartEstablishAuthorized && State.bFacilityEstablishAuthorized && !State.bPartMountDecided)
     {
         Add("A modular part mount on the field facility has not been authorized or denied.");
+    }
+    if (State.bPartMountAuthorized && !State.bExperimentRunDecided)
+    {
+        Add("An experiment recipe run has not been authorized or denied.");
+    }
+    if (!State.bScanDetailDecided)
+    {
+        Add("A higher-quality scan detail contribution has not been authorized or denied.");
     }
     if (!State.bExportDecided)
     {
@@ -1010,6 +1241,21 @@ std::string SurveySession::ProgressText() const
             : "denied")
         : (State.bPartEstablishAuthorized && State.bFacilityEstablishAuthorized ? "not decided" : "not required"))
            << "\n";
+    Stream << "Experiment recipe " << (State.bExperimentRunDecided
+        ? (State.bExperimentRunAuthorized
+            ? (State.bExperimentRunExecuted ? "run recorded" : "authorized, awaiting execute")
+            : "denied")
+        : (State.bPartMountAuthorized ? "not decided" : "not required"))
+           << " | runs " << State.ExperimentRuns
+           << " method capabilities " << State.MethodCapabilities << "\n";
+    Stream << "Scan detail " << (State.bScanDetailDecided
+        ? (State.bScanDetailAuthorized
+            ? (State.bScanDetailExecuted ? "detail overlay recorded" : "authorized, awaiting execute")
+            : "denied")
+        : "not decided")
+           << " | base " << State.ScanBaseTiles
+           << " detail " << State.ScanDetailTiles
+           << " both " << State.ScanTilesWithBoth << "\n";
     Stream << "Catalog " << (State.bCatalogPersisted ? "persisted" : "not persisted") << "\n";
     Stream << "Export " << (State.bExportDecided ? (State.bExportAuthorized ? "authorized" : "denied") : "not decided") << "\n";
     Stream << "Rebuild " << (State.bRebuildDecided ? (State.bRebuildAuthorized ? "authorized" : "denied") : "not decided") << "\n";
@@ -1126,6 +1372,28 @@ std::string SurveySession::BuildReport() const
                << "  Interpretation: " << Mount.InterpretationNotes << "\n";
     }
     Stream << OUPartRegistry::MountClaimLimit() << "\n";
+    Stream << "\nEXPERIMENT RECIPES\n";
+    if (ExperimentRunRecords.empty())
+    {
+        Stream << "- none recorded\n";
+    }
+    for (const OUExperiment::RecipeRun& Run : ExperimentRunRecords)
+    {
+        Stream << "- " << OUExperiment::DescribeRun(Run) << "\n";
+    }
+    Stream << OUExperiment::DescribeCapabilities(CapabilityRecords) << "\n";
+    Stream << OUExperiment::ClaimLimit() << "\n";
+    Stream << "\nSCAN LAYERS (base + detail)\n";
+    if (ScanLayerRecords.empty())
+    {
+        Stream << "- none recorded\n";
+    }
+    for (const OUScanLayers::LayerRecord& Layer : ScanLayerRecords)
+    {
+        Stream << "- " << OUScanLayers::DescribeLayer(Layer) << "\n";
+    }
+    Stream << OUScanLayers::DescribeCoverage(OUScanLayers::Summarize(ScanLayerRecords)) << "\n";
+    Stream << OUScanLayers::ClaimLimit() << "\n";
     Stream << "\nPERSISTENCE\n";
     Stream << "Catalog persisted: " << (bCatalogPersisted ? "yes" : "no") << "\n";
     Stream << OUSessionPersist::ClaimLimit() << "\n";
@@ -1184,6 +1452,25 @@ Proposal SurveySession::MakeProposal(ProposalKind Kind, const TileRecord* Tile) 
         Item.Summary = "Mount the Established modular part onto the Established field facility at tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This records an authorized socket mount linking the part to the facility. It places a world marker only. It is not a cooked asset pack and not engineering validation.";
         break;
+    case ProposalKind::RunExperimentRecipe:
+    {
+        const OUExperiment::RecipeDefinition* Recipe = NextAvailableRecipe();
+        const std::string RecipeTitle = Recipe != nullptr ? Recipe->Title : "field experiment recipe";
+        const std::string RecipeId = Recipe != nullptr ? Recipe->Id : "recipe.unavailable";
+        Item.Summary = "Run experiment recipe '" + RecipeId + "' (" + RecipeTitle + ") at tile "
+            + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence =
+            "This records an authorized method recipe run with observation protocol and interpretation kept separate. "
+            "It may award a method capability label. It is not a tech-tree unlock and not a physical experiment.";
+        break;
+    }
+    case ProposalKind::ContributeScanDetail:
+        Item.Summary = "Contribute a higher-quality scan detail overlay on the base layer at tile "
+            + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
+        Item.Consequence =
+            "This records an authorized detail layer over the coarse base map for this tile. "
+            "The base layer stays on record. This is not GIS ground truth and not a physical experiment.";
+        break;
     case ProposalKind::ExportMesh:
         Item.Summary = "Export a RealityScan mesh for tile " + TileLabel(Item.TileX, Item.TileY, Item.Zoom) + ".";
         Item.Consequence = "This writes a mesh and metadata file for the tile. It does not claim the mesh is a validated sensor product.";
@@ -1230,7 +1517,37 @@ Proposal SurveySession::NextProposal() const
             return MakeProposal(ProposalKind::DeployPhysicsProbe, ProbeTile);
         }
     }
-    if (bPhysicsProbeDecided && !bFacilityEstablishDecided)
+    if (bPhysicsProbeDecided && !bScanDetailDecided)
+    {
+        const TileRecord* DetailTile = nullptr;
+        for (const TileRecord& Candidate : Tiles)
+        {
+            if (Candidate.ObservationData.SampleCount > 0
+                && OUScanLayers::FindBase(
+                       ScanLayerRecords,
+                       Candidate.ObservationData.TileX,
+                       Candidate.ObservationData.TileY,
+                       Candidate.ObservationData.Zoom)
+                && !OUScanLayers::HasDetail(
+                       ScanLayerRecords,
+                       Candidate.ObservationData.TileX,
+                       Candidate.ObservationData.TileY,
+                       Candidate.ObservationData.Zoom))
+            {
+                DetailTile = &Candidate;
+                break;
+            }
+        }
+        if (DetailTile == nullptr)
+        {
+            DetailTile = FindLast();
+        }
+        if (DetailTile != nullptr && DetailTile->ObservationData.SampleCount > 0)
+        {
+            return MakeProposal(ProposalKind::ContributeScanDetail, DetailTile);
+        }
+    }
+    if (bPhysicsProbeDecided && bScanDetailDecided && !bFacilityEstablishDecided)
     {
         const TileRecord* FacilityTile = FindLast();
         if (FacilityTile == nullptr || FacilityTile->ObservationData.SampleCount <= 0)
@@ -1357,6 +1674,36 @@ Proposal SurveySession::NextProposal() const
             return MakeProposal(ProposalKind::MountPartOnFacility, MountTile);
         }
     }
+    // Chain available recipes after a successful mount. A denial stops further recipe proposals;
+    // a completed authorize+execute frees the next Available recipe (e.g. site consistency).
+    const bool bExperimentChainOpen = !bExperimentRunDecided
+        || (bExperimentRunAuthorized && bExperimentRunExecuted);
+    if (bPartMountAuthorized && bPartMountExecuted && bExperimentChainOpen)
+    {
+        const OUExperiment::RecipeDefinition* Recipe = NextAvailableRecipe();
+        if (Recipe != nullptr)
+        {
+            const TileRecord* ExperimentTile = FindLast();
+            if (!FacilityRecords.empty())
+            {
+                const OULifecycle::LifecycleRecord& Facility = FacilityRecords.front();
+                for (const TileRecord& Candidate : Tiles)
+                {
+                    if (Candidate.ObservationData.TileX == Facility.TileX
+                        && Candidate.ObservationData.TileY == Facility.TileY
+                        && Candidate.ObservationData.Zoom == Facility.Zoom)
+                    {
+                        ExperimentTile = &Candidate;
+                        break;
+                    }
+                }
+            }
+            if (ExperimentTile != nullptr && ExperimentTile->ObservationData.SampleCount > 0)
+            {
+                return MakeProposal(ProposalKind::RunExperimentRecipe, ExperimentTile);
+            }
+        }
+    }
     for (const TileRecord& Tile : Tiles)
     {
         if (Tile.ObservationData.SampleCount > 0 && !Tile.bLoadDecided)
@@ -1449,6 +1796,26 @@ std::vector<Line> SurveySession::Observe(const Observation& Obs)
     Lines.push_back(Speak(LineKind::Observation, DescribeObservation(Obs)));
     Lines.push_back(Speak(LineKind::Interpretation, Tile->InterpretationData.Text));
     Lines.push_back(Speak(LineKind::Uncertainty, Tile->InterpretationData.Uncertainty));
+    if (Obs.SampleCount > 0)
+    {
+        std::string LayerLimit;
+        const std::string Source = Obs.SourceLabels.empty() ? "survey.base" : Obs.SourceLabels.front();
+        if (OUScanLayers::EnsureBaseLayer(
+                ScanLayerRecords,
+                Obs.TileX,
+                Obs.TileY,
+                Obs.Zoom,
+                16,
+                Obs.SampleCount,
+                Source,
+                LayerLimit))
+        {
+            Lines.push_back(Speak(
+                LineKind::System,
+                "Base-layer map sample recorded for this tile (coarse foundation). Higher-quality detail scans can overlay it later. "
+                    + LayerLimit));
+        }
+    }
     ConsiderProposal(Lines);
     return Lines;
 }
@@ -1492,6 +1859,10 @@ std::vector<Line> SurveySession::Ask()
         {
             Lines.push_back(Speak(LineKind::System, "Still open: " + Missing));
         }
+    }
+    if (!HypothesisRecords.empty() || !Parts.AllCommitted().empty() || !ExperimentRunRecords.empty())
+    {
+        Lines.push_back(Speak(LineKind::System, "Field journal is available (J in play, or ou.ShowJournal). It lists facilities, hypotheses, parts, mounts, and recipes as records, not scores."));
     }
     return Lines;
 }
@@ -1616,6 +1987,14 @@ void SurveySession::MarkAuthorized(const Proposal& Item)
         bPartMountDecided = true;
         bPartMountAuthorized = true;
         break;
+    case ProposalKind::RunExperimentRecipe:
+        bExperimentRunDecided = true;
+        bExperimentRunAuthorized = true;
+        break;
+    case ProposalKind::ContributeScanDetail:
+        bScanDetailDecided = true;
+        bScanDetailAuthorized = true;
+        break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
         bExportAuthorized = true;
@@ -1677,6 +2056,14 @@ void SurveySession::MarkDenied(const Proposal& Item)
     case ProposalKind::MountPartOnFacility:
         bPartMountDecided = true;
         bPartMountAuthorized = false;
+        break;
+    case ProposalKind::RunExperimentRecipe:
+        bExperimentRunDecided = true;
+        bExperimentRunAuthorized = false;
+        break;
+    case ProposalKind::ContributeScanDetail:
+        bScanDetailDecided = true;
+        bScanDetailAuthorized = false;
         break;
     case ProposalKind::ExportMesh:
         bExportDecided = true;
@@ -1987,6 +2374,92 @@ std::vector<Line> SurveySession::NoteExecuted(const ActionToken& Token, const st
         bPartMountExecuted = bMountOk;
         bEffectiveSucceeded = bMountOk;
     }
+    else if (Kind == ProposalKind::RunExperimentRecipe)
+    {
+        bool bRecipeOk = false;
+        std::string RecipeLimit = OUExperiment::ClaimLimit();
+        if (bSucceeded)
+        {
+            const OUExperiment::RecipeDefinition* Recipe = NextAvailableRecipe();
+            if (Recipe != nullptr)
+            {
+                OUExperiment::RecipeRun Run;
+                bRecipeOk = OUExperiment::AuthorizeAndRecordRun(
+                    *Recipe,
+                    BuildExperimentContext(),
+                    TileX,
+                    TileY,
+                    Zoom,
+                    ExperimentRunRecords,
+                    CapabilityRecords,
+                    Run,
+                    RecipeLimit);
+                if (bRecipeOk)
+                {
+                    EffectiveOutcome = Outcome + " " + RecipeLimit + " " + OUExperiment::DescribeRun(Run);
+                }
+                else
+                {
+                    EffectiveOutcome = "Experiment recipe refused. " + RecipeLimit;
+                }
+            }
+            else
+            {
+                EffectiveOutcome = "Experiment recipe refused: no available recipe matches the current survey context.";
+            }
+        }
+        else
+        {
+            EffectiveOutcome = Outcome;
+        }
+        bExperimentRunExecuted = bRecipeOk;
+        bEffectiveSucceeded = bRecipeOk;
+    }
+    else if (Kind == ProposalKind::ContributeScanDetail)
+    {
+        bool bDetailOk = false;
+        std::string DetailLimit = OUScanLayers::ClaimLimit();
+        if (bSucceeded)
+        {
+            std::string BaseLimit;
+            OUScanLayers::EnsureBaseLayer(
+                ScanLayerRecords,
+                TileX,
+                TileY,
+                Zoom,
+                16,
+                4,
+                "survey.base",
+                BaseLimit);
+            const OUScanLayers::LayerRecord* Base = OUScanLayers::FindBase(ScanLayerRecords, TileX, TileY, Zoom);
+            const int BaseRes = Base != nullptr ? Base->Resolution : 16;
+            OUScanLayers::LayerRecord Detail;
+            bDetailOk = OUScanLayers::ContributeDetail(
+                ScanLayerRecords,
+                TileX,
+                TileY,
+                Zoom,
+                BaseRes * 2,
+                16,
+                "survey.detail_scan",
+                Detail,
+                DetailLimit);
+            if (bDetailOk)
+            {
+                EffectiveOutcome = Outcome + " " + DetailLimit + " " + OUScanLayers::DescribeLayer(Detail);
+            }
+            else
+            {
+                EffectiveOutcome = "Scan detail contribution refused. " + DetailLimit;
+            }
+        }
+        else
+        {
+            EffectiveOutcome = Outcome;
+        }
+        bScanDetailExecuted = bDetailOk;
+        bEffectiveSucceeded = bDetailOk;
+    }
     else if (Kind == ProposalKind::ExportMesh)
     {
         bExportWriteSucceeded = bSucceeded;
@@ -2087,7 +2560,7 @@ DemoResult RunScriptedDemo()
         }
 
         int Guard = 0;
-        while (Session.Pending() != nullptr && Guard++ < 40)
+        while (Session.Pending() != nullptr && Guard++ < 56)
         {
             const ProposalKind Kind = Session.Pending()->Kind;
             if (Kind == ProposalKind::FileFieldReport)
@@ -2139,7 +2612,7 @@ DemoResult RunScriptedDemo()
     }
 
     int Guard = 0;
-    while (!Session.GetProgress().bReportFiled && Guard++ < 48)
+    while (!Session.GetProgress().bReportFiled && Guard++ < 64)
     {
         if (Session.Pending() == nullptr)
         {
@@ -2163,10 +2636,12 @@ DemoResult RunScriptedDemo()
                 Decision.Token.Payload.find("RESEARCH HYPOTHESES") == std::string::npos ||
                 Decision.Token.Payload.find("MODULAR PARTS") == std::string::npos ||
                 Decision.Token.Payload.find("PART MOUNTS") == std::string::npos ||
+                Decision.Token.Payload.find("EXPERIMENT RECIPES") == std::string::npos ||
+                Decision.Token.Payload.find("SCAN LAYERS") == std::string::npos ||
                 Decision.Token.Payload.find("not an independently replicated result") == std::string::npos ||
                 Decision.Token.Payload.find("sampling artifact") == std::string::npos)
             {
-                return Fail("field report did not separate observations, interpretations, research, parts, mounts, and the challenge");
+                return Fail("field report did not separate observations, interpretations, research, parts, mounts, experiments, scan layers, and the challenge");
             }
         }
         Append(Session.NoteExecuted(Decision.Token, "demo write finished", true));

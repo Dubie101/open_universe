@@ -19,20 +19,27 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | C | Challenge the current interpretation. Samples stay. |
 | V | Dismiss or recall Iona |
 | T | Show or hide the audit tail |
+| J | Show or hide the field journal (facilities / hypotheses / parts / recipes) |
 | R | Ask for a field report proposal |
 | Console `ou.Challenge <reason>` | Challenge with custom text |
 | Console `ou.RunRulesDemo` | Run the portable rules demo. Does not change the live survey. |
 | Console `ou.SaveSession` | Write the survey catalog under `Saved/Sessions/` and committed parts under `Saved/Parts/` |
+| Console `ou.LoadSession` | Restore the newest catalog under `Saved/Sessions/` into the live session |
 | Console `ou.ShowProgress` | Print lifecycle / progress status to the log |
+| Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
+| Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
+| Console `ou.ListScanLayers` | List base-layer tiles and higher-quality detail overlays |
 
 Falling below the field returns the explorer to the survey start. That rescue is a safety net, not a measurement.
 
-After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
+Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
+
+After the physics-probe decision, Iona may propose **ContributeScanDetail**: an authorize-gated higher-quality overlay on the base layer for a tile. The base stays on record; detail refines it. This is a local survey twin record, not GIS ground truth and not community pack sharing yet.
 
 After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
-After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established. Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
+After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established, then **RunExperimentRecipe** (field instrument baseline → optional site consistency when that recipe unlocks). Press **J** for the field journal. On start, the newest `Saved/Sessions/catalog_*.json` is restored when present (`ou.LoadSession` does the same). Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
 ## What Iona will and will not do
 
@@ -55,15 +62,19 @@ Implemented:
 - Portable world-twin heightfield helpers in `Source/open_universe/Logic/OUWorldTwin.*` (observed samples vs simulated contact).
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
+- Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
 - Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
+- Portable experiment recipes (`OUExperiment`) with authorize-gated `RunExperimentRecipe`, method capability labels, recipe chaining, and `ou.ListRecipes`.
+- Field journal HUD/console (`J` / `ou.ShowJournal`) summarizing facilities, hypotheses, parts, mounts, and recipes as records.
 - Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers; not the UObject PartBuilder UI under `Asset/`).
-- Portable session catalog persistence (`OUSessionPersist`) with auto-write and `ou.SaveSession`.
+- Portable session catalog persistence (`OUSessionPersist`) with auto-write, start restore, `ou.SaveSession`, and `ou.LoadSession` (includes experiment runs + capabilities).
 - Volume load and rebuild calls into the existing voxel volume API.
 
 Not implemented, and not claimed:
 
-- No tech tree, no silent unlock flags, and no claim that in-engine replication notes equal independent physical replication.
+- No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
+- No full experiment recipe authoring UI. Catalog restore does not rewrite tile observations already walked this session.
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
 - No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
 - The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
