@@ -7,6 +7,7 @@
 #include "Logic/OUSampling.h"
 #include "Logic/OUSimCore.h"
 #include "Logic/OUTwinSim.h"
+#include "Logic/OUInterest.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -236,8 +237,14 @@ protected:
     static void SimBuilderThunk(void* UserData, const OUSimCore::StepContext& Ctx);
     static void SimTwinThunk(void* UserData, const OUSimCore::StepContext& Ctx);
     static void SimFlightDockThunk(void* UserData, const OUSimCore::StepContext& Ctx);
+    static void SimInterestThunk(void* UserData, const OUSimCore::StepContext& Ctx);
+    static void SimVoxelStreamThunk(void* UserData, const OUSimCore::StepContext& Ctx);
+    static void SimMeshBudgetThunk(void* UserData, const OUSimCore::StepContext& Ctx);
     void TickTwinSimIntegration();
     void TickDockedFlightRegen(float FixedDtSeconds);
+    void TickSpatialInterest();
+    void TickVoxelInterestStream();
+    void TickMeshBudgetWork();
     void MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool bAnomaly);
     void MaybeApplyChemicalExposure(int32 TileX, int32 TileY);
     void HandleHazardOutcome(const FString& Kind, const std::string& Message, bool bDowned);
@@ -295,6 +302,11 @@ protected:
     int32 LastTwinAuditTileY = 0;
     bool bHasTwinAuditTile = false;
     bool bProbeSimLabelApplied = false;
+    OUInterest::Snapshot InterestSnap;
+    bool bHasInterestSnap = false;
+    int32 NextStreamPlanIndex = 0;
+    int32 DeferredMeshJobs = 0;
+    FString LastMeshBudgetNote;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
     OUFlight::CraftState FlightState = OUFlight::MakeDefault();
     OUSampling::Quality LastSampleQuality;

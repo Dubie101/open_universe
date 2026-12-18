@@ -172,6 +172,18 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not Chaos validation, not soil science, not a physical experiment.
 
+## Phase 7c — Spatial interest LOD (STEP 3)
+
+**Implemented (slice)**
+
+- Portable `OUInterest`: Near/Mid/Far bands, stream candidates, mesh-mode labels.
+- Sim systems `spatial.interest`, `voxel.stream` (RequestRegion scaled), `mesh.budget` (Background).
+- SESSION HUD LOD line.
+
+**Not claimed**
+
+- Not GIS tiling science, not a completed DualContouring/SurfaceNets extract, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:
