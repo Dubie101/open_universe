@@ -4,6 +4,7 @@
 #include "Logic/OUHealth.h"
 #include "Logic/OUSampling.h"
 #include "Logic/OUSimCore.h"
+#include "Logic/OUTwinSim.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1013,6 +1014,48 @@ void TestSimCore()
     Expect(Stats.size() == 2, "system stats lists both registrations");
 }
 
+void TestTwinSimIntegration()
+{
+    const std::vector<float> Heights = {10.f, 12.f, 14.f, 16.f};
+    const OUWorldTwin::Heightfield Field =
+        OUWorldTwin::MakeHeightfield(0, 0, 2, 0.f, 0.f, 10.f, 10.f, 2.f, Heights);
+    const OUWorldTwin::ContactPrediction Contact =
+        OUWorldTwin::PredictContact(Field, 5.f, 5.f, 0.25f, 0.18f);
+    Expect(Contact.bValid, "soft contact is valid for twin-sim tag");
+
+    OUSimCore::Telemetry Tele;
+    Tele.StepIndex = 120;
+    Tele.SimTimeSeconds = 2.0;
+    Tele.Fingerprint = 0xabcdu;
+    const OUTwinSim::TaggedContact Tagged =
+        OUTwinSim::TagContact(Contact, 1, 2, true, Tele);
+    Expect(Tagged.SimStep == 120, "tag keeps sim step");
+    Expect(Tagged.bSoftGround, "tag keeps soft-ground flag");
+    Expect(Tagged.SimFingerprint == 0xabcdu, "tag keeps fingerprint");
+    Expect(OUTwinSim::FormatAuditDetail(Tagged).find("simStep=120") != std::string::npos, "audit detail names sim step");
+    Expect(OUTwinSim::FormatAuditDetail(Tagged).find("fp=") != std::string::npos, "audit detail names fingerprint");
+    Expect(OUTwinSim::FormatProbeSettleLabel(123.f, Tele).find("sim step 120") != std::string::npos, "probe label names sim step");
+    Expect(OUTwinSim::ClaimLimit().find("not a physical experiment") != std::string::npos, "twin-sim claim limit");
+
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "twin-sim-test");
+    const std::vector<OULogic::Line> Lines =
+        Session.NoteTwinSimContact(OUTwinSim::FormatAuditDetail(Tagged), OUTwinSim::FingerprintHex(Tagged.SimFingerprint));
+    Expect(!Lines.empty(), "NoteTwinSimContact speaks");
+    Expect(Session.Audit().size() >= 1, "twin sim writes audit");
+    Expect(Session.Audit().back().Action == "twin_sim", "audit action is twin_sim");
+    Expect(Session.Audit().back().Fingerprint == OUTwinSim::FingerprintHex(Tagged.SimFingerprint), "audit stores fingerprint");
+
+    // Docked craft regen under fixed sim dt (STEP 2 optional coast/pad regen).
+    OUFlight::CraftState Craft = OUFlight::MakeDefault();
+    Craft.bPiloting = false;
+    Craft.Propellant = 10.f;
+    std::string Message;
+    const float Before = Craft.Propellant;
+    OUFlight::TickFlight(Craft, 1.f, 0.f, 0.f, false, 0.f, Message);
+    Expect(Craft.Propellant > Before, "docked fixed-step regen increases propellant");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -1069,6 +1112,7 @@ int RunUnitTests()
     TestSurveyFlight();
     TestSurveySampling();
     TestSimCore();
+    TestTwinSimIntegration();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

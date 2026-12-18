@@ -3251,6 +3251,22 @@ std::vector<Line> SurveySession::NoteSystem(const std::string& Text)
     return Lines;
 }
 
+std::vector<Line> SurveySession::NoteTwinSimContact(const std::string& Detail, const std::string& FingerprintHex)
+{
+    Audit("Iona", "twin_sim", "contact", Detail, false, false, FingerprintHex);
+    std::vector<Line> Lines;
+    Lines.push_back(Speak(
+        LineKind::Observation,
+        "Twin contact recorded against sim-core step fingerprint "
+            + (FingerprintHex.empty() ? std::string("(none)") : FingerprintHex)
+            + ". Simulation observation — not a physical experiment."));
+    if (!Detail.empty())
+    {
+        Lines.push_back(Speak(LineKind::Uncertainty, Detail));
+    }
+    return Lines;
+}
+
 DemoResult RunScriptedDemo()
 {
     DemoResult Result;

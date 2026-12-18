@@ -2,9 +2,9 @@
 
 Honest progress rule: a roadmap is not an accomplishment. This document sequences work toward a high-fidelity, high-performance survey simulation. This is not a finished product; no step claims otherwise.
 
-## STEP 1 — Portable sim core (this PR)
+## STEP 1 — Portable sim core
 
-**Status: implemented (slice)**
+**Status: implemented (slice)** — merged `#30`
 
 Highest-leverage foundation that compounds systems already on `main` (world twin, health, flight, sampling, builder):
 
@@ -22,9 +22,19 @@ Play/check: HUD **SIM CORE** line; console `ou.ShowSim`; `python3 tools/check_ga
 
 ## STEP 2 — Deterministic twin integration
 
-- Drive soft-ground twin queries and probe settle labels from sim time, not wall time.
-- Record twin contact predictions into session audit with step fingerprints.
-- Optional fixed-step coast regen for docked craft under the same clock.
+**Status: implemented (slice)**
+
+| Capability | What it does |
+|---|---|
+| `OUTwinSim` | Tags twin contact predictions with sim step / time / fingerprint |
+| Soft-ground settle | Settle meters still from `OUSampling`; audit/HUD labels keyed to sim clock |
+| Probe settle label | Chaos settle Z stays a UE observation; overlay includes sim step + fp |
+| Audit | `NoteTwinSimContact` writes non-consequential twin_sim audit with fingerprint |
+| Docked regen | `flight.dock_regen` runs `OUFlight::TickFlight` on fixed dt when not piloting |
+
+**Not claimed:** Chaos validation, soil science, finished product, physical experiment.
+
+Play/check: SESSION twin hud line; probe label after settle; `python3 tools/check_game_build.py`.
 
 ## STEP 3 — Spatial interest + voxel streaming LOD
 

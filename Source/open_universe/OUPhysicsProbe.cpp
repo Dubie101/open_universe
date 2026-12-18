@@ -67,6 +67,14 @@ void AOUPhysicsProbe::BeginPlay()
     Super::BeginPlay();
 }
 
+void AOUPhysicsProbe::ApplySimSettleLabel(const FString& LabelText)
+{
+    if (Label && !LabelText.IsEmpty())
+    {
+        Label->SetText(FText::FromString(LabelText));
+    }
+}
+
 void AOUPhysicsProbe::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
