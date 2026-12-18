@@ -21,6 +21,10 @@ std::string DescribeFocus(const FocusTile& Focus)
     {
         Stream << " — labeled calibration spike (harness artifact, not a discovery)";
     }
+    else if (Focus.bChemicalHazard)
+    {
+        Stream << " — contaminant-candidate zone (sim readiness drain, not chemistry)";
+    }
     else if (Focus.bAnomaly)
     {
         Stream << " — unresolved anomaly candidate on record";

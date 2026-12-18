@@ -193,8 +193,11 @@ protected:
     void ClearFeedback();
     void EnsureBuilderPawn();
     void TickBuilderAgent();
+    void TickEnvironmentEffects();
     void SyncBuilderPawnVisual();
     void MaybeApplyAnomalyExposure(int32 TileX, int32 TileY, bool bAnomaly);
+    void MaybeApplyChemicalExposure(int32 TileX, int32 TileY);
+    void HandleHazardOutcome(const FString& Kind, const std::string& Message, bool bDowned);
     bool IsAtEstablishedFacilityTile() const;
     void RescueExplorerPawn(APawn* InExplorer);
 
@@ -232,10 +235,14 @@ protected:
     FTimerHandle ObserveTimer;
     FTimerHandle FeedbackTimer;
     FTimerHandle BuilderTimer;
+    FTimerHandle EnvironmentTimer;
 
     FOUSurveySessionState* SessionState = nullptr;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
     bool bHasExposureTile = false;
     int32 LastExposureTileX = 0;
     int32 LastExposureTileY = 0;
+    bool bHasChemicalTile = false;
+    int32 LastChemicalTileX = 0;
+    int32 LastChemicalTileY = 0;
 };

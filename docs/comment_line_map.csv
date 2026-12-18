@@ -112,31 +112,48 @@ Source/open_universe/Logic/OUExperiment.h,29,Empty means no prior method capabil
 Source/open_universe/Logic/OUExperiment.h,68,Built-in field recipes for the survey campaign. Not a tech tree.
 Source/open_universe/Logic/OUExperiment.h,75,Record an authorized recipe run and award its method capability when execution succeeds.
 Source/open_universe/Logic/OUExperiment.h,93,namespace OUExperiment
-Source/open_universe/Logic/OUHealth.cpp,35,namespace
-Source/open_universe/Logic/OUHealth.cpp,244,namespace OUHealth
+Source/open_universe/Logic/OUHealth.cpp,49,namespace
+Source/open_universe/Logic/OUHealth.cpp,134,"Procedural/scripted 3×3: basin (0,1) and low-relief (0,2)."
+Source/open_universe/Logic/OUHealth.cpp,261,Still record last event without forcing HUD spam every sub-second tick.
+Source/open_universe/Logic/OUHealth.cpp,385,namespace OUHealth
 Source/open_universe/Logic/OUHealth.h,3,Portable explorer field-vitals (HP / damage / heal / downed / rescue).
 Source/open_universe/Logic/OUHealth.h,4,"Framed as simulated survey readiness for the field loop — not medical truth,"
 Source/open_universe/Logic/OUHealth.h,5,"not combat scoring, and not a physical experiment. Unreal-free so the same"
 Source/open_universe/Logic/OUHealth.h,6,rules are exercised by tools/test_survey_session.cpp.
-Source/open_universe/Logic/OUHealth.h,56,Applies damage. Clamps to zero and marks Downed when depleted.
-Source/open_universe/Logic/OUHealth.h,57,Returns false if Amount <= 0 or already Downed (no double-down).
-Source/open_universe/Logic/OUHealth.h,60,Applies a field-kit heal. Refuses when Downed (must rescue/respawn first) or full.
-Source/open_universe/Logic/OUHealth.h,63,"Convenience: FieldKitHeal, plus FacilityRestBonus when bAtEstablishedFacility."
-Source/open_universe/Logic/OUHealth.h,66,Rescue after Downed: restores RespawnHpFraction of MaxHp and clears Downed.
-Source/open_universe/Logic/OUHealth.h,67,Returns false if not currently Downed.
-Source/open_universe/Logic/OUHealth.h,70,Compact single-line for HUD / console.
-Source/open_universe/Logic/OUHealth.h,73,Multi-line vitals panel for SESSION / ou.ShowVitals.
-Source/open_universe/Logic/OUHealth.h,78,namespace OUHealth
-Source/open_universe/Logic/OUInteract.cpp,68,namespace
-Source/open_universe/Logic/OUInteract.cpp,212,namespace OUInteract
+Source/open_universe/Logic/OUHealth.h,8,Chemical exposure and passive environmental ticks are readiness drains for the
+Source/open_universe/Logic/OUHealth.h,9,survey loop (contaminant-candidate zones + ongoing field load). They are not
+Source/open_universe/Logic/OUHealth.h,10,"chemistry, toxicology, or weather science."
+Source/open_universe/Logic/OUHealth.h,28,Passive ticks report at most once per this many seconds (damage still accrues continuously).
+Source/open_universe/Logic/OUHealth.h,48,Underfoot / ambient environment for ongoing (passive) readiness drains.
+Source/open_universe/Logic/OUHealth.h,81,Deterministic chemical-hazard tiles for the procedural/scripted 3×3 survey field.
+Source/open_universe/Logic/OUHealth.h,82,"Basin (0,1) and low-relief (0,2) are labeled contaminant-candidate zones."
+Source/open_universe/Logic/OUHealth.h,83,Simulation readiness labels only — not chemistry and not toxicology.
+Source/open_universe/Logic/OUHealth.h,86,Classify the ambient environment from survey context.
+Source/open_universe/Logic/OUHealth.h,87,Chemical zones outrank fatigue; Established facility and Clear stop passive drains.
+Source/open_universe/Logic/OUHealth.h,90,Applies damage. Clamps to zero and marks Downed when depleted.
+Source/open_universe/Logic/OUHealth.h,91,Returns false if Amount <= 0 or already Downed (no double-down).
+Source/open_universe/Logic/OUHealth.h,94,Acute chemical hit when first entering a contaminant-candidate tile (once per visit).
+Source/open_universe/Logic/OUHealth.h,97,Ongoing environmental drain. Accumulates fractional damage over DeltaSeconds.
+Source/open_universe/Logic/OUHealth.h,98,Returns true when at least 1 readiness point was applied this call (and sets OutMessage
+Source/open_universe/Logic/OUHealth.h,99,when the report interval elapsed or the explorer was downed).
+Source/open_universe/Logic/OUHealth.h,102,Applies a field-kit heal. Refuses when Downed (must rescue/respawn first) or full.
+Source/open_universe/Logic/OUHealth.h,105,"Convenience: FieldKitHeal, plus FacilityRestBonus when bAtEstablishedFacility."
+Source/open_universe/Logic/OUHealth.h,108,Rescue after Downed: restores RespawnHpFraction of MaxHp and clears Downed.
+Source/open_universe/Logic/OUHealth.h,109,Returns false if not currently Downed.
+Source/open_universe/Logic/OUHealth.h,112,Compact single-line for HUD / console.
+Source/open_universe/Logic/OUHealth.h,115,Multi-line vitals panel for SESSION / ou.ShowVitals.
+Source/open_universe/Logic/OUHealth.h,120,namespace OUHealth
+Source/open_universe/Logic/OUInteract.cpp,72,namespace
+Source/open_universe/Logic/OUInteract.cpp,216,namespace OUInteract
 Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
 Source/open_universe/Logic/OUInteract.h,4,"Builds context-sensitive affordances (authorize/deny, ask, journal, save) from"
 Source/open_universe/Logic/OUInteract.h,5,session hints and the tile underfoot. Unreal-free so the same text is tested
 Source/open_universe/Logic/OUInteract.h,6,"without the engine. This is player UX guidance, not a score and not authority."
-Source/open_universe/Logic/OUInteract.h,60,"Field vitals below full readiness — suggest Y field kit (simulation, not medical)."
-Source/open_universe/Logic/OUInteract.h,77,Build a single HUD/console interaction frame from session state + underfoot tile.
-Source/open_universe/Logic/OUInteract.h,83,Compact multi-line text for console / portable tests.
-Source/open_universe/Logic/OUInteract.h,88,namespace OUInteract
+Source/open_universe/Logic/OUInteract.h,39,"Contaminant-candidate zone (simulation readiness, not chemistry)."
+Source/open_universe/Logic/OUInteract.h,62,"Field vitals below full readiness — suggest Y field kit (simulation, not medical)."
+Source/open_universe/Logic/OUInteract.h,79,Build a single HUD/console interaction frame from session state + underfoot tile.
+Source/open_universe/Logic/OUInteract.h,85,Compact multi-line text for console / portable tests.
+Source/open_universe/Logic/OUInteract.h,90,namespace OUInteract
 Source/open_universe/Logic/OULifecycle.cpp,97,namespace OULifecycle
 Source/open_universe/Logic/OULifecycle.h,3,Portable Prototype vs Established lifecycle for facilities and modular parts.
 Source/open_universe/Logic/OULifecycle.h,4,"Establishment is an authorized session claim, not proof of physical validation."
@@ -237,7 +254,7 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,404,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyGameMode.cpp,59,namespace
-Source/open_universe/OUSurveyGameMode.cpp,700,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,741,"If the agent assembled while blocked on another proposal, retry once the path is clear."
 Source/open_universe/OUSurveyGameMode.h,35,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,39,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,64,* Persist the portable catalog from player input (P).
