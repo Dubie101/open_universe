@@ -298,6 +298,12 @@ std::string CanonicalObservation(const Observation& Obs)
            << ";disagreement=" << Obs.SourceDisagreement
            << ";validated=" << (Obs.bValidatedSensor ? 1 : 0)
            << ";harness=" << (Obs.bHarnessArtifact ? 1 : 0)
+           << ";platform=" << Obs.PlatformLabel
+           << ";weather=" << Obs.WeatherLabel
+           << ";uncertainty=" << Obs.EstimatedUncertaintyMeters
+           << ";sample_scale=" << Obs.SamplingConfidenceScale
+           << ";pass=" << Obs.PassCount
+           << ";footprint=" << Obs.FootprintMeters
            << ";sources=" << JoinLabels(Obs.SourceLabels)
            << ";notes=" << Obs.MeasurementNotes;
     return Stream.str();
@@ -330,6 +336,18 @@ std::string DescribeObservation(const Observation& Obs)
         Stream << "Normalized source disagreement " << Obs.SourceDisagreement << ". ";
     }
     Stream << "Load " << std::setprecision(3) << Obs.LoadSeconds << " s. ";
+    if (!Obs.PlatformLabel.empty() || Obs.EstimatedUncertaintyMeters >= 0.f)
+    {
+        Stream << "Sampling platform " << (Obs.PlatformLabel.empty() ? "unspecified" : Obs.PlatformLabel)
+               << ", weather label " << (Obs.WeatherLabel.empty() ? "unspecified" : Obs.WeatherLabel)
+               << ", pass " << Obs.PassCount;
+        if (Obs.EstimatedUncertaintyMeters >= 0.f)
+        {
+            Stream << ", estimated uncertainty " << std::setprecision(2) << Obs.EstimatedUncertaintyMeters << " m"
+                   << ", confidence scale " << Obs.SamplingConfidenceScale;
+        }
+        Stream << ". ";
+    }
     if (!Obs.MeasurementNotes.empty())
     {
         Stream << "Notes: " << Obs.MeasurementNotes << " ";
@@ -401,6 +419,14 @@ Interpretation Interpret(const Observation& Obs)
     {
         Out.Confidence = SurveySession::ConfidenceCapUnvalidated;
     }
+    if (Obs.EstimatedUncertaintyMeters >= 0.f && Obs.SamplingConfidenceScale > 0.f)
+    {
+        Out.Confidence = Out.Confidence * std::clamp(Obs.SamplingConfidenceScale, 0.35f, 1.f);
+        if (!Obs.bValidatedSensor && Out.Confidence > SurveySession::ConfidenceCapUnvalidated)
+        {
+            Out.Confidence = SurveySession::ConfidenceCapUnvalidated;
+        }
+    }
 
     std::ostringstream Text;
     Text << std::fixed << std::setprecision(2);
@@ -419,6 +445,14 @@ Interpretation Interpret(const Observation& Obs)
     if (!Obs.bValidatedSensor)
     {
         Uncertainty << " These samples are not marked as a validated sensor read. Confidence is capped. A precise-looking number is not a validated result.";
+    }
+    if (Obs.EstimatedUncertaintyMeters >= 0.f)
+    {
+        Uncertainty << " Sampling model estimates ~" << Obs.EstimatedUncertaintyMeters
+                    << " m uncertainty (" << (Obs.PlatformLabel.empty() ? "platform unspecified" : Obs.PlatformLabel)
+                    << ", weather " << (Obs.WeatherLabel.empty() ? "unspecified" : Obs.WeatherLabel)
+                    << ", pass " << Obs.PassCount
+                    << ", scale " << Obs.SamplingConfidenceScale << ").";
     }
     if (Obs.SourceDisagreement < 0.f)
     {

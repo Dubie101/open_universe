@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
+#include "Logic/OUSampling.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -188,6 +189,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     FString GetFlightStatusText() const;
 
+    UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
+    void GetSamplingSnapshot(FOUSamplingSnapshot& OutSampling) const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetSamplingStatusText() const;
+
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsPilotingSurveyCraft() const;
 
@@ -267,6 +274,8 @@ protected:
     FOUSurveySessionState* SessionState = nullptr;
     OUHealth::Vitals ExplorerVitals = OUHealth::MakeDefault();
     OUFlight::CraftState FlightState = OUFlight::MakeDefault();
+    OUSampling::Quality LastSampleQuality;
+    bool bHasSampleQuality = false;
     float FlightGroundRefZCm = 0.f;
     bool bHasExposureTile = false;
     int32 LastExposureTileX = 0;

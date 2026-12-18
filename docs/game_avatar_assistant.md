@@ -34,8 +34,9 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.ShowInteract` | Print the context-sensitive interaction prompt (focus tile, keys, feedback) |
 | Console `ou.ShowVitals` | Print explorer field-vitals (HP / status / last hazard) |
 | Console `ou.ApplyFieldKit` | Same as Y — apply a field-kit heal |
-| Console `ou.ShowFlight` | Print survey-craft flight status (mode / band / propellant) |
+| Console `ou.ShowFlight` | Print survey-craft flight status (mode / band / propellant / atmosphere) |
 | Console `ou.ToggleFlight` | Same as L — board or disembark the survey craft |
+| Console `ou.ShowSampling` | Print survey sampling fidelity (platform / weather / uncertainty) |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
@@ -50,9 +51,11 @@ The bottom HUD is a context-sensitive **interaction prompt**, not a static key d
 
 Falling below the field applies simulated fall damage, then returns the explorer to the survey start. If vitals reach zero the explorer is **downed** and rescued with partial readiness restored. Unresolved anomaly tiles apply a small one-shot exposure cost when first stepped on. Basin and low-relief tiles are labeled **contaminant-candidate** zones: entering applies a one-shot chemical exposure cost, and remaining there applies an ongoing passive readiness drain. Surveying away from an Established facility applies a milder field-fatigue drain; facility tiles clear passive load. Press **Y** (or `ou.ApplyFieldKit`) for a field kit; standing on an Established facility tile adds a labeled rest bonus. The HUD **FIELD VITALS** bar tracks readiness and shows the active environment. This is playable simulation readiness — not medical truth, not chemistry or toxicology, not combat scoring, and not a physical experiment.
 
-A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. The HUD **SURVEY FLIGHT** panel shows mode, band, altitude, and propellant. Bands and propellant are playable labels — not orbital mechanics, not chemistry, and not a space sim.
+A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. A simple exponential **atmosphere** label reduces thrust effectiveness and raises propellant burn at altitude (HUD ATM %). Bands, propellant, and atmosphere are playable labels — not orbital mechanics, not an ISA product, not chemistry, and not a space sim.
 
-Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. This is Unreal Chaos game physics, not a physical experiment.
+Each tile observe runs a **sampling fidelity** model (`OUSampling`): ground walk vs aerial skim, procedural weather labels (Clear / Overcast / Gusty), slope/relief noise, multi-pass uncertainty reduction, and optional detail-layer bonus. Estimated uncertainty and a confidence scale attach to the observation; interpretations use that scale. Basin / low-relief tiles also get a soft-ground settle label on twin contact. The HUD **SURVEY SAMPLING** line and `ou.ShowSampling` show the last quality. This is a labeled simulation model — not a validated sensor and not weather science.
+
+Walking a measured tile records a coarse **base-layer** map sample for that tile. After the first measured tile, Iona proposes deploying a Chaos physics probe onto the surveyed world twin. Authorize with E to drop a rigid-body sphere onto the collision mesh cooked from the same elevation triangles you walk on. Observed heights stay separate from simulated contact predictions. Soft-ground settle on contaminant-candidate tiles is a twin label, not soil science. This is Unreal Chaos game physics, not a physical experiment.
 
 After the physics-probe decision, Iona may propose **ContributeScanDetail**: an authorize-gated higher-quality overlay on the base layer for a tile. The base stays on record; detail refines it. This is a local survey twin record, not GIS ground truth.
 
@@ -84,7 +87,8 @@ Implemented:
 - Third-person explorer, generated terrain mesh with complex-as-simple Chaos collision, minimap, canvas HUD, and a local avatar built from engine shapes.
 - Portable interaction prompts (`OUInteract`) with context-sensitive HUD affordances, underfoot focus line, authorize key chips, and outcome feedback toasts; `P` saves the catalog; `ou.ShowInteract` dumps the prompt.
 - Portable field vitals (`OUHealth`): fall / anomaly / chemical exposure, passive chemical-zone + field-fatigue ticks, field-kit heal (**Y** / `ou.ApplyFieldKit`), downed → rescue respawn; HUD vitals + ENV line; `ou.ShowVitals`. Simulation readiness only — not chemistry.
-- Portable survey flight (`OUFlight` + `AOUSurveyCraft`): board/disembark (**L** / `ou.ToggleFlight`), altitude-band modes, propellant budget, HUD flight panel, `ou.ShowFlight`. Thin transit slice — not orbital mechanics.
+- Portable survey flight (`OUFlight` + `AOUSurveyCraft`): board/disembark (**L** / `ou.ToggleFlight`), altitude-band modes, propellant budget, atmosphere density → thrust/burn, HUD flight panel, `ou.ShowFlight`. Thin transit slice — not orbital mechanics.
+- Portable survey sampling (`OUSampling`): platform / weather / uncertainty / multi-pass / soft-ground; wires into observe confidence; HUD **SURVEY SAMPLING**; `ou.ShowSampling`.
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
 - Portable community scan-detail packs (`OUCommunityPack`) with `ou.ExportCommunityPack` / `ou.ImportCommunityPack` and authorize-gated `MergeCommunityPack`.
@@ -101,7 +105,8 @@ Implemented:
 Not implemented, and not claimed:
 
 - No medical simulation, combat system, or claim that field vitals equal physical health measurements.
-- No orbital mechanics, atmospheric reentry model, multi-body gravity, or claim that survey-orbit bands equal real spaceflight.
+- No orbital mechanics, atmospheric reentry model, multi-body gravity, ISA atmosphere product, or claim that survey-orbit bands equal real spaceflight.
+- No validated sensor product, GRIB weather science, or soil-science model behind sampling / soft-ground labels.
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
 - No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.
 - No LLM-driven builders, BehaviorTree/AIModule navigation, or auto-authorize of establish/mount chains.

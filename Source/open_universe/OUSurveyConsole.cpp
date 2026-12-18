@@ -341,6 +341,22 @@ void ToggleFlightCommand()
     UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
 }
 
+void ShowSamplingCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowSampling needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetSamplingStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(180, 200, 140), Text.Left(240));
+    }
+}
+
 void RegisterSurveyConsole()
 {
     static FAutoConsoleCommand RunRulesDemoCommand(
@@ -419,6 +435,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ToggleFlight"),
         TEXT("Board or disembark the survey craft (same as L). Thin flight slice, not a space sim."),
         FConsoleCommandDelegate::CreateStatic(&ToggleFlightCommand));
+    static FAutoConsoleCommand ShowSamplingConsoleCommand(
+        TEXT("ou.ShowSampling"),
+        TEXT("Print survey sampling fidelity (platform / weather / uncertainty). Labeled model, not a validated sensor."),
+        FConsoleCommandDelegate::CreateStatic(&ShowSamplingCommand));
     (void)RunRulesDemoCommand;
     (void)ChallengeConsoleCommand;
     (void)SaveSessionConsoleCommand;
@@ -438,6 +458,7 @@ void RegisterSurveyConsole()
     (void)ApplyFieldKitConsoleCommand;
     (void)ShowFlightConsoleCommand;
     (void)ToggleFlightConsoleCommand;
+    (void)ShowSamplingConsoleCommand;
 }
 
 } // namespace OUSurveyConsolePrivate

@@ -82,6 +82,13 @@ struct Observation
     bool bHarnessArtifact = false;
     double LoadSeconds = 0.0;
     std::string MeasurementNotes;
+    // Sampling fidelity metadata (OUSampling). Empty / negative means not evaluated.
+    std::string PlatformLabel;
+    std::string WeatherLabel;
+    float EstimatedUncertaintyMeters = -1.f;
+    float SamplingConfidenceScale = 1.f;
+    int PassCount = 0;
+    float FootprintMeters = 0.f;
 };
 
 struct HeightStats

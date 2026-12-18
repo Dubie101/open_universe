@@ -105,7 +105,7 @@ void AOUSurveyHUD::DrawHUD()
         Flight.Band = TEXT("Surface");
     }
     const float FlightY = VitalsY + 96.f;
-    DrawPanel(20.f, FlightY, 430.f, 92.f, Flight.bPiloting
+    DrawPanel(20.f, FlightY, 430.f, 104.f, Flight.bPiloting
         ? FLinearColor(0.03f, 0.05f, 0.08f, 0.86f)
         : FLinearColor(0.03f, 0.035f, 0.045f, 0.78f));
     DrawText(TEXT("SURVEY FLIGHT"), FLinearColor(0.62f, 0.78f, 0.9f), 36.f, FlightY + 8.f, Small, 1.f, false);
@@ -131,6 +131,32 @@ void AOUSurveyHUD::DrawHUD()
     }
     DrawRect(PropFill, PropX, PropY, PropW * FMath::Clamp(Flight.PropellantFraction, 0.f, 1.f), PropH);
     DrawText(TEXT("PROP"), FLinearColor(0.7f, 0.76f, 0.82f), 330.f, FlightY + 64.f, Small, 0.85f, false);
+    if (Flight.bPiloting)
+    {
+        DrawText(
+            FString::Printf(TEXT("ATM %.0f%%  thrust eff %.0f%%"), Flight.AtmosphereDensityRatio * 100.f, Flight.ThrustEffectiveness * 100.f),
+            FLinearColor(0.58f, 0.7f, 0.78f),
+            36.f,
+            FlightY + 80.f,
+            Small,
+            0.8f,
+            false);
+    }
+
+    FOUSamplingSnapshot Sampling;
+    if (Mode)
+    {
+        Mode->GetSamplingSnapshot(Sampling);
+    }
+    else
+    {
+        Sampling.HudLine = TEXT("SAMPLE unavailable");
+    }
+    const float SampleY = FlightY + 116.f;
+    DrawPanel(20.f, SampleY, 430.f, 54.f, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
+    DrawText(TEXT("SURVEY SAMPLING"), FLinearColor(0.72f, 0.78f, 0.66f), 36.f, SampleY + 8.f, Small, 1.f, false);
+    DrawText(TEXT("fidelity labels, not sensors"), FLinearColor(0.55f, 0.6f, 0.56f), 168.f, SampleY + 8.f, Small, 1.f, false);
+    DrawText(Sampling.HudLine, FLinearColor(0.88f, 0.9f, 0.84f), 36.f, SampleY + 28.f, Small, 1.f, false);
 
     FOUInteractionPrompt Prompt;
     if (Mode)
