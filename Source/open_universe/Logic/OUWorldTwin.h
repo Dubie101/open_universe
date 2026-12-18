@@ -58,6 +58,7 @@ struct ContactPrediction
     float SimulatedContactZMeters = 0.f;
     float SimulatedContactZCm = 0.f;
     float SlopeDegrees = 0.f;
+    float SoftGroundSettleMeters = 0.f;
     std::string ObservationText;
     std::string SimulationText;
     std::string LimitText;
@@ -88,7 +89,13 @@ Heightfield MakeHeightfield(
     const std::vector<float>& HeightsMeters);
 
 bool SampleHeightMeters(const Heightfield& Field, float XMeters, float YMeters, float& OutHeightMeters, float& OutSlopeDegrees);
-ContactPrediction PredictContact(const Heightfield& Field, float XMeters, float YMeters, float ProbeRadiusMeters = 0.2f);
+// SoftGroundSettleMeters lowers simulated contact Z for labeled soft/basin ground (twin label, not soil science).
+ContactPrediction PredictContact(
+    const Heightfield& Field,
+    float XMeters,
+    float YMeters,
+    float ProbeRadiusMeters = 0.2f,
+    float SoftGroundSettleMeters = 0.f);
 TwinStatus Summarize(const std::vector<Heightfield>& Fields, float DisplayLiftMeters);
 std::string FormatClaim(ClaimKind Kind, const std::string& Text);
 

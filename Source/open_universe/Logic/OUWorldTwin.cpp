@@ -139,7 +139,12 @@ bool SampleHeightMeters(const Heightfield& Field, float XMeters, float YMeters, 
     return true;
 }
 
-ContactPrediction PredictContact(const Heightfield& Field, float XMeters, float YMeters, float ProbeRadiusMeters)
+ContactPrediction PredictContact(
+    const Heightfield& Field,
+    float XMeters,
+    float YMeters,
+    float ProbeRadiusMeters,
+    float SoftGroundSettleMeters)
 {
     ContactPrediction Result;
     Result.QueryXMeters = XMeters;
@@ -155,8 +160,11 @@ ContactPrediction PredictContact(const Heightfield& Field, float XMeters, float 
     Result.bValid = true;
     Result.ObservedSurfaceMeters = Height;
     Result.SlopeDegrees = Slope;
+    Result.SoftGroundSettleMeters = std::max(0.f, SoftGroundSettleMeters);
     // Simulated contact places the probe center above the lifted mesh by the probe radius.
-    Result.SimulatedContactZMeters = Height + Field.DisplayLiftMeters + std::max(0.f, ProbeRadiusMeters);
+    // Soft-ground settle lowers contact Z as a labeled twin adjustment (not soil science).
+    Result.SimulatedContactZMeters = Height + Field.DisplayLiftMeters + std::max(0.f, ProbeRadiusMeters)
+        - Result.SoftGroundSettleMeters;
     Result.SimulatedContactZCm = Result.SimulatedContactZMeters * 100.f;
 
     Result.ObservationText = "Observed surface height at query is " + FormatFixed(Height, 2)
@@ -164,9 +172,14 @@ ContactPrediction PredictContact(const Heightfield& Field, float XMeters, float 
     Result.SimulationText = "Simulated Chaos contact Z for a " + FormatFixed(ProbeRadiusMeters, 2)
         + " m radius probe is " + FormatFixed(Result.SimulatedContactZMeters, 2)
         + " m after display lift " + FormatFixed(Field.DisplayLiftMeters, 2)
-        + " m. Gravity assumption " + FormatFixed(SimulatedGravityMetersPerSecond2, 3)
+        + " m";
+    if (Result.SoftGroundSettleMeters > 0.f)
+    {
+        Result.SimulationText += " and soft-ground settle " + FormatFixed(Result.SoftGroundSettleMeters, 2) + " m";
+    }
+    Result.SimulationText += ". Gravity assumption " + FormatFixed(SimulatedGravityMetersPerSecond2, 3)
         + " m/s^2. This is Unreal Chaos game physics, not a physical experiment.";
-    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. It is not an independently validated sensor product.";
+    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. Soft-ground settle is a labeled twin adjustment, not soil science. It is not an independently validated sensor product.";
     return Result;
 }
 

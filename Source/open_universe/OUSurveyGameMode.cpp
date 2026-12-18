@@ -3,6 +3,8 @@
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
 #include "Logic/OUInteract.h"
+#include "Logic/OUSampling.h"
+#include "Logic/OUScanLayers.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
 #include "OUExplorerPawn.h"
@@ -271,7 +273,35 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
         return;
     }
     const bool bCalibration = SurveyWorld->IsCalibrationTile(X, Y);
-    const OULogic::Observation Obs = OUSurveyBridge::BuildObservationFromTiles(Elevation, bHasSatellite ? &Satellite : nullptr, bCalibration);
+    OULogic::Observation Obs = OUSurveyBridge::BuildObservationFromTiles(Elevation, bHasSatellite ? &Satellite : nullptr, bCalibration);
+
+    // Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+    const OULogic::TileRecord* Prior = SessionState->Session.FindTile(X, Y, 0);
+    OUSampling::Context SampleCtx;
+    SampleCtx.PlatformKind = OUSampling::ClassifyPlatform(FlightState.bPiloting, FlightState.AltitudeMeters);
+    SampleCtx.AltitudeMeters = FlightState.bPiloting ? FlightState.AltitudeMeters : 0.f;
+    SampleCtx.ReliefRangeMeters = Obs.MaxHeight - Obs.MinHeight;
+    SampleCtx.StdDevMeters = Obs.StdDev;
+    SampleCtx.PriorPassCount = Prior ? std::max(0, Prior->ObservationData.PassCount) : 0;
+    SampleCtx.bHasDetailLayer = OUScanLayers::HasDetail(SessionState->Session.ScanLayerRecords, X, Y, 0);
+    SampleCtx.TileX = X;
+    SampleCtx.TileY = Y;
+    SampleCtx.SessionSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    const OUSampling::Quality SampleQuality = OUSampling::Evaluate(SampleCtx);
+    LastSampleQuality = SampleQuality;
+    bHasSampleQuality = true;
+    Obs.PlatformLabel = OUSampling::ToString(SampleQuality.PlatformKind);
+    Obs.WeatherLabel = OUSampling::ToString(SampleQuality.WeatherKind);
+    Obs.EstimatedUncertaintyMeters = SampleQuality.UncertaintyMeters;
+    Obs.SamplingConfidenceScale = SampleQuality.ConfidenceScale;
+    Obs.PassCount = SampleQuality.PassCount;
+    Obs.FootprintMeters = SampleQuality.FootprintMeters;
+    if (!Obs.MeasurementNotes.empty())
+    {
+        Obs.MeasurementNotes += " ";
+    }
+    Obs.MeasurementNotes += SampleQuality.Summary + " " + SampleQuality.LimitText;
+
     EnqueueSpeech(ToSpeech(SessionState->Session.Observe(Obs)), true);
     const OULogic::TileRecord* Record = SessionState->Session.FindTile(X, Y, 0);
     const bool bAnomaly = Record && Record->InterpretationData.bAnomalyCandidate;
@@ -280,7 +310,12 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
     {
         PushFeedback(
             TEXT("Observed"),
-            FString::Printf(TEXT("Tile x%d/y%d recorded. Samples stay separate from interpretations."), X, Y),
+            FString::Printf(
+                TEXT("Tile x%d/y%d recorded (%s, u~%.2fm). Samples stay separate from interpretations."),
+                X,
+                Y,
+                UTF8_TO_TCHAR(Obs.PlatformLabel.c_str()),
+                Obs.EstimatedUncertaintyMeters),
             true);
     }
     else
@@ -513,14 +548,16 @@ void AOUSurveyGameMode::NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector&
         InCraft->IsBoosting(),
         VerticalMps,
         Message);
+    InCraft->SetThrustEffectiveness(FlightState.ThrustEffectiveness);
     if (InCraft->IsPiloted())
     {
         InCraft->SetStatusLabel(FString::Printf(
-            TEXT("Survey craft\n%s / %s\n%.0f m  PROP %.0f"),
+            TEXT("Survey craft\n%s / %s\n%.0f m  PROP %.0f\nATM %.0f%%"),
             UTF8_TO_TCHAR(OUFlight::ToString(FlightState.CurrentMode)),
             UTF8_TO_TCHAR(OUFlight::ToString(FlightState.AltitudeBand)),
             FlightState.AltitudeMeters,
-            FlightState.Propellant));
+            FlightState.Propellant,
+            FlightState.AtmosphereDensityRatio * 100.f));
         NotifyExplorerMoved(WorldCm);
         if (bChanged && !Message.empty())
         {
@@ -1491,6 +1528,15 @@ FString AOUSurveyGameMode::GetStatusText() const
     Status += Utf8ToFString(OUHealth::FormatHudLine(ExplorerVitals));
     Status += TEXT("\n");
     Status += Utf8ToFString(OUFlight::FormatHudLine(FlightState));
+    Status += TEXT("\n");
+    if (bHasSampleQuality)
+    {
+        Status += Utf8ToFString(OUSampling::FormatHudLine(LastSampleQuality));
+    }
+    else
+    {
+        Status += TEXT("SAMPLE pending (walk or fly a tile)");
+    }
     if (SurveyWorld)
     {
         Status += TEXT("\n");
@@ -1537,6 +1583,8 @@ void AOUSurveyGameMode::GetFlightSnapshot(FOUFlightSnapshot& OutFlight) const
         ? FMath::Clamp(FlightState.Propellant / FlightState.MaxPropellant, 0.f, 1.f)
         : 0.f;
     OutFlight.ThrustFraction = FMath::Clamp(FlightState.ThrustInput, 0.f, 1.f);
+    OutFlight.AtmosphereDensityRatio = FlightState.AtmosphereDensityRatio;
+    OutFlight.ThrustEffectiveness = FlightState.ThrustEffectiveness;
     OutFlight.HudLine = Utf8ToFString(OUFlight::FormatHudLine(FlightState));
     OutFlight.bPiloting = FlightState.bPiloting;
     OutFlight.bBoosting = FlightState.bBoosting;
@@ -1545,6 +1593,36 @@ void AOUSurveyGameMode::GetFlightSnapshot(FOUFlightSnapshot& OutFlight) const
 FString AOUSurveyGameMode::GetFlightStatusText() const
 {
     return Utf8ToFString(OUFlight::FormatStatusText(FlightState));
+}
+
+void AOUSurveyGameMode::GetSamplingSnapshot(FOUSamplingSnapshot& OutSampling) const
+{
+    if (bHasSampleQuality)
+    {
+        OutSampling.Platform = UTF8_TO_TCHAR(OUSampling::ToString(LastSampleQuality.PlatformKind));
+        OutSampling.Weather = UTF8_TO_TCHAR(OUSampling::ToString(LastSampleQuality.WeatherKind));
+        OutSampling.UncertaintyMeters = LastSampleQuality.UncertaintyMeters;
+        OutSampling.ConfidenceScale = LastSampleQuality.ConfidenceScale;
+        OutSampling.PassCount = LastSampleQuality.PassCount;
+        OutSampling.FootprintMeters = LastSampleQuality.FootprintMeters;
+        OutSampling.bSoftGround = LastSampleQuality.bSoftGround;
+        OutSampling.HudLine = Utf8ToFString(OUSampling::FormatHudLine(LastSampleQuality));
+        OutSampling.bValid = true;
+    }
+    else
+    {
+        OutSampling = FOUSamplingSnapshot();
+        OutSampling.HudLine = TEXT("SAMPLE pending (walk or fly a tile)");
+    }
+}
+
+FString AOUSurveyGameMode::GetSamplingStatusText() const
+{
+    if (!bHasSampleQuality)
+    {
+        return TEXT("SURVEY SAMPLING\nNo tile sampled yet.\n") + Utf8ToFString(OUSampling::ClaimLimit());
+    }
+    return Utf8ToFString(OUSampling::FormatStatusText(LastSampleQuality));
 }
 
 EOUAssistantVisual AOUSurveyGameMode::GetAssistantVisual() const

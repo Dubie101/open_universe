@@ -60,6 +60,18 @@ CraftState MakeDefault()
     return CraftState{};
 }
 
+float AtmosphereDensityRatio(float AltitudeMeters)
+{
+    const float H = std::max(0.f, AltitudeMeters);
+    const float Ratio = static_cast<float>(std::exp(static_cast<double>(-H / AtmosphereScaleHeightMeters)));
+    return std::clamp(Ratio, MinAtmosphereDensityRatio, 1.f);
+}
+
+float ThrustEffectivenessFromDensity(float DensityRatio)
+{
+    return std::clamp(DensityRatio, MinThrustEffectiveness, 1.f);
+}
+
 Band ClassifyBand(float AltitudeMeters)
 {
     if (AltitudeMeters >= TransitBandMeters)
@@ -126,6 +138,10 @@ bool TickFlight(
     State.bBoosting = bBoosting && State.bPiloting;
     State.AltitudeBand = ClassifyBand(State.AltitudeMeters);
     State.CurrentMode = DeriveMode(State.bPiloting, State.AltitudeBand, VerticalVelocityMetersPerSecond);
+    State.AtmosphereDensityRatio = AtmosphereDensityRatio(State.AltitudeMeters);
+    State.ThrustEffectiveness = State.bPiloting
+        ? ThrustEffectivenessFromDensity(State.AtmosphereDensityRatio)
+        : 1.f;
 
     if (!State.bPiloting)
     {
@@ -153,10 +169,13 @@ bool TickFlight(
         return false;
     }
 
+    // Atmospheric VTOL-style label: thin air reduces thrust effectiveness and raises burn cost for the same command.
     const float EffectiveThrust = State.ThrustInput * (State.bBoosting ? BoostBurnMultiplier : 1.f);
+    const float DensityBurnDivisor = std::max(0.35f, State.AtmosphereDensityRatio);
     if (EffectiveThrust >= MinThrustForBurn && State.Propellant > 0.f)
     {
-        State.Propellant = std::max(0.f, State.Propellant - ThrustBurnPerSecond * EffectiveThrust * DeltaSeconds);
+        const float Burn = ThrustBurnPerSecond * EffectiveThrust * (1.f / DensityBurnDivisor) * DeltaSeconds;
+        State.Propellant = std::max(0.f, State.Propellant - Burn);
     }
     else if (State.AltitudeBand == Band::Surface && State.ThrustInput < MinThrustForBurn)
     {
@@ -169,7 +188,8 @@ bool TickFlight(
         ++State.OrbitPassCount;
         std::ostringstream Stream;
         Stream << "Entered survey-orbit skim band (pass " << State.OrbitPassCount
-               << "). Altitude-band label only — not orbital mechanics.";
+               << "). Density ~" << static_cast<int>(std::lround(State.AtmosphereDensityRatio * 100.f))
+               << "% sea-level label. Altitude-band only — not orbital mechanics.";
         OutMessage = Stream.str();
         State.LastEvent = OutMessage;
         return true;
@@ -249,7 +269,8 @@ std::string FormatHudLine(const CraftState& State)
            << "  " << ToString(State.AltitudeBand)
            << "  " << static_cast<int>(std::lround(State.AltitudeMeters)) << "m"
            << "  PROP " << static_cast<int>(std::lround(State.Propellant)) << "/"
-           << static_cast<int>(std::lround(State.MaxPropellant));
+           << static_cast<int>(std::lround(State.MaxPropellant))
+           << "  ATM " << static_cast<int>(std::lround(State.AtmosphereDensityRatio * 100.f)) << "%";
     if (State.bBoosting)
     {
         Stream << "  BOOST";
@@ -264,6 +285,9 @@ std::string FormatStatusText(const CraftState& State)
            << "Mode: " << ToString(State.CurrentMode)
            << "  Band: " << ToString(State.AltitudeBand) << "\n"
            << "Altitude: " << static_cast<int>(std::lround(State.AltitudeMeters)) << " m\n"
+           << "Atmosphere density: " << static_cast<int>(std::lround(State.AtmosphereDensityRatio * 100.f))
+           << "% sea-level label\n"
+           << "Thrust effectiveness: " << static_cast<int>(std::lround(State.ThrustEffectiveness * 100.f)) << "%\n"
            << "Propellant: " << static_cast<int>(std::lround(State.Propellant)) << " / "
            << static_cast<int>(std::lround(State.MaxPropellant)) << "\n"
            << "Thrust: " << static_cast<int>(std::lround(State.ThrustInput * 100.f)) << "%"
@@ -274,7 +298,7 @@ std::string FormatStatusText(const CraftState& State)
     {
         Stream << "Last: " << State.LastEvent << "\n";
     }
-    Stream << ClaimLimit();
+    Stream << ClaimLimit() << "\n" << AtmosphereClaimLimit();
     return Stream.str();
 }
 
@@ -283,6 +307,12 @@ std::string ClaimLimit()
     return "Survey flight is a thin playable transit slice for field observation. "
            "Altitude bands are labels, not orbital mechanics. Propellant is a budget, not chemistry. "
            "This is not a space sim and not a physical experiment.";
+}
+
+std::string AtmosphereClaimLimit()
+{
+    return "Atmosphere density is a simple exponential label that scales thrust effectiveness and burn cost. "
+           "It is not an ISA product, not weather science, and not a physical experiment.";
 }
 
 } // namespace OUFlight

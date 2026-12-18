@@ -156,6 +156,12 @@ struct FOUFlightSnapshot
     float ThrustFraction = 0.f;
 
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float AtmosphereDensityRatio = 1.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float ThrustEffectiveness = 1.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
     FString HudLine;
 
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
@@ -163,4 +169,37 @@ struct FOUFlightSnapshot
 
     UPROPERTY(BlueprintReadOnly, Category = "Survey")
     bool bBoosting = false;
+};
+
+USTRUCT(BlueprintType)
+struct FOUSamplingSnapshot
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Platform;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString Weather;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float UncertaintyMeters = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float ConfidenceScale = 1.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    int32 PassCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    float FootprintMeters = 0.f;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    FString HudLine;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bSoftGround = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Survey")
+    bool bValid = false;
 };

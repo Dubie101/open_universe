@@ -1,6 +1,7 @@
 #include "OUSurveyWorld.h"
 
 #include "ElevationDataSource.h"
+#include "Logic/OUSampling.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUPhysicsProbe.h"
 #include "SatelliteDataSource.h"
@@ -682,7 +683,9 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     const float TileMeters = static_cast<float>(TileResolution) * MetersPerVoxel;
     const float QueryX = (static_cast<float>(X) + 0.5f) * TileMeters;
     const float QueryY = (static_cast<float>(Y) + 0.5f) * TileMeters;
-    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(*Field, QueryX, QueryY, 0.25f);
+    // Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science).
+    const float SoftSettle = OUSampling::SoftGroundSettleForTile(X, Y);
+    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(*Field, QueryX, QueryY, 0.25f, SoftSettle);
     OutObservation = Utf8Field(Contact.ObservationText);
     OutSimulation = Utf8Field(Contact.SimulationText);
     OutLimit = Utf8Field(Contact.LimitText);

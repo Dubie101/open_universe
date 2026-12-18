@@ -37,6 +37,9 @@ public:
     bool IsBoosting() const { return bBoost; }
     float GetVerticalSpeedCmPerSec() const { return VerticalSpeedCmPerSec; }
     void SetStatusLabel(const FString& InLabel);
+    /** Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad). */
+    void SetThrustEffectiveness(float InEffectiveness);
+    float GetThrustEffectiveness() const { return ThrustEffectiveness; }
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "SurveyCraft")
@@ -82,6 +85,7 @@ private:
     float ForwardAxis = 0.f;
     float RightAxis = 0.f;
     float VerticalSpeedCmPerSec = 0.f;
+    float ThrustEffectiveness = 1.f;
     FVector PreviousLocationCm = FVector::ZeroVector;
     FVector PadLocationCm = FVector::ZeroVector;
 };

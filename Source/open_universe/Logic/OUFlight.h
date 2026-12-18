@@ -22,6 +22,10 @@ constexpr float DockRegenPerSecond = 12.f;
 constexpr float MinThrustForBurn = 0.05f;
 constexpr float BoardRangeCm = 700.f;
 constexpr float DisembarkMaxAltitudeMeters = 80.f;
+// Simple exponential atmosphere (ISA-like scale height). Labeled model, not weather science.
+constexpr float AtmosphereScaleHeightMeters = 8500.f;
+constexpr float MinAtmosphereDensityRatio = 0.28f;
+constexpr float MinThrustEffectiveness = 0.35f;
 
 enum class Mode
 {
@@ -51,6 +55,8 @@ struct CraftState
     float Propellant = DefaultMaxPropellant;
     float AltitudeMeters = 0.f;
     float ThrustInput = 0.f;
+    float AtmosphereDensityRatio = 1.f;
+    float ThrustEffectiveness = 1.f;
     bool bBoosting = false;
     bool bPiloting = false;
     int BoardCount = 0;
@@ -62,6 +68,11 @@ CraftState MakeDefault();
 
 Band ClassifyBand(float AltitudeMeters);
 Mode DeriveMode(bool bPiloting, Band AltitudeBand, float VerticalVelocityMetersPerSecond);
+
+// Density ratio vs sea-level pad (exp decay). Clamped for playable survey altitudes.
+float AtmosphereDensityRatio(float AltitudeMeters);
+// How much commanded thrust converts to motion under the density label.
+float ThrustEffectivenessFromDensity(float DensityRatio);
 
 // Apply one simulation tick. ThrustInput in [0,1]; VerticalVelocity for ascent/descent labeling.
 // Returns true when mode/band/propellant changed enough to warrant a short HUD note.
@@ -87,5 +98,6 @@ std::string FormatHudLine(const CraftState& State);
 std::string FormatStatusText(const CraftState& State);
 
 std::string ClaimLimit();
+std::string AtmosphereClaimLimit();
 
 } // namespace OUFlight

@@ -130,6 +130,7 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
 
     if (bPiloted)
     {
+        const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
         float Vertical = 0.f;
         if (bAscend)
         {
@@ -141,11 +142,11 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
         }
         if (!FMath::IsNearlyZero(Vertical))
         {
-            AddMovementInput(FVector::UpVector, Vertical * (bBoost ? 1.35f : 1.f));
+            AddMovementInput(FVector::UpVector, Vertical * (bBoost ? 1.35f : 1.f) * Atmos);
         }
         if (Movement)
         {
-            Movement->MaxSpeed = bBoost ? 5200.f : 3200.f;
+            Movement->MaxSpeed = (bBoost ? 5200.f : 3200.f) * Atmos;
         }
     }
 
@@ -229,6 +230,11 @@ void AOUSurveyCraft::SetStatusLabel(const FString& InLabel)
     }
 }
 
+void AOUSurveyCraft::SetThrustEffectiveness(float InEffectiveness)
+{
+    ThrustEffectiveness = FMath::Clamp(InEffectiveness, 0.35f, 1.f);
+}
+
 void AOUSurveyCraft::MoveForward(float Value)
 {
     ForwardAxis = Value;
@@ -237,7 +243,8 @@ void AOUSurveyCraft::MoveForward(float Value)
         return;
     }
     const FRotator Control = GetControlRotation();
-    AddMovementInput(Control.Vector(), Value * (bBoost ? 1.25f : 1.f));
+    const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
+    AddMovementInput(Control.Vector(), Value * (bBoost ? 1.25f : 1.f) * Atmos);
 }
 
 void AOUSurveyCraft::MoveRight(float Value)
@@ -248,7 +255,8 @@ void AOUSurveyCraft::MoveRight(float Value)
         return;
     }
     const FRotator YawOnly(0.f, GetControlRotation().Yaw, 0.f);
-    AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value * (bBoost ? 1.15f : 1.f));
+    const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
+    AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value * (bBoost ? 1.15f : 1.f) * Atmos);
 }
 
 void AOUSurveyCraft::Turn(float Value)

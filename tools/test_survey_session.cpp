@@ -2,6 +2,7 @@
 #include "Logic/OUExperiment.h"
 #include "Logic/OUFlight.h"
 #include "Logic/OUHealth.h"
+#include "Logic/OUSampling.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -807,6 +808,10 @@ void TestSurveyFlight()
     Expect(OUFlight::ClassifyBand(1500.f) == OUFlight::Band::SurveyOrbit, "orbit band is SurveyOrbit");
     Expect(OUFlight::ClaimLimit().find("not a space sim") != std::string::npos, "claim limit rejects space-sim framing");
     Expect(OUFlight::ClaimLimit().find("not orbital mechanics") != std::string::npos, "claim limit rejects orbital framing");
+    Expect(OUFlight::AtmosphereClaimLimit().find("not weather science") != std::string::npos, "atmosphere claim limit rejects weather framing");
+    Expect(std::fabs(OUFlight::AtmosphereDensityRatio(0.f) - 1.f) < 0.001f, "sea-level density is 1");
+    Expect(OUFlight::AtmosphereDensityRatio(1500.f) < 1.f, "high altitude density drops");
+    Expect(OUFlight::ThrustEffectivenessFromDensity(0.5f) == 0.5f, "thrust effectiveness tracks density");
 
     std::string Message;
     Expect(OUFlight::Board(State, Message), "board succeeds from docked");
@@ -819,13 +824,22 @@ void TestSurveyFlight()
     Expect(State.AltitudeBand == OUFlight::Band::Ascent, "100 m is Ascent band");
     Expect(State.CurrentMode == OUFlight::Mode::Ascent, "ascent mode while climbing");
     Expect(State.Propellant < OUFlight::DefaultMaxPropellant, "thrust burns propellant");
+    Expect(State.AtmosphereDensityRatio <= 1.f, "density ratio is set");
+    Expect(State.ThrustEffectiveness <= 1.f, "thrust effectiveness is set while piloting");
+    const float LowBurn = OUFlight::DefaultMaxPropellant - State.Propellant;
 
-    Expect(OUFlight::TickFlight(State, 0.5f, 1500.f, 0.2f, true, 1.f, Message), "orbit entry reports");
+    const float PropBeforeHigh = State.Propellant;
+    Expect(OUFlight::TickFlight(State, 1.f, 1500.f, 1.f, false, 1.f, Message), "orbit entry reports");
     Expect(State.AltitudeBand == OUFlight::Band::SurveyOrbit, "1500 m is SurveyOrbit");
     Expect(State.CurrentMode == OUFlight::Mode::SurveyOrbit, "orbit mode while in band");
     Expect(State.OrbitPassCount == 1, "orbit pass counted once on entry");
+    Expect(State.AtmosphereDensityRatio < OUFlight::AtmosphereDensityRatio(100.f), "orbit density below ascent density");
+    const float HighBurn = PropBeforeHigh - State.Propellant;
+    Expect(HighBurn > LowBurn, "thin-air burn costs more propellant than denser air");
     Expect(OUFlight::FormatHudLine(State).find("FLIGHT") != std::string::npos, "HUD line names FLIGHT");
+    Expect(OUFlight::FormatHudLine(State).find("ATM") != std::string::npos, "HUD line shows ATM");
     Expect(OUFlight::FormatStatusText(State).find("SURVEY FLIGHT") != std::string::npos, "status text has header");
+    Expect(OUFlight::FormatStatusText(State).find("Atmosphere density") != std::string::npos, "status text reports atmosphere");
 
     Expect(!OUFlight::Disembark(State, Message), "disembark refuses while high");
     Expect(Message.find("Too high") != std::string::npos, "high disembark explains altitude");
@@ -833,6 +847,73 @@ void TestSurveyFlight()
     Expect(OUFlight::Disembark(State, Message), "disembark succeeds near surface");
     Expect(!State.bPiloting, "disembark clears piloting");
     Expect(State.CurrentMode == OUFlight::Mode::Docked, "disembark returns Docked");
+}
+
+void TestSurveySampling()
+{
+    Expect(OUSampling::ClassifyPlatform(false, 0.f) == OUSampling::Platform::GroundWalk, "on foot is GroundWalk");
+    Expect(OUSampling::ClassifyPlatform(true, 20.f) == OUSampling::Platform::GroundWalk, "low hover stays GroundWalk");
+    Expect(OUSampling::ClassifyPlatform(true, 200.f) == OUSampling::Platform::AerialSkim, "piloting high is AerialSkim");
+    Expect(OUSampling::IsSoftGroundTile(0, 1), "basin is soft ground");
+    Expect(OUSampling::IsSoftGroundTile(0, 2), "low-relief is soft ground");
+    Expect(!OUSampling::IsSoftGroundTile(1, 1), "anomaly tile is not soft ground");
+    Expect(OUSampling::SoftGroundSettleForTile(0, 1) > 0.f, "soft settle is positive on basin");
+    Expect(OUSampling::ClaimLimit().find("not a validated sensor") != std::string::npos, "claim limit rejects sensor framing");
+
+    OUSampling::Context Ground;
+    Ground.PlatformKind = OUSampling::Platform::GroundWalk;
+    Ground.ReliefRangeMeters = 2.f;
+    Ground.StdDevMeters = 0.4f;
+    Ground.TileX = 1;
+    Ground.TileY = 0;
+    Ground.SessionSeconds = 0.f;
+    const OUSampling::Quality GroundQ = OUSampling::Evaluate(Ground);
+    Expect(GroundQ.PassCount == 1, "first pass is 1");
+    Expect(GroundQ.UncertaintyMeters > 0.f, "ground uncertainty is positive");
+    Expect(GroundQ.ConfidenceScale > 0.3f && GroundQ.ConfidenceScale <= 1.f, "confidence scale in range");
+    Expect(OUSampling::FormatHudLine(GroundQ).find("SAMPLE") != std::string::npos, "HUD line names SAMPLE");
+
+    OUSampling::Context Aerial = Ground;
+    Aerial.PlatformKind = OUSampling::Platform::AerialSkim;
+    Aerial.AltitudeMeters = 1200.f;
+    Aerial.PriorPassCount = 0;
+    const OUSampling::Quality AerialQ = OUSampling::Evaluate(Aerial);
+    Expect(AerialQ.UncertaintyMeters > GroundQ.UncertaintyMeters, "aerial uncertainty exceeds ground");
+    Expect(AerialQ.FootprintMeters > GroundQ.FootprintMeters, "aerial footprint is larger");
+
+    OUSampling::Context Multi = Ground;
+    Multi.PriorPassCount = 3;
+    const OUSampling::Quality MultiQ = OUSampling::Evaluate(Multi);
+    Expect(MultiQ.PassCount == 4, "prior passes increment");
+    Expect(MultiQ.UncertaintyMeters < GroundQ.UncertaintyMeters, "multi-pass reduces uncertainty");
+
+    OULogic::Observation Obs;
+    Obs.TileX = 1;
+    Obs.TileY = 0;
+    Obs.Zoom = 0;
+    Obs.SampleCount = 64;
+    Obs.MinHeight = 8.f;
+    Obs.MaxHeight = 18.f;
+    Obs.MeanHeight = 13.f;
+    Obs.StdDev = 3.f;
+    Obs.SourceDisagreement = 0.12f;
+    Obs.SourceLabels.push_back("Elevation fixture");
+    Obs.PlatformLabel = OUSampling::ToString(GroundQ.PlatformKind);
+    Obs.WeatherLabel = OUSampling::ToString(GroundQ.WeatherKind);
+    Obs.EstimatedUncertaintyMeters = GroundQ.UncertaintyMeters;
+    Obs.SamplingConfidenceScale = 0.7f;
+    Obs.PassCount = GroundQ.PassCount;
+    Obs.FootprintMeters = GroundQ.FootprintMeters;
+    FixedClock Clock;
+    OULogic::SurveySession Session(&Clock, "sampling-test");
+    Session.Observe(Obs);
+    const OULogic::TileRecord* Tile = Session.FindTile(1, 0, 0);
+    Expect(Tile != nullptr, "sampled tile is on record");
+    Expect(Tile->InterpretationData.Uncertainty.find("Sampling model") != std::string::npos
+               || Tile->InterpretationData.Uncertainty.find("sampling") != std::string::npos
+               || Tile->InterpretationData.Uncertainty.find("uncertainty") != std::string::npos,
+           "uncertainty text mentions sampling model");
+    Expect(Tile->ObservationData.PlatformLabel == "GroundWalk", "observation keeps platform label");
 }
 
 void TestWorldTwinContact()
@@ -857,6 +938,11 @@ void TestWorldTwinContact()
     Expect(Contact.ObservationText.find("Observed") != std::string::npos, "observation claim is labeled");
     Expect(Contact.SimulationText.find("not a physical experiment") != std::string::npos, "simulation claim is bounded");
     Expect(Contact.LimitText.find("not an independently validated") != std::string::npos, "limit text is present");
+
+    const OUWorldTwin::ContactPrediction Soft = OUWorldTwin::PredictContact(Field, 5.f, 5.f, 0.25f, 0.18f);
+    Expect(Soft.bValid, "soft-ground contact stays valid");
+    Expect(std::fabs(Soft.SimulatedContactZMeters - (13.f + 2.f + 0.25f - 0.18f)) < 0.001f, "soft settle lowers contact Z");
+    Expect(Soft.SimulationText.find("soft-ground") != std::string::npos, "soft-ground is labeled in simulation text");
 
     const OUWorldTwin::ContactPrediction Outside = OUWorldTwin::PredictContact(Field, 50.f, 50.f, 0.25f);
     Expect(!Outside.bValid, "outside query does not invent a contact");
@@ -884,6 +970,7 @@ int RunUnitTests()
     TestAiBuilderAgent();
     TestFieldVitals();
     TestSurveyFlight();
+    TestSurveySampling();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)
