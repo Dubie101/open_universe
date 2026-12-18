@@ -184,7 +184,7 @@ def main() -> int:
         "Source/open_universe/Logic/OUSampling.h": ["Platform", "Weather", "Evaluate", "ClassifyPlatform", "ClassifyWeather", "SoftGroundSettleForTile", "FormatHudLine", "ClaimLimit"],
         "Source/open_universe/Logic/OUSampling.cpp": ["not a validated sensor", "not a physical experiment", "GroundWalk", "AerialSkim", "soft-ground"],
         "Source/open_universe/Logic/OUSimCore.h": ["Engine", "Pump", "Step", "Priority", "PeriodSteps", "SoftBudgetMicros", "FakeSystemCostMicros", "Fingerprint", "FormatHudLine", "ClaimLimit", "Affinity", "Independent", "LaneEnv", "LaneBuilder"],
-        "Source/open_universe/Logic/OUSimCore.cpp": ["not a finished simulation game", "not a physical experiment", "fixed-timestep", "MixFingerprint", "FakeSystemCostMicros", "OUSimBatch::BuildPlan", "LastBatchWaves"],
+        "Source/open_universe/Logic/OUSimCore.cpp": ["not a finished simulation game", "not a physical experiment", "fixed-timestep", "MixFingerprint", "FakeSystemCostMicros", "OUSimBatch::BuildPlan", "LastBatchWaves", "LastBatchStatus.clear"],
         "Source/open_universe/Logic/OUSimBatch.h": ["BuildPlan", "Affinity", "FormatInsightsMarker", "ParallelBudgetChargeMicros", "ClaimLimit"],
         "Source/open_universe/Logic/OUSimBatch.cpp": ["not a physical experiment", "not a multithreaded runtime", "OUSim/Parallel", "GameThread", "Independent"],
         "Source/open_universe/Logic/OUTwinSim.h": ["TagContact", "FormatAuditDetail", "FormatProbeSettleLabel", "FingerprintHex", "ClaimLimit"],
