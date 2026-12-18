@@ -7,6 +7,7 @@
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
 #include "Logic/OUSimBatch.h"
+#include "Logic/OUFieldModel.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1125,6 +1126,41 @@ void TestSimBatches()
     Expect(Engine.FormatBatchStatusText().find("SIM BATCHES") != std::string::npos, "batch status text");
 }
 
+void TestFieldModels()
+{
+    const auto Fixtures = OUFieldModel::DefaultFixtures();
+    Expect(Fixtures.size() >= 5, "default field fixtures present");
+
+    const OUFieldModel::Snapshot Soft = OUFieldModel::BuildSnapshot(
+        0, 1, false, 0.f, OUFlight::Band::Surface, 10.f);
+    Expect(Soft.SoftGround.bContaminantCandidate, "basin tile is soft-ground fixture");
+    Expect(Soft.SoftGround.SettleMeters > 0.f, "soft settle meters > 0");
+    Expect(Soft.SurveyMode == OUFieldModel::AerialSurveyMode::None, "ground has no aerial mode");
+
+    const OUFieldModel::Snapshot Orbit = OUFieldModel::BuildSnapshot(
+        1, 1, true, 1500.f, OUFlight::Band::SurveyOrbit, 65.f);
+    Expect(Orbit.SurveyMode == OUFieldModel::AerialSurveyMode::OrbitStack, "orbit band → OrbitStack");
+    Expect(Orbit.EffectivePassBonus >= 2, "orbit stacks pass bonus");
+    Expect(Orbit.Atmosphere.DensityRatio < 1.f, "altitude lowers density label");
+    Expect(OUFieldModel::FormatParamsTable(Orbit).find("sampling.groundNoise=") != std::string::npos,
+           "params table lists sampling knobs");
+    Expect(OUFieldModel::FormatHudLine(Orbit).find("FIELD") != std::string::npos, "hud names FIELD");
+    Expect(OUFieldModel::ClaimLimit().find("not a physical experiment") != std::string::npos, "field claim limit");
+
+    OUSampling::Context Ctx;
+    Ctx.PlatformKind = OUSampling::Platform::AerialSkim;
+    Ctx.AltitudeMeters = 1500.f;
+    Ctx.PriorPassCount = 0;
+    Ctx.TileX = 1;
+    Ctx.TileY = 1;
+    Ctx.SessionSeconds = 65.f;
+    OUFieldModel::EnrichSamplingContext(Ctx, Orbit);
+    Expect(Ctx.PriorPassCount >= Orbit.EffectivePassBonus, "enrich adds pass bonus");
+    Expect(Ctx.bHasDetailLayer, "orbit/detail modes mark detail layer");
+    const OUSampling::Quality Q = OUSampling::Evaluate(Ctx);
+    Expect(Q.PassCount >= 1, "evaluate still produces quality");
+}
+
 void TestSpatialInterest()
 {
     const OUInterest::Focus Focus = OUInterest::MakeFocus(1, 1, true);
@@ -1255,6 +1291,7 @@ int RunUnitTests()
     TestSimCore();
     TestSimBatches();
     TestTwinSimIntegration();
+    TestFieldModels();
     TestSpatialInterest();
     TestWorldTwinContact();
     TestScriptedDemo();

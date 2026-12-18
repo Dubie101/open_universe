@@ -47,6 +47,8 @@ struct Context
     float ReliefRangeMeters = 0.f;
     float StdDevMeters = 0.f;
     int PriorPassCount = 0;
+    // One-shot aerial survey mode credit for multipass quality math only; not persisted.
+    int AerialPassBonus = 0;
     bool bHasDetailLayer = false;
     int TileX = 0;
     int TileY = 0;

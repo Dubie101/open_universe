@@ -108,6 +108,7 @@ Quality Evaluate(const Context& Ctx)
     Quality Out;
     Out.PlatformKind = Ctx.PlatformKind;
     Out.WeatherKind = ClassifyWeather(Ctx.TileX, Ctx.TileY, Ctx.SessionSeconds);
+    // Visit count only — aerial mode bonus must not compound into stored PassCount.
     Out.PassCount = std::max(1, Ctx.PriorPassCount + 1);
     Out.bSoftGround = IsSoftGroundTile(Ctx.TileX, Ctx.TileY);
 
@@ -134,8 +135,10 @@ Quality Evaluate(const Context& Ctx)
         Uncertainty += SoftGroundSettleMeters * 0.5f;
     }
 
-    // Multi-pass reduces uncertainty roughly with sqrt(n), capped.
-    const float PassFactor = 1.f / std::sqrt(std::min(static_cast<float>(Out.PassCount), MultiPassSqrtCap));
+    // Multi-pass reduces uncertainty roughly with sqrt(n), capped. AerialPassBonus is a
+    // one-shot field-model credit for this evaluation only.
+    const int EffectivePasses = Out.PassCount + std::max(0, Ctx.AerialPassBonus);
+    const float PassFactor = 1.f / std::sqrt(std::min(static_cast<float>(EffectivePasses), MultiPassSqrtCap));
     Uncertainty *= PassFactor;
     if (Ctx.bHasDetailLayer)
     {
