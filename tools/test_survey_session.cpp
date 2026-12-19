@@ -20,8 +20,12 @@
 #include "Logic/OUCommunityPack.h"
 #include "Logic/OUSessionPersist.h"
 #include "Logic/OUWorldTwin.h"
+#include "Logic/OULocalIngest.h"
+#include "Logic/OUCadMesh.h"
 
 #include <cmath>
+#include <cstdint>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -1587,6 +1591,123 @@ void TestWorldTwinContact()
     Expect(OUWorldTwin::FormatClaim(OUWorldTwin::ClaimKind::Simulated, "probe").find("Simulated: probe") != std::string::npos, "claim formatter prefixes kind");
 }
 
+void WriteTextFile(const std::string& Path, const std::string& Text)
+{
+    std::ofstream Out(Path);
+    Out << Text;
+}
+
+void WriteTinyTiff(const std::string& Path)
+{
+    // Uncompressed 2x2 8-bit grayscale TIFF, little-endian, one strip.
+    std::vector<unsigned char> Bytes(8 + 2 + 12 * 8 + 4 + 4, 0);
+    Bytes[0] = 'I';
+    Bytes[1] = 'I';
+    Bytes[2] = 42;
+    Bytes[4] = 8;
+    auto Put16 = [&Bytes](std::size_t Offset, uint16_t Value)
+    {
+        Bytes[Offset] = static_cast<unsigned char>(Value & 0xff);
+        Bytes[Offset + 1] = static_cast<unsigned char>((Value >> 8) & 0xff);
+    };
+    auto Put32 = [&Bytes](std::size_t Offset, uint32_t Value)
+    {
+        Bytes[Offset] = static_cast<unsigned char>(Value & 0xff);
+        Bytes[Offset + 1] = static_cast<unsigned char>((Value >> 8) & 0xff);
+        Bytes[Offset + 2] = static_cast<unsigned char>((Value >> 16) & 0xff);
+        Bytes[Offset + 3] = static_cast<unsigned char>((Value >> 24) & 0xff);
+    };
+    Put16(8, 8);
+    const uint32_t PixelOffset = 8 + 2 + 12 * 8 + 4;
+    auto Entry = [&](int Index, uint16_t Id, uint16_t Type, uint32_t Count, uint32_t Value)
+    {
+        const std::size_t Offset = 10 + static_cast<std::size_t>(Index) * 12;
+        Put16(Offset, Id);
+        Put16(Offset + 2, Type);
+        Put32(Offset + 4, Count);
+        Put32(Offset + 8, Value);
+    };
+    Entry(0, 256, 3, 1, 2);
+    Entry(1, 257, 3, 1, 2);
+    Entry(2, 258, 3, 1, 8);
+    Entry(3, 259, 3, 1, 1);
+    Entry(4, 273, 4, 1, PixelOffset);
+    Entry(5, 277, 3, 1, 1);
+    Entry(6, 278, 3, 1, 2);
+    Entry(7, 279, 4, 1, 4);
+    Bytes[PixelOffset] = 10;
+    Bytes[PixelOffset + 1] = 20;
+    Bytes[PixelOffset + 2] = 30;
+    Bytes[PixelOffset + 3] = 40;
+    std::ofstream Out(Path, std::ios::binary);
+    Out.write(reinterpret_cast<const char*>(Bytes.data()), static_cast<std::streamsize>(Bytes.size()));
+}
+
+void TestLocalIngestAndCad()
+{
+    const std::string AscPath = "/tmp/ou_elev.asc";
+    WriteTextFile(AscPath,
+        "ncols 2\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 1\nNODATA_value -9999\n1 2\n3 4\n");
+    OULocalIngest::RasterGrid Grid;
+    std::string Error;
+    Expect(OULocalIngest::LoadRasterFile(AscPath, Grid, Error) && Grid.bValid, "ASCII grid loads");
+    Expect(Grid.Cols == 2 && Grid.Rows == 2 && Grid.Values.size() == 4, "ASCII grid dimensions");
+    Expect(std::fabs(Grid.Values[0] - 1.f) < 0.001f && std::fabs(Grid.Values[3] - 4.f) < 0.001f, "ASCII grid samples");
+
+    const std::string CsvPath = "/tmp/ou_elev.csv";
+    WriteTextFile(CsvPath, "2,2\n5,6\n7,8\n");
+    Expect(OULocalIngest::LoadRasterFile(CsvPath, Grid, Error) && Grid.Values.size() == 4, "CSV raster loads");
+
+    const std::string TiffPath = "/tmp/ou_elev.tif";
+    WriteTinyTiff(TiffPath);
+    Expect(OULocalIngest::LoadRasterFile(TiffPath, Grid, Error) && Grid.bValid, "uncompressed TIFF loads");
+    Expect(Grid.Cols == 2 && std::fabs(Grid.Values[0] - 10.f) < 0.001f, "TIFF first sample");
+
+    const std::string GribPath = "/tmp/ou_weather.grib2";
+    WriteTextFile(GribPath, "not-grib");
+    Expect(!OULocalIngest::LoadRasterFile(GribPath, Grid, Error), "GRIB2 is not claimed as decoded");
+    Expect(Error.find("does not decode") != std::string::npos, "unsupported format error is honest");
+
+    const std::string SoilPath = "/tmp/ou_soil.csv";
+    WriteTextFile(SoilPath, "youngs_pa,poisson,bulk_density_kg_m3,moisture\n45000000,0.32,1800,0.22\n");
+    OULocalIngest::SoilSample Soil;
+    Expect(OULocalIngest::LoadSoilFile(SoilPath, Soil, Error) && Soil.bValid, "soil CSV loads");
+    const OUPhysics::SoilProfile FromFile = OUPhysics::SoilProfileFromFileOrLabels(
+        true, Soil.YoungsModulusPa, Soil.PoissonRatio, Soil.BulkDensityKgPerM3, Soil.Moisture, 0.18f, 0.12f);
+    Expect(std::fabs(FromFile.YoungsModulusPa - 45000000.f) < 1.f, "physics uses soil file modulus");
+    const OUPhysics::SoilProfile Fixture = OUPhysics::SoilProfileFromFileOrLabels(
+        false, 0.f, 0.f, 0.f, 0.f, 0.18f, 0.12f);
+    Expect(std::fabs(Fixture.YoungsModulusPa - OUPhysics::CompactedSoilYoungsPa) < 1.f, "missing soil file keeps fixture moduli");
+
+    const std::string WeatherPath = "/tmp/ou_weather.csv";
+    WriteTextFile(WeatherPath, "temperature_k,pressure_pa,density_kg_m3,wind_mps,label\n281.15,98000,1.21,9.5,gusty\n");
+    OULocalIngest::WeatherSample Weather;
+    Expect(OULocalIngest::LoadWeatherFile(WeatherPath, Weather, Error) && Weather.bValid, "weather CSV loads");
+    Expect(OUSampling::ClassifyWeatherFromFile(Weather.WindMps, Weather.bHasWind, Weather.Label) == OUSampling::Weather::Gusty, "file weather maps to Gusty");
+    OUPhysics::LocalWeatherSample FileAir;
+    FileAir.bValid = true;
+    FileAir.TemperatureK = Weather.TemperatureK;
+    FileAir.PressurePa = Weather.PressurePa;
+    FileAir.DensityKgPerM3 = Weather.DensityKgPerM3;
+    const OUPhysics::AtmosphereSample SurveyAir = OUPhysics::SampleSurveyAtmosphere(0.f, &FileAir);
+    Expect(std::fabs(SurveyAir.TemperatureK - 281.15f) < 0.05f, "survey atmosphere uses file temperature");
+
+    const std::string StlPath = "/tmp/ou_part.stl";
+    WriteTextFile(StlPath,
+        "solid part\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid part\n");
+    OUCadMesh::Mesh Mesh;
+    Expect(OUCadMesh::LoadMeshFile(StlPath, Mesh, Error) && Mesh.bValid, "ASCII STL parses");
+    Expect(Mesh.Indices.size() == 3, "STL import has a triangle");
+
+    const std::string ObjPath = "/tmp/ou_part.obj";
+    WriteTextFile(ObjPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    Expect(OUCadMesh::LoadMeshFile(ObjPath, Mesh, Error) && Mesh.Indices.size() == 3, "OBJ parses a triangle");
+
+    const std::string EmptyStl = "/tmp/ou_empty.stl";
+    WriteTextFile(EmptyStl, "solid empty\nendsolid empty\n");
+    Expect(!OUCadMesh::LoadMeshFile(EmptyStl, Mesh, Error), "empty STL does not report success");
+}
+
 int RunUnitTests()
 {
     TestStats();
@@ -1611,6 +1732,7 @@ int RunUnitTests()
     TestSimPerf();
     TestSpatialInterest();
     TestSiPhysics();
+    TestLocalIngestAndCad();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

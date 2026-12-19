@@ -11,16 +11,15 @@ TFuture<UVoxelDataPacket*> UOceanDataSource::LoadRegionAsync(const FVoxelLoadReq
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        // TODO: Replace procedural fallback with NetCDF/GRIB ocean products.
-        const float VariableScale = FMath::Max(1, VariablesToLoad.Num()) * (bRealtimeStreaming ? 8.0f : 5.0f);
-        UVoxelDataPacket* Packet = BuildProceduralPacket(
+        // Local ASCII/CSV/uncompressed TIFF only. NetCDF/GRIB ocean products are not decoded here.
+        return LoadRasterOrProcedural(
+            DataPath,
             Request.WorldBounds,
             Request.TargetResolution,
             SensorType,
             DataPath + TargetCRS,
-            VariableScale,
+            FMath::Max(1, VariablesToLoad.Num()) * (bRealtimeStreaming ? 8.0f : 5.0f),
             false);
-        return Packet;
     });
 }
 

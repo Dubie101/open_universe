@@ -155,7 +155,16 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
         float IntegratedSeconds = 0.f;
         for (int Step = 0; Step < Substeps; ++Step)
         {
-            OUPhysics::StepCraft(Craft, Command, AltitudeM, OUPhysics::PawnFixedDtSeconds);
+            OUPhysics::LocalWeatherSample FileWeather;
+            const OUPhysics::LocalWeatherSample* WeatherPtr = nullptr;
+            if (AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr)
+            {
+                if (Mode->FillLocalWeatherSample(FileWeather))
+                {
+                    WeatherPtr = &FileWeather;
+                }
+            }
+            OUPhysics::StepCraft(Craft, Command, AltitudeM, OUPhysics::PawnFixedDtSeconds, WeatherPtr);
             IntegratedSeconds += OUPhysics::PawnFixedDtSeconds;
         }
         if (Substeps > 0)

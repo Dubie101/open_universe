@@ -19,5 +19,7 @@ public class open_universe : ModuleRules
                 "VoxelMeshing"
             }
         );
+
+        PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "Asset"));
     }
 }

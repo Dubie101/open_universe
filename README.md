@@ -120,7 +120,7 @@ Our founding commitment: Make the work inspectable. Make participation voluntary
 
 ## Field survey
 
-The default game is a single-player survey with Iona, a local rules assistant. She can observe and propose. Consequential actions run only after the player authorizes them. See `docs/game_avatar_assistant.md`.
+The default game is a single-player survey with Iona, a local rules assistant. Optional local rasters can be dropped in `Data/survey/` (`OULocalIngest`); GRIB/NetCDF/GDAL are not linked. She can observe and propose. Consequential actions run only after the player authorizes them. See `docs/game_avatar_assistant.md`.
 
 Play from `/Engine/Maps/Entry` in Unreal Engine 5.4. WASD walks, mouse looks, Shift jogs, E authorizes, and X denies. The surveyed heightfield cooks Chaos collision for walking, and Iona can propose an authorized physics probe onto that world twin. Gameplay uses SI gravity, ISA density, 3-D continuum FE soil contact with a 1-D fallback, local/orbital gravity diagnostics, and labeled mass/drag/inertia values from `OUPhysics`. Claims stay labeled: Chaos contact is a simulation, not a physical experiment. STEP 1 of the advanced sim engine (`OUSimCore`) is a portable fixed-timestep scheduler with cadence LOD and soft budgets — see `docs/sim_engine_steps.md`. It is not a finished product. The portable rules can be checked without the engine:
 

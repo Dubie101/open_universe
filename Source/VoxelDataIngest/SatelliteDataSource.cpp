@@ -13,15 +13,15 @@ TFuture<UVoxelDataPacket*> USatelliteDataSource::LoadRegionAsync(const FVoxelLoa
 {
     return RunLoadAsync([this, Request]() -> UVoxelDataPacket*
     {
-        // TODO: Replace procedural fallback with real satellite band decoding.
-        UVoxelDataPacket* Packet = BuildProceduralPacket(
+        // Local ASCII/CSV/uncompressed TIFF only. This loader does not decode satellite product bands.
+        return LoadRasterOrProcedural(
+            DataPath,
             Request.WorldBounds,
             FMath::Max(Request.TargetResolution, MaxNativeResolution),
             SensorType,
             DataPath + BandMapping + ElevationPath + TargetCRS,
             55.0f,
             false);
-        return Packet;
     });
 }
 

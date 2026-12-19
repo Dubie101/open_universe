@@ -330,6 +330,21 @@ InertiaTensor CraftInertia();
 SoilProfile CompactedSoilProfile();
 SoilProfile SoftSoilProfile(float Moisture, float Compliance);
 SoilProfile SoilProfileFromLabels(float Moisture, float Compliance);
+// Use a local soil CSV sample when bValid; otherwise keep fixture moduli.
+SoilProfile SoilProfileFromFileOrLabels(bool bHasFileSample, float YoungsPa, float Poisson, float BulkDensity, float Moisture, float LabelMoisture, float LabelCompliance);
+const char* SoilSourceLabel(bool bHasFileSample);
+
+struct LocalWeatherSample
+{
+    bool bValid = false;
+    float TemperatureK = IsaSeaLevelTemperatureK;
+    float PressurePa = IsaSeaLevelPressurePa;
+    float DensityKgPerM3 = IsaSeaLevelDensityKgPerM3;
+};
+
+// ISA formula unless a local weather CSV sample is present. Not a certified product.
+AtmosphereSample SampleSurveyAtmosphere(float AltitudeMeters, const LocalWeatherSample* FileSample);
+const char* AtmosphereSourceLabel(bool bHasFileSample);
 float ConstrainedModulusPa(float YoungsModulusPa, float PoissonRatio);
 SoilFeResult SolveSoilColumn(const SoilProfile& Soil, float LoadN, float ContactAreaM2);
 SoilFe3dResult SolveSoilContinuum3d(const SoilProfile& Soil, float LoadN, float ContactAreaM2);
@@ -361,7 +376,7 @@ CraftBody MakeDefaultCraft();
 RigidBody MakeDefaultProbe(float HeightMeters);
 
 // Integrate one craft step: rotor thrust (density-scaled), ISA drag, local gravity, optional hover.
-void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMeters, float DeltaSeconds);
+void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMeters, float DeltaSeconds, const LocalWeatherSample* FileWeather = nullptr);
 // Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
 float CraftAvailableThrustN(const CraftCommand& Command, float DensityRatio);
 // LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0.

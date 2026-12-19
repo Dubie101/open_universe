@@ -1,6 +1,7 @@
 #include "OUPhysicsProbe.h"
 
 #include "Logic/OUPhysics.h"
+#include "OUSurveyGameMode.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -110,7 +111,16 @@ void AOUPhysicsProbe::Tick(float DeltaSeconds)
             OUPhysics::CmToMeters(Velocity.Y),
             OUPhysics::CmToMeters(Velocity.Z)};
         const float AltitudeM = FMath::Max(0.f, OUPhysics::CmToMeters(GetActorLocation().Z));
-        const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(AltitudeM);
+        OUPhysics::LocalWeatherSample FileWeather;
+        const OUPhysics::LocalWeatherSample* WeatherPtr = nullptr;
+        if (AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr)
+        {
+            if (Mode->FillLocalWeatherSample(FileWeather))
+            {
+                WeatherPtr = &FileWeather;
+            }
+        }
+        const OUPhysics::AtmosphereSample Air = OUPhysics::SampleSurveyAtmosphere(AltitudeM, WeatherPtr);
         const OUPhysics::Vec3 DragN = OUPhysics::QuadraticDragForce(
             VelMps,
             Air.DensityKgPerM3,

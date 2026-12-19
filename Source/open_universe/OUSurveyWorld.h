@@ -10,6 +10,8 @@ class UProceduralMeshComponent;
 class UVoxelVolumeComponent;
 class UElevationDataSource;
 class USatelliteDataSource;
+class USoilDataSource;
+class UWeatherDataSource;
 class UStaticMesh;
 class UStaticMeshComponent;
 class AOUPhysicsProbe;
@@ -57,6 +59,18 @@ public:
     bool PlaceScanDetailMarker(int32 X, int32 Y, FString& OutResult);
     bool PlaceCommunityPackMergeMarker(int32 X, int32 Y, FString& OutResult);
     FString GetWorldTwinStatusText() const;
+    FString GetIngestStatusText() const;
+    bool HasSoilFileSample() const { return bHasSoilFileSample; }
+    bool HasWeatherFileSample() const { return bHasWeatherFileSample; }
+    float SoilYoungsPa() const { return SoilYoungsPaValue; }
+    float SoilPoisson() const { return SoilPoissonValue; }
+    float SoilBulkDensity() const { return SoilBulkDensityValue; }
+    float SoilMoisture() const { return SoilMoistureValue; }
+    float WeatherTemperatureK() const { return WeatherTemperatureKValue; }
+    float WeatherPressurePa() const { return WeatherPressurePaValue; }
+    float WeatherDensityKgPerM3() const { return WeatherDensityValue; }
+    float WeatherWindMps() const { return WeatherWindMpsValue; }
+    FString WeatherLabel() const { return WeatherLabelValue; }
     bool GetTwinContactPrediction(int32 X, int32 Y, float& OutSimulatedContactZCm, FString& OutObservation, FString& OutSimulation, FString& OutLimit) const;
     AOUPhysicsProbe* GetActivePhysicsProbe() const { return ActiveProbe; }
 
@@ -98,6 +112,12 @@ private:
     TObjectPtr<USatelliteDataSource> SatelliteSource;
 
     UPROPERTY()
+    TObjectPtr<USoilDataSource> SoilSource;
+
+    UPROPERTY()
+    TObjectPtr<UWeatherDataSource> WeatherSource;
+
+    UPROPERTY()
     TObjectPtr<AActor> PlayerStartAnchor;
 
     UPROPERTY()
@@ -116,6 +136,22 @@ private:
     float DisplayLiftMeters = 0.f;
     bool bBuilt = false;
     bool bTerrainCollisionReady = false;
+    bool bElevationFromFile = false;
+    bool bSatelliteFromFile = false;
+    bool bHasSoilFileSample = false;
+    bool bHasWeatherFileSample = false;
+    float SoilYoungsPaValue = 0.f;
+    float SoilPoissonValue = 0.f;
+    float SoilBulkDensityValue = 0.f;
+    float SoilMoistureValue = 0.f;
+    float WeatherTemperatureKValue = 0.f;
+    float WeatherPressurePaValue = 0.f;
+    float WeatherDensityValue = 0.f;
+    float WeatherWindMpsValue = 0.f;
+    FString WeatherLabelValue;
+    FString ElevationIngestNote;
+    FString SatelliteIngestNote;
+    FString LastExtractGenerator;
     TUniquePtr<FOUWorldTwinState> TwinState;
     // Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
     TArray<float> InterestStreamScales;
@@ -127,6 +163,9 @@ private:
     void RebuildWorldTwin();
     void FinalizeTerrainCollision();
     void AppendTileMesh(const FGeneratedTile& Tile, int32 SectionIndex);
+    bool ExtractTileSurface(const FGeneratedTile& Tile, TArray<FVector>& OutVerticesMeters, TArray<int32>& OutTriangles, FString& OutGenerator);
+    FString FindSurveyDropIn(const TCHAR* Stem) const;
+    void LoadLocalSurveySamples();
     void SpawnSupports();
     void SpawnMarker(const FVector& LocationCm, const FString& Label, UStaticMesh* Mesh, const FVector& Scale);
     FVector TileCenterCm(int32 X, int32 Y, float ExtraZ) const;

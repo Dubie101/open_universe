@@ -9,6 +9,7 @@
 #include "Logic/OUTwinSim.h"
 #include "Logic/OUInterest.h"
 #include "Logic/OUFieldModel.h"
+#include "Logic/OUPhysics.h"
 #include "OUSurveyTypes.h"
 #include "OUSurveyGameMode.generated.h"
 
@@ -55,6 +56,9 @@ public:
     /** Craft pawn reports motion each tick while spawned. */
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector& WorldCm);
+
+    AOUSurveyWorld* GetSurveyWorldActor() const { return SurveyWorld; }
+    bool FillLocalWeatherSample(OUPhysics::LocalWeatherSample& OutSample) const;
 
     UFUNCTION(BlueprintCallable, Category = "Open Universe|Survey")
     void AuthorizePending();

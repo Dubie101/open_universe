@@ -1,5 +1,4 @@
-// Source/open_universe/Asset/PartDefinition.h
-// Pure data description of a modular part.
+// Complete definition of a modular part. Pure data.
 // Observations stay separate from interpretations.
 // Commit requires explicit human authorization (mirrors OULogic).
 
@@ -20,16 +19,13 @@ struct OPEN_UNIVERSE_API FPartSocket
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Socket")
 	FTransform RelativeTransform = FTransform::Identity;
 
-	/** Tag that must match on the connecting socket. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Socket")
 	FName CompatibleTag;
 
-	/** Observation only — never an interpretation. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Socket")
 	FString Notes;
 };
 
-/** Material assignment for a mesh slot. */
 USTRUCT(BlueprintType)
 struct OPEN_UNIVERSE_API FPartMaterialSlot
 {
@@ -42,10 +38,6 @@ struct OPEN_UNIVERSE_API FPartMaterialSlot
 	TSoftObjectPtr<UMaterialInterface> Material;
 };
 
-/**
- * Complete definition of a part. Pure data.
- * Can be serialized, versioned, and rebuilt independently of any builder instance.
- */
 USTRUCT(BlueprintType)
 struct OPEN_UNIVERSE_API FPartDefinition
 {
@@ -60,9 +52,15 @@ struct OPEN_UNIVERSE_API FPartDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Identity")
 	FString Version = TEXT("0.1.0");
 
-	/** Soft reference — do not force-load at definition time. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Geometry")
 	TSoftObjectPtr<UStaticMesh> BaseMesh;
+
+	/** Parsed STL/OBJ triangles. Not a cooked StaticMesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Geometry")
+	TArray<FVector> ImportedVertices;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Geometry")
+	TArray<int32> ImportedIndices;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Geometry")
 	TArray<FPartSocket> Sockets;
@@ -70,28 +68,29 @@ struct OPEN_UNIVERSE_API FPartDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Geometry")
 	TArray<FPartMaterialSlot> MaterialSlots;
 
-	/** Optional density volume for voxel-native parts (empty = mesh-only). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Voxel")
 	TArray<float> DensityVolume;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Voxel")
 	FIntVector DensityResolution = FIntVector::ZeroValue;
 
-	/** Free-form observation notes recorded at creation time. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Observation")
 	FString MeasurementNotes;
 
-	/** Filled only on successful authorized commit. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Audit")
 	FString Fingerprint;
 
+	bool HasImportedTriangles() const
+	{
+		return ImportedVertices.Num() >= 3 && ImportedIndices.Num() >= 3 && (ImportedIndices.Num() % 3) == 0;
+	}
+
 	bool IsValid() const
 	{
-		return !PartId.IsNone() && (!BaseMesh.IsNull() || DensityVolume.Num() > 0);
+		return !PartId.IsNone() && (!BaseMesh.IsNull() || DensityVolume.Num() > 0 || HasImportedTriangles());
 	}
 };
 
-/** Pure observation report. Validate() never mutates state. */
 USTRUCT(BlueprintType)
 struct OPEN_UNIVERSE_API FPartValidationReport
 {
@@ -110,10 +109,6 @@ struct OPEN_UNIVERSE_API FPartValidationReport
 	TArray<FString> Errors;
 };
 
-/**
- * Token produced by RequestCommit.
- * Only AuthorizeAndCommit may consume it (same pattern as OULogic::ActionToken).
- */
 USTRUCT(BlueprintType)
 struct OPEN_UNIVERSE_API FPartCommitToken
 {
@@ -135,7 +130,6 @@ struct OPEN_UNIVERSE_API FPartCommitToken
 	FString PayloadFingerprint;
 };
 
-/** Observation-only summary of a CAD / mesh import. */
 USTRUCT(BlueprintType)
 struct OPEN_UNIVERSE_API FPartImportObservation
 {
@@ -145,7 +139,7 @@ struct OPEN_UNIVERSE_API FPartImportObservation
 	FString SourcePath;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Import")
-	FString SourceFormat;          // "STL", "OBJ", "StaticMesh", etc.
+	FString SourceFormat;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Import")
 	int32 VertexCount = 0;
@@ -157,5 +151,5 @@ struct OPEN_UNIVERSE_API FPartImportObservation
 	FBox Bounds = FBox(ForceInit);
 
 	UPROPERTY(BlueprintReadOnly, Category = "Import")
-	FString Notes;                 // pure observation
+	FString Notes;
 };

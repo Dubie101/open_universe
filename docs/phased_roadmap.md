@@ -8,13 +8,13 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 |---|---|
 | **A. World twin + real physics** | **Implemented (slice)** — surveyed heightfield twin, Chaos collision, authorize-gated physics probe, base + higher-quality scan-detail layers, shareable community detail packs |
 | **B. Research system** | **Implemented (slice)** — portable hypotheses, authorize-gated file + replication note, experiment recipes + method capabilities; not a tech tree |
-| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin + in-game assemble + AI builder)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence, in-game PartBuilder HUD loop, AI builder pawn FSM; UObject CAD/mesh cook still later |
+| **C. Field facilities + PartBuilder modular parts** | **Implemented (thin + in-game assemble + AI builder + UObject STL/OBJ import)** — facility establish, portable PartBuilder commit/establish/mount, session catalog persistence, in-game PartBuilder HUD loop, AI builder pawn FSM; UObject PartBuilder compiled under `Source/open_universe/Asset/` with STL/OBJ triangle import. Cooked socketed actors still later |
 | **Both A+B/C integration** | In progress via authorize-before-act (`OULogic`) and Prototype → Established records |
 
 ## Phase 0 — Foundations (done)
 
 - Portable `OULogic` survey session: observation / interpretation separation, authorize-before-act, audit.
-- Field survey loop with Iona on a 3×3 procedural grid (`OUSurveyGameMode`, `OUSurveyWorld`).
+- Field survey loop with Iona on a 3×3 grid (`OUSurveyGameMode`, `OUSurveyWorld`). Local drop-in rasters are used when present; otherwise the labeled procedural fallback.
 - Honest limits documented in `docs/game_avatar_assistant.md`.
 
 ## Phase 1 — World twin physics (done, slice)
@@ -71,7 +71,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Later**
 
-- Promote UObject PartBuilder under `Asset/` into `Source/open_universe/Asset/`, finish mesh/CAD import, spawn socketed actors from cooked meshes.
+- Spawn socketed actors from cooked meshes. UObject PartBuilder now lives in `Source/open_universe/Asset/` and parses STL/OBJ triangles; it does not cook a StaticMesh.
 - Optional density volumes + VoxelMeshing for voxel-native prototypes.
 - Multi-agent crews, BehaviorTree/AIModule navigation, or autonomous establish/mount chains without human E/X.
 
@@ -243,7 +243,7 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Not claimed**
 
-- Not laboratory soil cores, not a 3-D continuum FE mesh, not multi-body gravity, not a flown reentry, not a physical experiment.
+- Not laboratory soil cores, not a certified ISA product, not a physical experiment. Phase 8c adds the 3-D continuum slice, third-body diagnostics, and a flown reentry diagnostic; those later slices stay labeled simulation.
 
 ## Phase 8c — 3-D soil, flown reentry, third-body diagnostics, fall KE, 60 Hz craft lock
 
@@ -258,6 +258,21 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 **Not claimed**
 
 - Not laboratory soil cores, not a certified ISA/weather product, not an ephemeris, not a claim the VTOL can fly reentry or lunar trajectories, not UE 5.4 PIE verification, not a physical experiment.
+
+## Phase 8d — Local file ingest, soil/weather samples, CAD import, heightfield extract
+
+**Implemented (slice)**
+
+- Portable `OULocalIngest` reads ESRI ASCII Grid, CSV rasters, and uncompressed single-band TIFF/GeoTIFF. GDAL, NetCDF, GRIB2, HDF5, and BAG are not linked and are not claimed as decoded.
+- Survey world uses `Data/survey/` or `Saved/SurveyIngest/` drop-in files when present; otherwise `procedural://` remains the labeled fallback.
+- `SoilDataSource` / `WeatherDataSource` feed `OUPhysics` and sampling when local CSV samples exist. Missing files keep fixture soil moduli and ISA / procedural weather labels.
+- UObject PartBuilder is compiled in `Source/open_universe/Asset/`. STL and OBJ import store triangles and return false when no geometry is parsed. The playable HUD loop stays portable `OUPartBuilder`.
+- Visible survey mesh is built from the heightfield extract of the same elevation samples. Volume rebuild flushes extract. DualContouring is recorded when it produces triangles; the walk mesh stays the heightfield extract.
+
+**Not claimed**
+
+- Not GIS ground truth, not GDAL reprojection, not laboratory cores, not GRIB weather, not cooked CAD assets, not UE 5.4 PIE verification, not a physical experiment.
+- Project pin remains Unreal Engine 5.4.
 
 ## Phase 6 — Continuous authorize-before-act
 

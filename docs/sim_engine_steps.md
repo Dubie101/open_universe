@@ -45,7 +45,7 @@ Play/check: SESSION twin hud line; probe label after settle; `python3 tools/chec
 | `OUInterest` | Chebyshev Near/Mid/Far bands from explorer or craft focus tile |
 | Cadence map | Near→High/15, Mid→Normal/30, Far→Background/120 (+ resolution scales) |
 | `voxel.stream` | Budget-aware Background: `RequestRegion` at interest-scaled resolution |
-| `mesh.budget` | Labels DualContouring / SurfaceNets / Deferred job counts (Background) |
+| `mesh.budget` | Labels DualContouring / SurfaceNets / Deferred job counts (Background). Visible walk mesh is the heightfield extract |
 | HUD | SESSION LOD line (`N/M/F` + stream count) |
 
 **Not claimed:** GIS tiling science, completed mesh extract, finished product, physical experiment.

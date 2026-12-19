@@ -90,6 +90,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Voxel Volume")
     void ForceRebuildAll();
 
+    /** Process pending loads and extract every dirty chunk now. Returns extracted mesh count. */
+    int32 FlushExtractNow();
+
+    int32 CountExtractedMeshes() const;
+
     /** Returns the voxel size at a given LOD */
     UFUNCTION(BlueprintPure, Category = "Voxel Volume")
     float GetVoxelSizeAtLOD(int32 LOD) const;

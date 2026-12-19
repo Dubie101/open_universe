@@ -22,5 +22,7 @@ public class VoxelDataIngest : ModuleRules
                 "Projects"
             }
         );
+
+        PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "open_universe"));
     }
 }

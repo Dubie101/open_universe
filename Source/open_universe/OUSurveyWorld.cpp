@@ -1,14 +1,20 @@
 #include "OUSurveyWorld.h"
 
+#include "DualContouringGenerator.h"
 #include "ElevationDataSource.h"
+#include "HeightfieldMeshGenerator.h"
 #include "Logic/OUFieldModel.h"
+#include "Logic/OULocalIngest.h"
 #include "Logic/OUPhysics.h"
 #include "Logic/OUSampling.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUPhysicsProbe.h"
 #include "SatelliteDataSource.h"
+#include "SoilDataSource.h"
+#include "WeatherDataSource.h"
 #include "RealityScanMeshExporter.h"
 #include "UVoxelVolumeComponent.h"
+#include "VoxelDataPacket.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -93,20 +99,46 @@ void AOUSurveyWorld::EnsureBuilt()
     TileResolution = FMath::Clamp(TileResolution, 8, 64);
     MetersPerVoxel = FMath::Max(1.f, MetersPerVoxel);
 
+    LoadLocalSurveySamples();
+
     ElevationSource = NewObject<UElevationDataSource>(this);
-    ElevationSource->DataPath = TEXT("procedural://survey/elevation");
+    const FString ElevationFile = FindSurveyDropIn(TEXT("elevation"));
+    bElevationFromFile = !ElevationFile.IsEmpty();
+    ElevationSource->DataPath = bElevationFromFile ? ElevationFile : TEXT("procedural://survey/elevation");
+    ElevationIngestNote = bElevationFromFile
+        ? FString::Printf(TEXT("elevation file %s"), *ElevationFile)
+        : TEXT("procedural://survey/elevation");
     ElevationSource->VerticalScale = ElevationVerticalScale;
     ElevationSource->TargetCRS = TEXT("EPSG:3857");
 
     SatelliteSource = NewObject<USatelliteDataSource>(this);
-    SatelliteSource->DataPath = TEXT("procedural://survey/satellite");
+    const FString SatelliteFile = FindSurveyDropIn(TEXT("satellite"));
+    bSatelliteFromFile = !SatelliteFile.IsEmpty();
+    SatelliteSource->DataPath = bSatelliteFromFile ? SatelliteFile : TEXT("procedural://survey/satellite");
+    SatelliteIngestNote = bSatelliteFromFile
+        ? FString::Printf(TEXT("satellite file %s"), *SatelliteFile)
+        : TEXT("procedural://survey/satellite");
     SatelliteSource->BandMapping = TEXT("B4,B3,B2");
     SatelliteSource->TargetCRS = TEXT("EPSG:3857");
+
+    SoilSource = NewObject<USoilDataSource>(this);
+    SoilSource->DataPath = bHasSoilFileSample
+        ? FindSurveyDropIn(TEXT("soil"))
+        : TEXT("procedural://survey/soil");
+
+    WeatherSource = NewObject<UWeatherDataSource>(this);
+    WeatherSource->DataPath = bHasWeatherFileSample
+        ? FindSurveyDropIn(TEXT("weather"))
+        : TEXT("procedural://survey/weather");
+    WeatherSource->Format = EWeatherDataFormat::CustomBinary;
 
     if (Volume)
     {
         Volume->RegisterDataSource(AsSource(ElevationSource));
         Volume->RegisterDataSource(AsSource(SatelliteSource));
+        Volume->RegisterDataSource(AsSource(SoilSource));
+        Volume->RegisterDataSource(AsSource(WeatherSource));
+        Volume->MeshGeneratorClass = UHeightfieldMeshGenerator::StaticClass();
     }
 
     BuildTerrain();
@@ -314,6 +346,108 @@ void AOUSurveyWorld::BuildTerrain()
         FVector(0.35f, 0.35f, 0.2f));
 }
 
+FString AOUSurveyWorld::FindSurveyDropIn(const TCHAR* Stem) const
+{
+    const TCHAR* Extensions[] = {TEXT("asc"), TEXT("csv"), TEXT("tif"), TEXT("tiff")};
+    const FString Roots[] = {
+        FPaths::ProjectDir() / TEXT("Data/survey"),
+        FPaths::ProjectSavedDir() / TEXT("SurveyIngest")};
+    for (const FString& Root : Roots)
+    {
+        for (const TCHAR* Ext : Extensions)
+        {
+            const FString Path = Root / FString::Printf(TEXT("%s.%s"), Stem, Ext);
+            if (FPaths::FileExists(Path))
+            {
+                return Path;
+            }
+        }
+    }
+    return FString();
+}
+
+void AOUSurveyWorld::LoadLocalSurveySamples()
+{
+    bHasSoilFileSample = false;
+    bHasWeatherFileSample = false;
+    const FString SoilPath = FindSurveyDropIn(TEXT("soil"));
+    if (!SoilPath.IsEmpty())
+    {
+        OULocalIngest::SoilSample Sample;
+        std::string Error;
+        if (OULocalIngest::LoadSoilFile(TCHAR_TO_UTF8(*SoilPath), Sample, Error) && Sample.bValid)
+        {
+            bHasSoilFileSample = true;
+            SoilYoungsPaValue = Sample.YoungsModulusPa;
+            SoilPoissonValue = Sample.PoissonRatio;
+            SoilBulkDensityValue = Sample.BulkDensityKgPerM3;
+            SoilMoistureValue = Sample.Moisture;
+        }
+    }
+    const FString WeatherPath = FindSurveyDropIn(TEXT("weather"));
+    if (!WeatherPath.IsEmpty())
+    {
+        OULocalIngest::WeatherSample Sample;
+        std::string Error;
+        if (OULocalIngest::LoadWeatherFile(TCHAR_TO_UTF8(*WeatherPath), Sample, Error) && Sample.bValid)
+        {
+            bHasWeatherFileSample = true;
+            WeatherTemperatureKValue = Sample.TemperatureK;
+            WeatherPressurePaValue = Sample.PressurePa;
+            WeatherDensityValue = Sample.bHasDensity ? Sample.DensityKgPerM3 : 0.f;
+            WeatherWindMpsValue = Sample.WindMps;
+            WeatherLabelValue = UTF8_TO_TCHAR(Sample.Label.c_str());
+        }
+    }
+}
+
+FString AOUSurveyWorld::GetIngestStatusText() const
+{
+    return FString::Printf(
+        TEXT("Ingest: %s; %s; soil %s; weather %s. %s"),
+        *ElevationIngestNote,
+        *SatelliteIngestNote,
+        bHasSoilFileSample ? TEXT("local CSV sample") : TEXT("fixture moduli"),
+        bHasWeatherFileSample ? TEXT("local CSV sample") : TEXT("procedural labels / ISA formula"),
+        UTF8_TO_TCHAR(OULocalIngest::ClaimLimit().c_str()));
+}
+
+bool AOUSurveyWorld::ExtractTileSurface(const FGeneratedTile& Tile, TArray<FVector>& OutVerticesMeters, TArray<int32>& OutTriangles, FString& OutGenerator)
+{
+    OutVerticesMeters.Reset();
+    OutTriangles.Reset();
+    OutGenerator.Reset();
+    if (Tile.HeightValues.Num() < 4)
+    {
+        return false;
+    }
+
+    UVoxelDataPacket* Packet = NewObject<UVoxelDataPacket>(this);
+    Packet->Bounds = Tile.Bounds;
+    Packet->Resolution = MetersPerVoxel;
+    Packet->HeightData = Tile.HeightValues;
+
+    UDualContouringGenerator* Dual = NewObject<UDualContouringGenerator>(this);
+    const FVoxelExtractedMesh DualMesh = Dual->BuildMeshFromPacket(Packet);
+    UHeightfieldMeshGenerator* Heightfield = NewObject<UHeightfieldMeshGenerator>(this);
+    const FVoxelExtractedMesh HeightMesh = Heightfield->BuildMeshFromPacket(Packet);
+
+    const FVoxelExtractedMesh& Chosen = HeightMesh.HasTriangles() ? HeightMesh : DualMesh;
+    if (!Chosen.HasTriangles())
+    {
+        return false;
+    }
+    OutVerticesMeters = Chosen.Vertices;
+    OutTriangles = Chosen.Triangles;
+    OutGenerator = Chosen.GeneratorName;
+    if (DualMesh.HasTriangles())
+    {
+        OutGenerator += TEXT("+DualContouring");
+    }
+    LastExtractGenerator = OutGenerator;
+    return true;
+}
+
 void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionIndex)
 {
     if (!Terrain)
@@ -332,30 +466,57 @@ void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionInd
     const FVector Size = Tile.Bounds.GetSize();
     const bool bCalibration = IsCalibrationTile(Tile.Coordinate.X, Tile.Coordinate.Y);
 
-    for (int32 Y = 0; Y < Resolution; ++Y)
-    {
-        for (int32 X = 0; X < Resolution; ++X)
-        {
-            const int32 Index = Y * Resolution + X;
-            const float HeightMeters = Tile.HeightValues.IsValidIndex(Index) ? Tile.HeightValues[Index] : 0.f;
-            const float U = (Resolution <= 1) ? 0.f : static_cast<float>(X) / static_cast<float>(Resolution - 1);
-            const float V = (Resolution <= 1) ? 0.f : static_cast<float>(Y) / static_cast<float>(Resolution - 1);
-            Vertices.Add(FVector((Tile.Bounds.Min.X + Size.X * U) * 100.f, (Tile.Bounds.Min.Y + Size.Y * V) * 100.f, (HeightMeters + DisplayLiftMeters) * 100.f));
-            Normals.Add(FVector::UpVector);
-            UVs.Add(FVector2D(U, V));
-            Colors.Add(bCalibration ? FLinearColor(0.72f, 0.48f, 0.18f) : FLinearColor(0.42f, 0.50f, 0.36f));
-        }
-    }
+    TArray<FVector> ExtractedMeters;
+    TArray<int32> ExtractedTriangles;
+    FString GeneratorName;
+    const bool bExtracted = ExtractTileSurface(Tile, ExtractedMeters, ExtractedTriangles, GeneratorName);
+    const bool bRegularGrid = bExtracted && ExtractedMeters.Num() == Resolution * Resolution;
 
-    for (int32 Y = 0; Y < Resolution - 1; ++Y)
+    if (bRegularGrid)
     {
-        for (int32 X = 0; X < Resolution - 1; ++X)
+        for (int32 Y = 0; Y < Resolution; ++Y)
         {
-            const int32 A = Y * Resolution + X;
-            const int32 B = A + 1;
-            const int32 C = A + Resolution;
-            const int32 D = C + 1;
-            Triangles.Append({A, C, B, B, C, D});
+            for (int32 X = 0; X < Resolution; ++X)
+            {
+                const int32 Index = Y * Resolution + X;
+                const FVector Meters = ExtractedMeters[Index];
+                const float U = (Resolution <= 1) ? 0.f : static_cast<float>(X) / static_cast<float>(Resolution - 1);
+                const float V = (Resolution <= 1) ? 0.f : static_cast<float>(Y) / static_cast<float>(Resolution - 1);
+                Vertices.Add(FVector(Meters.X * 100.f, Meters.Y * 100.f, (Meters.Z + DisplayLiftMeters) * 100.f));
+                Normals.Add(FVector::UpVector);
+                UVs.Add(FVector2D(U, V));
+                Colors.Add(bCalibration ? FLinearColor(0.72f, 0.48f, 0.18f) : FLinearColor(0.42f, 0.50f, 0.36f));
+            }
+        }
+        Triangles = ExtractedTriangles;
+    }
+    else
+    {
+        for (int32 Y = 0; Y < Resolution; ++Y)
+        {
+            for (int32 X = 0; X < Resolution; ++X)
+            {
+                const int32 Index = Y * Resolution + X;
+                const float HeightMeters = Tile.HeightValues.IsValidIndex(Index) ? Tile.HeightValues[Index] : 0.f;
+                const float U = (Resolution <= 1) ? 0.f : static_cast<float>(X) / static_cast<float>(Resolution - 1);
+                const float V = (Resolution <= 1) ? 0.f : static_cast<float>(Y) / static_cast<float>(Resolution - 1);
+                Vertices.Add(FVector((Tile.Bounds.Min.X + Size.X * U) * 100.f, (Tile.Bounds.Min.Y + Size.Y * V) * 100.f, (HeightMeters + DisplayLiftMeters) * 100.f));
+                Normals.Add(FVector::UpVector);
+                UVs.Add(FVector2D(U, V));
+                Colors.Add(bCalibration ? FLinearColor(0.72f, 0.48f, 0.18f) : FLinearColor(0.42f, 0.50f, 0.36f));
+            }
+        }
+
+        for (int32 Y = 0; Y < Resolution - 1; ++Y)
+        {
+            for (int32 X = 0; X < Resolution - 1; ++X)
+            {
+                const int32 A = Y * Resolution + X;
+                const int32 B = A + 1;
+                const int32 C = A + Resolution;
+                const int32 D = C + 1;
+                Triangles.Append({A, C, B, B, C, D});
+            }
         }
     }
 
@@ -367,17 +528,12 @@ void AOUSurveyWorld::AppendTileMesh(const FGeneratedTile& Tile, int32 SectionInd
         UVs.Add(UVs[Index]);
         Colors.Add(Colors[Index]);
     }
-    const int32 QuadCount = (Resolution - 1) * (Resolution - 1);
-    for (int32 Quad = 0; Quad < QuadCount; ++Quad)
+    const int32 TopIndexCount = Triangles.Num();
+    for (int32 Index = 0; Index + 2 < TopIndexCount; Index += 3)
     {
-        const int32 Base = Quad * 6;
-        const int32 A = Triangles[Base] + TopCount;
-        const int32 C = Triangles[Base + 1] + TopCount;
-        const int32 B = Triangles[Base + 2] + TopCount;
-        const int32 B2 = Triangles[Base + 3] + TopCount;
-        const int32 C2 = Triangles[Base + 4] + TopCount;
-        const int32 D = Triangles[Base + 5] + TopCount;
-        Triangles.Append({A, B, C, B2, D, C2});
+        Triangles.Add(Triangles[Index] + TopCount);
+        Triangles.Add(Triangles[Index + 2] + TopCount);
+        Triangles.Add(Triangles[Index + 1] + TopCount);
     }
 
     Tangents.Init(FProcMeshTangent(FVector(1.f, 0.f, 0.f), false), Vertices.Num());
@@ -596,7 +752,10 @@ bool AOUSurveyWorld::LoadTileIntoVolume(int32 X, int32 Y, FString& OutResult)
     Volume->RequestRegion(Elevation.Bounds, MetersPerVoxel, true);
     NotifyTileLoaded(X, Y);
     SpawnMarker(SurfaceZCm(X, Y, 160.f), FString::Printf(TEXT("Volume load requested\n%d,%d"), X, Y), LoadBasicMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere")), FVector(0.28f));
-    OutResult = TEXT("Requested a voxel volume load in tile meters. The visible terrain is a separate centimeter mesh of the same elevation samples. This request does not prove a surface was extracted.");
+    const int32 Extracted = Volume->FlushExtractNow();
+    OutResult = FString::Printf(
+        TEXT("Requested a voxel volume load in tile meters and flushed extract. Extracted chunk meshes: %d. The visible walk mesh is the heightfield extract of the same elevation samples."),
+        Extracted);
     return true;
 }
 
@@ -703,7 +862,11 @@ bool AOUSurveyWorld::ExportTile(int32 X, int32 Y, FString& OutMeshPath, FString&
             : FString::Printf(TEXT("Wrote %s and %s. The harness note file failed. This tile is still a labeled calibration spike, not a field measurement."), *OutMeshPath, *MetadataPath);
         return true;
     }
-    OutResult = FString::Printf(TEXT("Wrote %s and %s. The mesh is a procedural survey product, not a validated sensor product."), *OutMeshPath, *MetadataPath);
+    OutResult = FString::Printf(
+        TEXT("Wrote %s and %s. The mesh is a surveyed heightfield extract (%s), not a validated sensor product."),
+        *OutMeshPath,
+        *MetadataPath,
+        bElevationFromFile ? TEXT("local file ingest") : TEXT("procedural fallback"));
     return true;
 }
 
@@ -714,7 +877,22 @@ FString AOUSurveyWorld::RebuildVolume()
         return TEXT("Voxel volume component is missing. Rebuild was not called.");
     }
     Volume->ForceRebuildAll();
-    return TEXT("ForceRebuildAll was called. The current volume clears dirty chunks without extracting a surface. This is a request record, not a completed mesh rebuild.");
+    const int32 Extracted = Volume->FlushExtractNow();
+    for (int32 Y = 0; Y < GridDim; ++Y)
+    {
+        for (int32 X = 0; X < GridDim; ++X)
+        {
+            const int32 Key = TileKey(X, Y);
+            if (ElevationTiles.IsValidIndex(Key))
+            {
+                AppendTileMesh(ElevationTiles[Key], Key);
+            }
+        }
+    }
+    FinalizeTerrainCollision();
+    return FString::Printf(
+        TEXT("Rebuilt visible survey mesh from heightfield extract. Volume extracted %d chunk meshes. DualContouring is recorded when it produces triangles; the walk mesh stays the heightfield extract."),
+        Extracted);
 }
 
 FString AOUSurveyWorld::GetWorldTwinStatusText() const
@@ -759,7 +937,14 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     // Soft-ground settle stays a sampling label. FE soil uses the STEP 5 moisture/compliance fixtures.
     const float SoftSettle = OUSampling::SoftGroundSettleForTile(X, Y);
     const OUFieldModel::SoftGroundParams Soft = OUFieldModel::MakeSoftGroundParams(X, Y);
-    const OUPhysics::SoilProfile Soil = OUPhysics::SoilProfileFromLabels(Soft.MoistureLabel, Soft.ComplianceLabel);
+    const OUPhysics::SoilProfile Soil = OUPhysics::SoilProfileFromFileOrLabels(
+        bHasSoilFileSample,
+        SoilYoungsPaValue,
+        SoilPoissonValue,
+        SoilBulkDensityValue,
+        SoilMoistureValue,
+        Soft.MoistureLabel,
+        Soft.ComplianceLabel);
     float ObservedHeightM = 0.f;
     float ObservedSlopeDeg = 0.f;
     if (!OUWorldTwin::SampleHeightMeters(*Field, QueryX, QueryY, ObservedHeightM, ObservedSlopeDeg))
@@ -795,7 +980,12 @@ bool AOUSurveyWorld::EstablishFieldFacility(int32 X, int32 Y, FString& OutResult
         LocationCm,
         FString::Printf(TEXT("Field facility\nPrototype→Established\nTile %d,%d\nAuthorized lifecycle label\nNot a physical validation"), X, Y),
         LoadBasicMesh(TEXT("/Engine/BasicShapes/Cube.Cube")),
-        FVector(0.55f, 0.55f, 0.35f));
+        FVector(0.85f, 0.85f, 0.18f));
+    SpawnMarker(
+        LocationCm + FVector(0.f, 0.f, 70.f),
+        TEXT("Facility pad marker\nEngine cylinder\nNot a cooked building"),
+        LoadBasicMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")),
+        FVector(0.35f, 0.35f, 0.55f));
     OutResult = FString::Printf(
         TEXT("Placed a labeled survey staging pad marker at tile %d,%d. Lifecycle: Prototype promoted to Established by authorization. This is not engineering validation and not a physical experiment."),
         X,
@@ -1010,7 +1200,7 @@ bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
         OUPhysics::ProbeMassKg);
 
     OutResult = FString::Printf(
-        TEXT("Deployed a Chaos physics probe above tile %d,%d. %s %s %s Terrain uses complex-as-simple collision cooked from the same surveyed mesh triangles. This is Unreal Chaos game physics on a procedural twin, not a physical experiment."),
+        TEXT("Deployed a Chaos physics probe above tile %d,%d. %s %s %s Terrain uses complex-as-simple collision cooked from the same surveyed mesh triangles. This is Unreal Chaos game physics on a surveyed twin, not a physical experiment."),
         X,
         Y,
         bPredicted ? *Observation : TEXT("Observed: twin contact could not be predicted for this tile."),

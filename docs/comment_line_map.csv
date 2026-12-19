@@ -1,10 +1,12 @@
 file,line,comment
-Source/VoxelDataIngest/BathymetryDataSource.cpp,14,TODO: Replace procedural fallback with BAG/GeoTIFF/NetCDF ingestion.
-Source/VoxelDataIngest/BathymetryDataSource.cpp,15,Convert positive depths to negative Z if bConvertToNegativeDepth.
-Source/VoxelDataIngest/ElevationDataSource.cpp,26,TODO: Replace procedural fallback with GDAL open/read + reprojection pipeline.
-Source/VoxelDataIngest/GeophysicalDataSource.cpp,14,TODO: Replace procedural fallback with magnetic/gravity raster ingestion.
-Source/VoxelDataIngest/HyperspectralDataSource.cpp,14,TODO: Replace procedural fallback with GDAL/ENVI band loading.
-Source/VoxelDataIngest/OceanDataSource.cpp,14,TODO: Replace procedural fallback with NetCDF/GRIB ocean products.
+Source/VoxelDataIngest/BathymetryDataSource.cpp,14,Local ASCII/CSV/uncompressed TIFF depths only. BAG/NetCDF are not decoded here.
+Source/VoxelDataIngest/ElevationDataSource.cpp,26,"Reads local ESRI ASCII Grid, CSV raster, or uncompressed TIFF/GeoTIFF."
+Source/VoxelDataIngest/ElevationDataSource.cpp,27,Does not link GDAL and does not reproject. procedural:// keeps the labeled fallback.
+Source/VoxelDataIngest/GeophysicalDataSource.cpp,14,Local ASCII/CSV/uncompressed TIFF rasters only. No reduction-to-pole product decode.
+Source/VoxelDataIngest/HyperspectralDataSource.cpp,14,Local single-band ASCII/CSV/uncompressed TIFF only. ENVI/GDAL cubes are not decoded here.
+Source/VoxelDataIngest/LocalIngestCompile.cpp,1,Compile the portable local-file readers into VoxelDataIngest.
+Source/VoxelDataIngest/LocalIngestCompile.cpp,2,The same sources are compiled by open_universe and by tools/check_game_build.py.
+Source/VoxelDataIngest/OceanDataSource.cpp,14,Local ASCII/CSV/uncompressed TIFF only. NetCDF/GRIB ocean products are not decoded here.
 Source/VoxelDataIngest/Public/BathymetryDataSource.h,1,BathymetryDataSource.h
 Source/VoxelDataIngest/Public/ElevationDataSource.h,1,ElevationDataSource.h
 Source/VoxelDataIngest/Public/GeophysicalDataSource.h,1,GeophysicalDataSource.h
@@ -12,13 +14,22 @@ Source/VoxelDataIngest/Public/HyperspectralDataSource.h,1,HyperspectralDataSourc
 Source/VoxelDataIngest/Public/OceanDataSource.h,1,OceanDataSource.h
 Source/VoxelDataIngest/Public/SatelliteDataSource.h,1,SatelliteDataSource.h
 Source/VoxelDataIngest/Public/SoilDataSource.h,1,SoilDataSource.h
+Source/VoxelDataIngest/Public/VoxelDataSourceUtils.h,18,* Decode a local ASCII/CSV/uncompressed TIFF raster when present. Returns nullptr if the path is not a decoded file.
+Source/VoxelDataIngest/Public/VoxelDataSourceUtils.h,27,"Load a local raster when the path names a decoded file. procedural:// keeps the labeled procedural fallback. Unsupported formats (GRIB2, NetCDF, HDF5, BAG) do not pretend to decode; they fall back procedurally with an honest label."
 Source/VoxelDataIngest/Public/WeatherDataSource.h,1,WeatherDataSource.h
-Source/VoxelDataIngest/SatelliteDataSource.cpp,16,TODO: Replace procedural fallback with real satellite band decoding.
-Source/VoxelDataIngest/SoilDataSource.cpp,14,TODO: Replace procedural fallback with multi-layer GeoTIFF/NetCDF ingestion.
+Source/VoxelDataIngest/SatelliteDataSource.cpp,16,Local ASCII/CSV/uncompressed TIFF only. This loader does not decode satellite product bands.
+Source/VoxelDataIngest/SoilDataSource.cpp,12,""")))"
+Source/VoxelDataIngest/SoilDataSource.cpp,47,Replace noise with a constant labeled modulus field from the local CSV sample.
+Source/VoxelDataIngest/SoilDataSource.cpp,66,procedural:// or undecoded GeoTIFF/NetCDF: labeled procedural fallback.
 Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,1,VoxelDataSourceUtils.cpp
-Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,10,Procedural packets allocate UObjects. Keep that allocation on the game thread.
-Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,11,"A game-thread caller must run inline: GenerateTile blocks on this future, so a hop back to the game thread would deadlock."
-Source/VoxelDataIngest/WeatherDataSource.cpp,16,TODO: Replace procedural fallback with GRIB2/NetCDF/HDF5 decoding.
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,12,Procedural packets allocate UObjects. Keep that allocation on the game thread.
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,13,"A game-thread caller must run inline: GenerateTile blocks on this future, so a hop back to the game thread would deadlock."
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,104,""")))"
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,158,""")))"
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,212,procedural:// or an undecoded/missing file: labeled procedural fallback.
+Source/VoxelDataIngest/VoxelDataSourceUtils.cpp,213,"The loader does not claim to read GRIB2, NetCDF, HDF5, BAG, or compressed GeoTIFF."
+Source/VoxelDataIngest/WeatherDataSource.cpp,12,""")))"
+Source/VoxelDataIngest/WeatherDataSource.cpp,66,GRIB2/NetCDF/HDF5 are not decoded here. procedural:// keeps the labeled fallback.
 Source/VoxelMeshing/Public/DualContouringGenerator.h,7,"* Hermite dual contouring. Cell vertices minimize a small QEF, then crossing edges emit triangles."
 Source/VoxelMeshing/Public/SurfaceNetsGenerator.h,7,"* Naive surface nets. One vertex per boundary cell, placed at the average edge intersection."
 Source/VoxelMeshing/Public/VoxelTextureAssembler.h,30,* Builds inspectable multi-spectral layer descriptors from a packet value distribution.
@@ -40,16 +51,17 @@ Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,77,* Register a data source
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,81,* Unregister a data source
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,85,* Request loading / updating of a world region. Returns true if at least one async load was queued.
 Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,89,* Force rebuild of all currently loaded chunks
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,93,* Returns the voxel size at a given LOD
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,97,* Convert world position to chunk key at a given LOD
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,101,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,102,Internal access (C++ only)
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,103,---------------------------------------------------------------------
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,114,* All registered sensor sources
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,118,* Currently loaded chunks
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,122,* Chunks waiting for mesh generation
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,125,"* Active async load futures, kept parallel because TFuture is move-only."
-Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,135,Internal helpers
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,93,* Process pending loads and extract every dirty chunk now. Returns extracted mesh count.
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,98,* Returns the voxel size at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,102,* Convert world position to chunk key at a given LOD
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,106,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,107,Internal access (C++ only)
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,108,---------------------------------------------------------------------
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,119,* All registered sensor sources
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,123,* Currently loaded chunks
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,127,* Chunks waiting for mesh generation
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,130,"* Active async load futures, kept parallel because TFuture is move-only."
+Source/VoxelWorldCore/Public/UVoxelVolumeComponent.h,140,Internal helpers
 Source/VoxelWorldCore/Public/VoxelDataSource.h,1,VoxelDataSource.h
 Source/VoxelWorldCore/Public/VoxelDataSource.h,9,Forward
 Source/VoxelWorldCore/Public/VoxelDataSource.h,31,meters per voxel
@@ -61,24 +73,12 @@ Source/VoxelWorldCore/Public/VoxelDataSource.h,63,* Whether this source can prov
 Source/VoxelWorldCore/Public/VoxelDataSource.h,67,Abstract base class that most concrete sources will inherit from. Gives common Blueprint/Editor functionality.
 Source/VoxelWorldCore/Public/VoxelDataSource.h,83,IVoxelDataSource
 Source/VoxelWorldCore/Public/VoxelDataSource.h,88,Must be implemented by children
-Source/open_universe/Asset/PartBuilder.h,1,Source/open_universe/Asset/PartBuilder.h
-Source/open_universe/Asset/PartBuilder.h,18,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,19,Construction
-Source/open_universe/Asset/PartBuilder.h,20,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,42,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,43,Observation
-Source/open_universe/Asset/PartBuilder.h,44,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,54,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,55,Authorization
-Source/open_universe/Asset/PartBuilder.h,56,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,66,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,67,Registry
-Source/open_universe/Asset/PartBuilder.h,68,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,78,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,79,CAD / Mesh Import
-Source/open_universe/Asset/PartBuilder.h,80,---------------------------------------------------------------------
-Source/open_universe/Asset/PartBuilder.h,91,========== All private members go here ==========
-Source/open_universe/Asset/PartBuilder.h,107,Non-UFUNCTION helpers
+Source/open_universe/Asset/PartBuilder.h,8,UObject PartBuilder compiled into the open_universe module. STL/OBJ import stores parsed triangles. It does not cook a StaticMesh. The playable HUD loop remains portable OUPartBuilder.
+Source/open_universe/Asset/PartDefinition.h,1,Complete definition of a modular part. Pure data.
+Source/open_universe/Asset/PartDefinition.h,2,Observations stay separate from interpretations.
+Source/open_universe/Asset/PartDefinition.h,3,Commit requires explicit human authorization (mirrors OULogic).
+Source/open_universe/Asset/PartDefinition.h,10,* Socket attachment point.
+Source/open_universe/Asset/PartDefinition.h,58,* Parsed STL/OBJ triangles. Not a cooked StaticMesh.
 Source/open_universe/Logic/OUBuilderAgent.cpp,246,namespace OUBuilderAgent
 Source/open_universe/Logic/OUBuilderAgent.h,3,Portable AI builder-agent FSM helpers for survey-twin construction contribution.
 Source/open_universe/Logic/OUBuilderAgent.h,4,Agents assemble PartBuilder drafts and queue authorize-gated commits.
@@ -88,6 +88,14 @@ Source/open_universe/Logic/OUBuilderAgent.h,52,Mark that the character reached t
 Source/open_universe/Logic/OUBuilderAgent.h,55,Advance assemble / propose bookkeeping once the draft is ready or a proposal waits.
 Source/open_universe/Logic/OUBuilderAgent.h,67,Default agent identity for the first playable builder pawn.
 Source/open_universe/Logic/OUBuilderAgent.h,75,namespace OUBuilderAgent
+Source/open_universe/Logic/OUCadMesh.cpp,87,"ASCII STL starts with ""solid"" and is not an exact binary size match."
+Source/open_universe/Logic/OUCadMesh.cpp,191,namespace
+Source/open_universe/Logic/OUCadMesh.cpp,314,namespace OUCadMesh
+Source/open_universe/Logic/OUCadMesh.h,3,Portable STL (ASCII + binary) and Wavefront OBJ triangle parsers.
+Source/open_universe/Logic/OUCadMesh.h,4,Unreal-free so tools/test_survey_session.cpp can prove import success
+Source/open_universe/Logic/OUCadMesh.h,5,"requires real triangles. Not a CAD kernel, not a cooked StaticMesh,"
+Source/open_universe/Logic/OUCadMesh.h,6,and not a physical experiment.
+Source/open_universe/Logic/OUCadMesh.h,36,namespace OUCadMesh
 Source/open_universe/Logic/OUCommunityPack.cpp,327,namespace
 Source/open_universe/Logic/OUCommunityPack.cpp,436,First pass: optional base fill for missing foundation tiles.
 Source/open_universe/Logic/OUCommunityPack.cpp,459,Second pass: detail overlays that refine existing (or just-imported) bases.
@@ -224,6 +232,21 @@ Source/open_universe/Logic/OULifecycle.h,47,Builds a Prototype facility stub. Do
 Source/open_universe/Logic/OULifecycle.h,50,Builds a Prototype modular-part stub. Does not invent Established status.
 Source/open_universe/Logic/OULifecycle.h,53,Authorized promotion Prototype -> Established. Returns false if not a Prototype or already Established.
 Source/open_universe/Logic/OULifecycle.h,59,namespace OULifecycle
+Source/open_universe/Logic/OULocalIngest.cpp,215,Value is stored inline in the 4-byte field. Re-read from a synthetic path:
+Source/open_universe/Logic/OULocalIngest.cpp,394,Skip a textual header row.
+Source/open_universe/Logic/OULocalIngest.cpp,668,namespace
+Source/open_universe/Logic/OULocalIngest.cpp,672,""", 0) == 0;"
+Source/open_universe/Logic/OULocalIngest.cpp,943,namespace OULocalIngest
+Source/open_universe/Logic/OULocalIngest.h,3,"Portable local-file ingest for survey rasters, soil samples, and weather samples."
+Source/open_universe/Logic/OULocalIngest.h,4,"Parses formats that do not need GDAL, NetCDF, GRIB, or HDF5:"
+Source/open_universe/Logic/OULocalIngest.h,5,"ESRI ASCII Grid (.asc), simple CSV rasters, uncompressed grayscale TIFF/GeoTIFF,"
+Source/open_universe/Logic/OULocalIngest.h,6,"soil CSV, weather CSV."
+Source/open_universe/Logic/OULocalIngest.h,7,Unreal-free so tools/test_survey_session.cpp exercises the same readers.
+Source/open_universe/Logic/OULocalIngest.h,8,"This is labeled local-file ingest — not a validated sensor product, not GIS"
+Source/open_universe/Logic/OULocalIngest.h,9,"ground truth, not laboratory soil cores, not a certified weather product,"
+Source/open_universe/Logic/OULocalIngest.h,10,and not a physical experiment.
+Source/open_universe/Logic/OULocalIngest.h,76,Bilinear resample onto a square survey tile grid.
+Source/open_universe/Logic/OULocalIngest.h,82,namespace OULocalIngest
 Source/open_universe/Logic/OULogic.cpp,104,namespace
 Source/open_universe/Logic/OULogic.cpp,670,Each newly staged pack gets a fresh authorize-gated merge decision.
 Source/open_universe/Logic/OULogic.cpp,1705,Staged community packs surface immediately so import → Ask → authorize works
@@ -276,25 +299,25 @@ Source/open_universe/Logic/OUPartRegistry.h,97,Record a socket mount against an 
 Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
 Source/open_universe/Logic/OUPhysics.cpp,51,"ICAO ISA layers through 86 km: base altitude, base temperature, lapse (K/m, positive = cooling)."
 Source/open_universe/Logic/OUPhysics.cpp,122,namespace
-Source/open_universe/Logic/OUPhysics.cpp,165,Above 86 km the ICAO ISA ends. A labeled exponential uses the 86 km state
-Source/open_universe/Logic/OUPhysics.cpp,166,and a 6.0 km scale height. Not a certified US76 product.
-Source/open_universe/Logic/OUPhysics.cpp,225,Bound and within 5% of circular speed counts as a closed orbit. Survey VTOL speeds do not qualify.
-Source/open_universe/Logic/OUPhysics.cpp,236,Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
-Source/open_universe/Logic/OUPhysics.cpp,378,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
-Source/open_universe/Logic/OUPhysics.cpp,379,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
-Source/open_universe/Logic/OUPhysics.cpp,660,namespace
-Source/open_universe/Logic/OUPhysics.cpp,715,Depth-stiffened E uses the same surface-origin z as the 1-D column.
-Source/open_universe/Logic/OUPhysics.cpp,769,"Drop assembled entries that touch a fixed DOF, then put 1 on the diagonal."
-Source/open_universe/Logic/OUPhysics.cpp,994,Impulse contact on the FE-settled plane. Do not also inject a Winkler
-Source/open_universe/Logic/OUPhysics.cpp,995,spring Δv from rigid-plane penetration; that double-counts the bounce.
-Source/open_universe/Logic/OUPhysics.cpp,1075,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
-Source/open_universe/Logic/OUPhysics.cpp,1076,not steal collective from altitude-hold.
-Source/open_universe/Logic/OUPhysics.cpp,1090,Descend by reducing collective below weight. Rotors do not reverse into the ground.
-Source/open_universe/Logic/OUPhysics.cpp,1096,Cancel weight and damp vertical speed so hands-off flight holds altitude.
-Source/open_universe/Logic/OUPhysics.cpp,1097,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
-Source/open_universe/Logic/OUPhysics.cpp,1123,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
-Source/open_universe/Logic/OUPhysics.cpp,1276,20 m survey-field drop maps to the existing 35 readiness cost. Hop-scale KE stays below 1.
-Source/open_universe/Logic/OUPhysics.cpp,1417,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,192,Above 86 km the ICAO ISA ends. A labeled exponential uses the 86 km state
+Source/open_universe/Logic/OUPhysics.cpp,193,and a 6.0 km scale height. Not a certified US76 product.
+Source/open_universe/Logic/OUPhysics.cpp,252,Bound and within 5% of circular speed counts as a closed orbit. Survey VTOL speeds do not qualify.
+Source/open_universe/Logic/OUPhysics.cpp,263,Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
+Source/open_universe/Logic/OUPhysics.cpp,434,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
+Source/open_universe/Logic/OUPhysics.cpp,435,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
+Source/open_universe/Logic/OUPhysics.cpp,716,namespace
+Source/open_universe/Logic/OUPhysics.cpp,771,Depth-stiffened E uses the same surface-origin z as the 1-D column.
+Source/open_universe/Logic/OUPhysics.cpp,825,"Drop assembled entries that touch a fixed DOF, then put 1 on the diagonal."
+Source/open_universe/Logic/OUPhysics.cpp,1050,Impulse contact on the FE-settled plane. Do not also inject a Winkler
+Source/open_universe/Logic/OUPhysics.cpp,1051,spring Δv from rigid-plane penetration; that double-counts the bounce.
+Source/open_universe/Logic/OUPhysics.cpp,1131,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
+Source/open_universe/Logic/OUPhysics.cpp,1132,not steal collective from altitude-hold.
+Source/open_universe/Logic/OUPhysics.cpp,1146,Descend by reducing collective below weight. Rotors do not reverse into the ground.
+Source/open_universe/Logic/OUPhysics.cpp,1152,Cancel weight and damp vertical speed so hands-off flight holds altitude.
+Source/open_universe/Logic/OUPhysics.cpp,1153,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
+Source/open_universe/Logic/OUPhysics.cpp,1179,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
+Source/open_universe/Logic/OUPhysics.cpp,1332,20 m survey-field drop maps to the existing 35 readiness cost. Hop-scale KE stays below 1.
+Source/open_universe/Logic/OUPhysics.cpp,1473,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, 1-D and 3-D finite-element soil contact, inverse-square"
@@ -322,17 +345,19 @@ Source/open_universe/Logic/OUPhysics.h,101,Craft SI integration lock. CharacterM
 Source/open_universe/Logic/OUPhysics.h,105,Ballistic reentry diagnostic cadence. Not a flown survey-VTOL trajectory.
 Source/open_universe/Logic/OUPhysics.h,275,Accepted for API completeness; survey VTOL translation ignores camera pitch.
 Source/open_universe/Logic/OUPhysics.h,310,Ballistic probe entry through ISA + quadratic drag. Diagnostic only; the 18 kg VTOL cannot fly this path.
-Source/open_universe/Logic/OUPhysics.h,336,"Prefer the 3-D continuum settlement. If the CG solve does not converge, use the 1-D column."
-Source/open_universe/Logic/OUPhysics.h,345,Consume frame time into 60 Hz pawn substeps. Leftover time stays in the accumulator.
-Source/open_universe/Logic/OUPhysics.h,348,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
-Source/open_universe/Logic/OUPhysics.h,349,"Gravity is inverse-square local g at the body altitude, plus a Bouguer plate from terrain height."
-Source/open_universe/Logic/OUPhysics.h,353,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
-Source/open_universe/Logic/OUPhysics.h,355,"FE soil contact: 3-D continuum settle with 1-D column fallback, Coulomb friction, soil restitution."
-Source/open_universe/Logic/OUPhysics.h,357,Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
-Source/open_universe/Logic/OUPhysics.h,363,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, local gravity, optional hover."
-Source/open_universe/Logic/OUPhysics.h,365,Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
-Source/open_universe/Logic/OUPhysics.h,367,"LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0."
-Source/open_universe/Logic/OUPhysics.h,374,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.h,333,Use a local soil CSV sample when bValid; otherwise keep fixture moduli.
+Source/open_universe/Logic/OUPhysics.h,345,ISA formula unless a local weather CSV sample is present. Not a certified product.
+Source/open_universe/Logic/OUPhysics.h,351,"Prefer the 3-D continuum settlement. If the CG solve does not converge, use the 1-D column."
+Source/open_universe/Logic/OUPhysics.h,360,Consume frame time into 60 Hz pawn substeps. Leftover time stays in the accumulator.
+Source/open_universe/Logic/OUPhysics.h,363,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
+Source/open_universe/Logic/OUPhysics.h,364,"Gravity is inverse-square local g at the body altitude, plus a Bouguer plate from terrain height."
+Source/open_universe/Logic/OUPhysics.h,368,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
+Source/open_universe/Logic/OUPhysics.h,370,"FE soil contact: 3-D continuum settle with 1-D column fallback, Coulomb friction, soil restitution."
+Source/open_universe/Logic/OUPhysics.h,372,Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
+Source/open_universe/Logic/OUPhysics.h,378,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, local gravity, optional hover."
+Source/open_universe/Logic/OUPhysics.h,380,Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
+Source/open_universe/Logic/OUPhysics.h,382,"LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0."
+Source/open_universe/Logic/OUPhysics.h,389,namespace OUPhysics
 Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
 Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
 Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
@@ -341,14 +366,14 @@ Source/open_universe/Logic/OUResearch.h,42,Builds an Open hypothesis from a meas
 Source/open_universe/Logic/OUResearch.h,58,namespace OUResearch
 Source/open_universe/Logic/OUSampling.cpp,27,Keep a rounded display value for text without dragging iostream precision into math.
 Source/open_universe/Logic/OUSampling.cpp,41,namespace
-Source/open_universe/Logic/OUSampling.cpp,71,"Deterministic fixture: tile hash + slow session phase. Labeled procedural weather, not GRIB."
-Source/open_universe/Logic/OUSampling.cpp,97,"Matches OUHealth chemical-hazard fixtures: basin (0,1) and low-relief (0,2)."
-Source/open_universe/Logic/OUSampling.cpp,111,Visit count only — aerial mode bonus must not compound into stored PassCount.
-Source/open_universe/Logic/OUSampling.cpp,130,Steeper / wilder relief increases sampling uncertainty (slope proxy from range + stddev).
-Source/open_universe/Logic/OUSampling.cpp,138,"Multi-pass reduces uncertainty roughly with sqrt(n), capped. AerialPassBonus is a"
-Source/open_universe/Logic/OUSampling.cpp,139,one-shot field-model credit for this evaluation only.
-Source/open_universe/Logic/OUSampling.cpp,150,Map uncertainty into a confidence multiplier: ~0.35 m ground → ~1.0; several meters → lower.
-Source/open_universe/Logic/OUSampling.cpp,224,namespace OUSampling
+Source/open_universe/Logic/OUSampling.cpp,100,"Deterministic fixture: tile hash + slow session phase. Labeled procedural weather, not GRIB."
+Source/open_universe/Logic/OUSampling.cpp,126,"Matches OUHealth chemical-hazard fixtures: basin (0,1) and low-relief (0,2)."
+Source/open_universe/Logic/OUSampling.cpp,140,Visit count only — aerial mode bonus must not compound into stored PassCount.
+Source/open_universe/Logic/OUSampling.cpp,159,Steeper / wilder relief increases sampling uncertainty (slope proxy from range + stddev).
+Source/open_universe/Logic/OUSampling.cpp,167,"Multi-pass reduces uncertainty roughly with sqrt(n), capped. AerialPassBonus is a"
+Source/open_universe/Logic/OUSampling.cpp,168,one-shot field-model credit for this evaluation only.
+Source/open_universe/Logic/OUSampling.cpp,179,Map uncertainty into a confidence multiplier: ~0.35 m ground → ~1.0; several meters → lower.
+Source/open_universe/Logic/OUSampling.cpp,253,namespace OUSampling
 Source/open_universe/Logic/OUSampling.h,3,Portable field-survey sampling fidelity helpers.
 Source/open_universe/Logic/OUSampling.h,4,"Models platform (ground vs aerial), procedural weather labels, slope/relief noise,"
 Source/open_universe/Logic/OUSampling.h,5,"multi-pass uncertainty reduction, and confidence scaling for interpretations."
@@ -357,12 +382,13 @@ Source/open_universe/Logic/OUSampling.h,7,"This is labeled simulation sampling q
 Source/open_universe/Logic/OUSampling.h,8,"not weather science, and not a physical experiment."
 Source/open_universe/Logic/OUSampling.h,25,passes beyond this stop helping much
 Source/open_universe/Logic/OUSampling.h,50,One-shot aerial survey mode credit for multipass quality math only; not persisted.
-Source/open_universe/Logic/OUSampling.h,72,Deterministic procedural weather label from tile + session time. Not a forecast product.
-Source/open_universe/Logic/OUSampling.h,75,Ground walk when not piloting; aerial skim while piloting above the surface band.
-Source/open_universe/Logic/OUSampling.h,78,Soft-ground settle for twin contact on labeled contaminant-candidate tiles.
-Source/open_universe/Logic/OUSampling.h,84,Compact HUD / console line.
-Source/open_universe/Logic/OUSampling.h,87,Multi-line panel for SESSION / ou.ShowSampling.
-Source/open_universe/Logic/OUSampling.h,92,namespace OUSampling
+Source/open_universe/Logic/OUSampling.h,74,Deterministic procedural weather label from tile + session time. Not a forecast product.
+Source/open_universe/Logic/OUSampling.h,76,Map a local weather CSV sample onto the survey weather labels. Not GRIB.
+Source/open_universe/Logic/OUSampling.h,79,Ground walk when not piloting; aerial skim while piloting above the surface band.
+Source/open_universe/Logic/OUSampling.h,82,Soft-ground settle for twin contact on labeled contaminant-candidate tiles.
+Source/open_universe/Logic/OUSampling.h,88,Compact HUD / console line.
+Source/open_universe/Logic/OUSampling.h,91,Multi-line panel for SESSION / ou.ShowSampling.
+Source/open_universe/Logic/OUSampling.h,96,namespace OUSampling
 Source/open_universe/Logic/OUScanLayers.cpp,35,namespace
 Source/open_universe/Logic/OUScanLayers.cpp,237,namespace OUScanLayers
 Source/open_universe/Logic/OUScanLayers.h,3,Portable base-layer vs scan-detail records for the survey twin.
@@ -474,23 +500,23 @@ Source/open_universe/Logic/OUWorldTwin.h,95,with the 1-D column as the inspectab
 Source/open_universe/Logic/OUWorldTwin.h,106,namespace OUWorldTwin
 Source/open_universe/OUAvatarAssistant.cpp,53,namespace
 Source/open_universe/OUBuilderPawn.h,11,AI-controlled interactive builder character. Driven by AOUSurveyGameMode + portable OUBuilderAgent — no player possession. Assembles PartBuilder drafts and queues authorize-gated commits; does not auto-authorize.
-Source/open_universe/OUPhysicsProbe.cpp,24,Quadratic drag is applied in Tick; Chaos linear damping stays near zero.
-Source/open_universe/OUPhysicsProbe.cpp,45,default sphere radius is 50 cm
-Source/open_universe/OUPhysicsProbe.cpp,59,Chaos sphere inertia is 2/5 m r^2. Scale it to the aluminium thick-shell tensor.
-Source/open_universe/OUPhysicsProbe.cpp,119,"Unreal force units are kg*cm/s^2, so 1 N = 100 UU."
-Source/open_universe/OUPhysicsProbe.cpp,121,Chaos applies standard g. Add the inverse-square / Bouguer residual.
+Source/open_universe/OUPhysicsProbe.cpp,25,Quadratic drag is applied in Tick; Chaos linear damping stays near zero.
+Source/open_universe/OUPhysicsProbe.cpp,46,default sphere radius is 50 cm
+Source/open_universe/OUPhysicsProbe.cpp,60,Chaos sphere inertia is 2/5 m r^2. Scale it to the aluminium thick-shell tensor.
+Source/open_universe/OUPhysicsProbe.cpp,129,"Unreal force units are kg*cm/s^2, so 1 N = 100 UU."
+Source/open_universe/OUPhysicsProbe.cpp,131,Chaos applies standard g. Add the inverse-square / Bouguer residual.
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUPhysicsProbe.h,29,* Overlay a sim-core settle label (Chaos Z stays; step/fp are simulation labels).
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,208,60 Hz skip frames do not move the actor. Report SI vertical speed so
-Source/open_universe/OUSurveyCraft.cpp,209,OUFlight Descent/Ascent does not flicker to ~0 above 60 FPS.
-Source/open_universe/OUSurveyCraft.cpp,290,OUFlight::TickFlight still treats this as a stick command and applies its own
-Source/open_universe/OUSurveyCraft.cpp,291,"boost and density burn labels. Full descend is collective 0, so it must not"
-Source/open_universe/OUSurveyCraft.cpp,292,report a full-thrust command.
-Source/open_universe/OUSurveyCraft.cpp,304,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,217,60 Hz skip frames do not move the actor. Report SI vertical speed so
+Source/open_universe/OUSurveyCraft.cpp,218,OUFlight Descent/Ascent does not flicker to ~0 above 60 FPS.
+Source/open_universe/OUSurveyCraft.cpp,299,OUFlight::TickFlight still treats this as a stick command and applies its own
+Source/open_universe/OUSurveyCraft.cpp,300,"boost and density burn labels. Full descend is collective 0, so it must not"
+Source/open_universe/OUSurveyCraft.cpp,301,report a full-thrust command.
+Source/open_universe/OUSurveyCraft.cpp,313,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace
@@ -504,46 +530,50 @@ Source/open_universe/OUSurveyGameMode.cpp,234,STEP 3/4: stream one interest-band
 Source/open_universe/OUSurveyGameMode.cpp,244,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
 Source/open_universe/OUSurveyGameMode.cpp,598,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
 Source/open_universe/OUSurveyGameMode.cpp,599,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
-Source/open_universe/OUSurveyGameMode.cpp,882,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,983,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1315,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.cpp,2052,"On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft."
-Source/open_universe/OUSurveyGameMode.h,43,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
-Source/open_universe/OUSurveyGameMode.h,47,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
-Source/open_universe/OUSurveyGameMode.h,51,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
-Source/open_universe/OUSurveyGameMode.h,55,* Craft pawn reports motion each tick while spawned.
-Source/open_universe/OUSurveyGameMode.h,80,* Persist the portable catalog from player input (P).
-Source/open_universe/OUSurveyGameMode.h,84,* Write the portable session catalog + committed parts under Saved/.
-Source/open_universe/OUSurveyGameMode.h,88,* Restore the newest portable catalog under Saved/Sessions into this session.
-Source/open_universe/OUSurveyGameMode.h,95,* Toggle the in-game PartBuilder assemble panel (B).
-Source/open_universe/OUSurveyGameMode.h,114,* Toggle the AI builder status panel (K).
-Source/open_universe/OUSurveyGameMode.h,118,* Spawn/dispatch an AI builder pawn to the current tile (H).
-Source/open_universe/OUSurveyGameMode.h,137,* Write a community scan-detail pack under Saved/CommunityPacks.
-Source/open_universe/OUSurveyGameMode.h,141,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
-Source/open_universe/OUSurveyGameMode.h,175,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
+Source/open_universe/OUSurveyGameMode.cpp,890,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,991,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1323,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,2060,"On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft."
+Source/open_universe/OUSurveyGameMode.h,44,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
+Source/open_universe/OUSurveyGameMode.h,48,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
+Source/open_universe/OUSurveyGameMode.h,52,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
+Source/open_universe/OUSurveyGameMode.h,56,* Craft pawn reports motion each tick while spawned.
+Source/open_universe/OUSurveyGameMode.h,84,* Persist the portable catalog from player input (P).
+Source/open_universe/OUSurveyGameMode.h,88,* Write the portable session catalog + committed parts under Saved/.
+Source/open_universe/OUSurveyGameMode.h,92,* Restore the newest portable catalog under Saved/Sessions into this session.
+Source/open_universe/OUSurveyGameMode.h,99,* Toggle the in-game PartBuilder assemble panel (B).
+Source/open_universe/OUSurveyGameMode.h,118,* Toggle the AI builder status panel (K).
+Source/open_universe/OUSurveyGameMode.h,122,* Spawn/dispatch an AI builder pawn to the current tile (H).
+Source/open_universe/OUSurveyGameMode.h,141,* Write a community scan-detail pack under Saved/CommunityPacks.
+Source/open_universe/OUSurveyGameMode.h,145,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
+Source/open_universe/OUSurveyGameMode.h,179,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
 Source/open_universe/OUSurveyHUD.cpp,188,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
 Source/open_universe/OUSurveyHUD.cpp,189,SESSION status + ou.ShowSim still expose telemetry).
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
 Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."
 Source/open_universe/OUSurveyTypes.h,207,"* Portable sim-core telemetry for HUD / console (scheduler, not a finished sim game)."
-Source/open_universe/OUSurveyWorld.cpp,55,namespace
-Source/open_universe/OUSurveyWorld.cpp,92,STEP 6: allow stress grids up to 7×7
-Source/open_universe/OUSurveyWorld.cpp,97,"survey/elevation"");"
-Source/open_universe/OUSurveyWorld.cpp,102,"survey/satellite"");"
-Source/open_universe/OUSurveyWorld.cpp,384,Last argument cooks complex collision from the same triangles the player sees.
-Source/open_universe/OUSurveyWorld.cpp,449,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
-Source/open_universe/OUSurveyWorld.cpp,625,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
-Source/open_universe/OUSurveyWorld.cpp,626,Force when this tile was never streamed or its interest scale changed so Mid→Near
-Source/open_universe/OUSurveyWorld.cpp,627,"upgrades (and demotions) actually refresh. Force clears that shared chunk, so any"
-Source/open_universe/OUSurveyWorld.cpp,628,other tile whose center maps to the same key must drop its cached scale or it will
-Source/open_universe/OUSurveyWorld.cpp,629,skip a needed reload later.
-Source/open_universe/OUSurveyWorld.cpp,656,"Only cache scale when a load was queued, or when the non-force path skipped because"
-Source/open_universe/OUSurveyWorld.cpp,657,the chunk is already loaded/pending (RequestRegion returned false without clearing).
-Source/open_universe/OUSurveyWorld.cpp,658,Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
-Source/open_universe/OUSurveyWorld.cpp,759,Soft-ground settle stays a sampling label. FE soil uses the STEP 5 moisture/compliance fixtures.
-Source/open_universe/OUSurveyWorld.cpp,950,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
-Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
-Source/open_universe/OUSurveyWorld.h,39,"STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed. A force clears the shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have their cached scales invalidated; scale is only recorded when a load is queued or the non-force path skips because the chunk is already loaded/pending."
-Source/open_universe/OUSurveyWorld.h,72,Default play grid is 3×3. STEP 6 stress envelopes cover 5×5 and 7×7 under soft budget.
-Source/open_universe/OUSurveyWorld.h,120,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
+Source/open_universe/OUSurveyWorld.cpp,61,namespace
+Source/open_universe/OUSurveyWorld.cpp,98,STEP 6: allow stress grids up to 7×7
+Source/open_universe/OUSurveyWorld.cpp,107,"survey/elevation"");"
+Source/open_universe/OUSurveyWorld.cpp,110,"survey/elevation"");"
+Source/open_universe/OUSurveyWorld.cpp,117,"survey/satellite"");"
+Source/open_universe/OUSurveyWorld.cpp,120,"survey/satellite"");"
+Source/open_universe/OUSurveyWorld.cpp,127,"survey/soil"");"
+Source/open_universe/OUSurveyWorld.cpp,132,"survey/weather"");"
+Source/open_universe/OUSurveyWorld.cpp,540,Last argument cooks complex collision from the same triangles the player sees.
+Source/open_universe/OUSurveyWorld.cpp,605,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
+Source/open_universe/OUSurveyWorld.cpp,784,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
+Source/open_universe/OUSurveyWorld.cpp,785,Force when this tile was never streamed or its interest scale changed so Mid→Near
+Source/open_universe/OUSurveyWorld.cpp,786,"upgrades (and demotions) actually refresh. Force clears that shared chunk, so any"
+Source/open_universe/OUSurveyWorld.cpp,787,other tile whose center maps to the same key must drop its cached scale or it will
+Source/open_universe/OUSurveyWorld.cpp,788,skip a needed reload later.
+Source/open_universe/OUSurveyWorld.cpp,815,"Only cache scale when a load was queued, or when the non-force path skipped because"
+Source/open_universe/OUSurveyWorld.cpp,816,the chunk is already loaded/pending (RequestRegion returned false without clearing).
+Source/open_universe/OUSurveyWorld.cpp,817,Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
+Source/open_universe/OUSurveyWorld.cpp,937,Soft-ground settle stays a sampling label. FE soil uses the STEP 5 moisture/compliance fixtures.
+Source/open_universe/OUSurveyWorld.cpp,1140,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.h,34,"* World-space center of a survey tile (cm), with optional vertical lift."
+Source/open_universe/OUSurveyWorld.h,41,"STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed. A force clears the shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have their cached scales invalidated; scale is only recorded when a load is queued or the non-force path skips because the chunk is already loaded/pending."
+Source/open_universe/OUSurveyWorld.h,86,Default play grid is 3×3. STEP 6 stress envelopes cover 5×5 and 7×7 under soft budget.
+Source/open_universe/OUSurveyWorld.h,156,Last interest ResolutionScale streamed per tile (0 = never). Drives force-reload.
