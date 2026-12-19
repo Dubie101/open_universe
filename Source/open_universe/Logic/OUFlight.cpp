@@ -187,7 +187,9 @@ bool TickFlight(
         std::ostringstream Stream;
         Stream << "Entered survey-orbit skim band (pass " << State.OrbitPassCount
                << "). Density ~" << static_cast<int>(std::lround(State.AtmosphereDensityRatio * 100.f))
-               << "% sea-level label. Altitude-band only — not orbital mechanics.";
+               << "% sea-level label. Altitude-band only — circular speed is ~"
+               << static_cast<int>(std::lround(OUPhysics::SampleOrbit(State.AltitudeMeters, 0.f).CircularSpeedMps))
+               << " m/s; this craft is not in orbit.";
         OutMessage = Stream.str();
         State.LastEvent = OutMessage;
         return true;
@@ -291,7 +293,10 @@ std::string FormatStatusText(const CraftState& State)
            << "Thrust: " << static_cast<int>(std::lround(State.ThrustInput * 100.f)) << "%"
            << (State.bBoosting ? " (boost)" : "") << "\n"
            << "Boards: " << State.BoardCount
-           << "  Orbit passes: " << State.OrbitPassCount << "\n";
+           << "  Orbit passes: " << State.OrbitPassCount << "\n"
+           << "Local g: " << OUPhysics::LocalGravityMps2(State.AltitudeMeters, 0.f) << " m/s^2\n"
+           << "Circular speed: " << OUPhysics::SampleOrbit(State.AltitudeMeters, 0.f).CircularSpeedMps
+           << " m/s (survey craft remains well below orbital speed)\n";
     if (!State.LastEvent.empty())
     {
         Stream << "Last: " << State.LastEvent << "\n";
@@ -303,8 +308,9 @@ std::string FormatStatusText(const CraftState& State)
 std::string ClaimLimit()
 {
     return "Survey flight is a thin playable transit slice for field observation. "
-           "Altitude bands are labels, not orbital mechanics. Propellant is a budget, not chemistry. "
-           "This is not a space sim and not a physical experiment.";
+           "Altitude bands are labels, not orbital mechanics. The SI kernel reports circular speed "
+           "and reentry heating; the 18 kg VTOL cannot reach orbital velocity. Propellant is a budget, "
+           "not chemistry. This is not a space sim and not a physical experiment.";
 }
 
 std::string AtmosphereClaimLimit()

@@ -231,7 +231,19 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 **Not claimed**
 
-- Not a laboratory measurement, not a certified ISA product, not finite-element soil, not orbital mechanics, not a physical experiment.
+- Not a laboratory measurement, not a certified ISA product, not a physical experiment.
+
+## Phase 8b — Soil, local gravity, orbit diagnostics, inertia
+
+**Implemented (slice)**
+
+- 1-D finite-element soil column (8 elements, 2.00 m) with inspectable compacted-fill / soft-clay moduli. Twin contact reports FE settlement under the probe load. Soft-ground 0.18 m remains a sampling label.
+- Inverse-square local g, free-air and Bouguer plate diagnostics, circular/escape speed, and Sutton-Graves reentry heating. Survey-orbit bands stay labels; the 18 kg VTOL is not in orbit.
+- Rigid-body inertia: aluminium thick-shell probe tensor (Chaos `InertiaTensorScale`) and craft cylinder pitch/yaw tensor.
+
+**Not claimed**
+
+- Not laboratory soil cores, not a 3-D continuum FE mesh, not multi-body gravity, not a flown reentry, not a physical experiment.
 
 ## Phase 6 — Continuous authorize-before-act
 

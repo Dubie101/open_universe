@@ -1,6 +1,7 @@
 #include "OUSurveyWorld.h"
 
 #include "ElevationDataSource.h"
+#include "Logic/OUFieldModel.h"
 #include "Logic/OUPhysics.h"
 #include "Logic/OUSampling.h"
 #include "Logic/OUWorldTwin.h"
@@ -755,10 +756,22 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     const float TileMeters = static_cast<float>(TileResolution) * MetersPerVoxel;
     const float QueryX = (static_cast<float>(X) + 0.5f) * TileMeters;
     const float QueryY = (static_cast<float>(Y) + 0.5f) * TileMeters;
-    // Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science).
+    // Soft-ground settle stays a sampling label. FE soil uses the STEP 5 moisture/compliance fixtures.
     const float SoftSettle = OUSampling::SoftGroundSettleForTile(X, Y);
+    const OUFieldModel::SoftGroundParams Soft = OUFieldModel::MakeSoftGroundParams(X, Y);
+    const OUPhysics::SoilProfile Soil = OUPhysics::SoilProfileFromLabels(Soft.MoistureLabel, Soft.ComplianceLabel);
+    float ObservedHeightM = 0.f;
+    float ObservedSlopeDeg = 0.f;
+    if (!OUWorldTwin::SampleHeightMeters(*Field, QueryX, QueryY, ObservedHeightM, ObservedSlopeDeg))
+    {
+        ObservedHeightM = 0.f;
+    }
+    (void)ObservedSlopeDeg;
+    const float ProbeWeightN = OUPhysics::ProbeMassKg * OUPhysics::LocalGravityMps2(0.f, ObservedHeightM);
+    const OUPhysics::SoilFeResult Fe = OUPhysics::SolveSoilColumn(
+        Soil, ProbeWeightN, OUPhysics::SphereReferenceAreaM2(OUPhysics::ProbeRadiusM));
     const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(
-        *Field, QueryX, QueryY, OUPhysics::ProbeRadiusM, SoftSettle);
+        *Field, QueryX, QueryY, OUPhysics::ProbeRadiusM, SoftSettle, Fe.SettlementM);
     OutObservation = Utf8Field(Contact.ObservationText);
     OutSimulation = Utf8Field(Contact.SimulationText);
     OutLimit = Utf8Field(Contact.LimitText);

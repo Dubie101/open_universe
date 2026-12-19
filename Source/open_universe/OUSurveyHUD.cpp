@@ -181,7 +181,7 @@ void AOUSurveyHUD::DrawHUD()
     {
         DrawPanel(20.f, PhysicsY, 430.f, PhysicsPanelH, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
         DrawText(TEXT("SI PHYSICS"), FLinearColor(0.78f, 0.74f, 0.58f), 36.f, PhysicsY + 6.f, Small, 1.f, false);
-        DrawText(TEXT("g / ISA / SI, not a lab"), FLinearColor(0.55f, 0.54f, 0.48f), 140.f, PhysicsY + 6.f, Small, 1.f, false);
+        DrawText(TEXT("g / ISA / soil / SI, not a lab"), FLinearColor(0.55f, 0.54f, 0.48f), 140.f, PhysicsY + 6.f, Small, 1.f, false);
         DrawText(Mode ? Mode->GetPhysicsHudLine() : FString(TEXT("PHYS unavailable")), FLinearColor(0.9f, 0.88f, 0.78f), 36.f, PhysicsY + 26.f, Small, 0.9f, false);
     }
 

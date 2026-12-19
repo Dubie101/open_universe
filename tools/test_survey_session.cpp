@@ -1428,6 +1428,64 @@ void TestSiPhysics()
     Expect(OUPhysics::FormatHudLine(Sea, 0.f, false).find("PHYS") != std::string::npos, "physics HUD names PHYS");
     Expect(OUPhysics::FormatStatusText().find("SI PHYSICS KERNEL") != std::string::npos, "status names SI kernel");
     Expect(OUPhysics::ClaimLimit().find("not a physical experiment") != std::string::npos, "physics claim stays bounded");
+
+    const OUPhysics::GravitySample PadG = OUPhysics::SampleLocalGravity(0.f, 0.f);
+    Expect(std::fabs(PadG.LocalMps2 - 9.80665f) < 1.0e-5f, "pad local g matches standard gravity");
+    const OUPhysics::GravitySample HighG = OUPhysics::SampleLocalGravity(1500.f, 0.f);
+    Expect(HighG.LocalMps2 < PadG.LocalMps2, "inverse-square g falls with altitude");
+    Expect(HighG.LocalMps2 > 9.80f, "1500 m local g stays near Earth surface g");
+    const OUPhysics::GravitySample TerrainG = OUPhysics::SampleLocalGravity(0.f, 10.f);
+    Expect(TerrainG.BouguerMps2 > 0.f, "Bouguer plate adds attraction for positive terrain height");
+    Expect(TerrainG.LocalMps2 > PadG.LocalMps2, "local g rises on a 10 m crust plate");
+
+    const OUPhysics::OrbitalState SurveyOrbit = OUPhysics::SampleOrbit(1500.f, 20.f);
+    Expect(SurveyOrbit.CircularSpeedMps > 7800.f && SurveyOrbit.CircularSpeedMps < 7920.f,
+           "circular speed near Earth is about 7.9 km/s");
+    Expect(!SurveyOrbit.bOrbital, "survey-craft 20 m/s is not orbital");
+    const OUPhysics::OrbitalState Leo = OUPhysics::SampleOrbit(400000.f, 7670.f);
+    Expect(Leo.bOrbital, "7.67 km/s at 400 km is a bound circular-class orbit");
+
+    const OUPhysics::AtmosphereSample Strat = OUPhysics::SampleIsa(25000.f);
+    Expect(Strat.TemperatureK > 216.65f, "ISA temperature rises above 20 km");
+    const OUPhysics::ReentrySample SurveyRe = OUPhysics::SampleReentry(1500.f, 20.f, OUPhysics::ProbeRadiusM);
+    Expect(!SurveyRe.bInCorridor, "survey altitudes are outside the reentry corridor");
+    const OUPhysics::ReentrySample Hot = OUPhysics::SampleReentry(80000.f, 7500.f, OUPhysics::ProbeRadiusM);
+    Expect(Hot.bInCorridor, "80 km at 7.5 km/s is inside the labeled reentry corridor");
+    Expect(Hot.HeatFluxWPerM2 > 1.0e5f, "Sutton-Graves heating at reentry speed is large");
+    Expect(Hot.Mach > 5.f, "reentry diagnostic is hypersonic");
+
+    const OUPhysics::InertiaTensor ProbeI = OUPhysics::ProbeInertia();
+    const OUPhysics::InertiaTensor SolidI = OUPhysics::SolidSphereInertia(OUPhysics::ProbeMassKg, OUPhysics::ProbeRadiusM);
+    Expect(ProbeI.Ixx > SolidI.Ixx, "aluminium shell inertia exceeds a solid sphere of the same mass and radius");
+    Expect(OUPhysics::ProbeInnerRadiusM() > 0.08f && OUPhysics::ProbeInnerRadiusM() < 0.10f,
+           "2.50 kg aluminium shell at 0.10 m outer radius is hollow");
+    const OUPhysics::InertiaTensor CraftI = OUPhysics::CraftInertia();
+    Expect(CraftI.Ixx > CraftI.Izz, "craft pitch inertia exceeds yaw inertia for a slender VTOL cylinder");
+    OUPhysics::RigidBody Spinner = OUPhysics::MakeDefaultProbe(1.f);
+    OUPhysics::StepAngular(Spinner, OUPhysics::Vec3{0.f, 0.f, ProbeI.Izz}, 0.5f);
+    Expect(std::fabs(Spinner.AngularVelocityRadps.Z - 0.5f) < 1.0e-4f, "angular step uses Izz");
+
+    OUPhysics::SoilProfile Uniform = OUPhysics::CompactedSoilProfile();
+    Uniform.DepthStiffeningPerM = 0.f;
+    const float Area = OUPhysics::SphereReferenceAreaM2(OUPhysics::ProbeRadiusM);
+    const float LoadN = OUPhysics::ProbeMassKg * OUPhysics::StandardGravityMetersPerSecond2;
+    const OUPhysics::SoilFeResult Analytic = OUPhysics::SolveSoilColumn(Uniform, LoadN, Area);
+    const float Moed = OUPhysics::ConstrainedModulusPa(Uniform.YoungsModulusPa, Uniform.PoissonRatio);
+    const float ExpectedSettle = LoadN * Uniform.ColumnDepthM / (Area * Moed);
+    Expect(std::fabs(Analytic.SettlementM - ExpectedSettle) / ExpectedSettle < 0.02f,
+           "uniform 1-D FE column matches F H / (A E_oed)");
+    const OUPhysics::SoilFeResult CompactedFe = OUPhysics::SolveSoilColumn(
+        OUPhysics::CompactedSoilProfile(), LoadN, Area);
+    const OUPhysics::SoilFeResult SoftFe = OUPhysics::SolveSoilColumn(
+        OUPhysics::SoftSoilProfile(0.72f, 0.58f), LoadN, Area);
+    Expect(SoftFe.SettlementM > CompactedFe.SettlementM, "soft soil settles more than compacted fill");
+    Expect(CompactedFe.SettlementM < 0.001f, "probe FE settle on compacted fill is millimetres, not 18 cm");
+
+    OUPhysics::RigidBody SoilHit = OUPhysics::MakeDefaultProbe(0.09f);
+    SoilHit.VelocityMps.Z = -3.f;
+    Expect(OUPhysics::ResolveSoilContact(SoilHit, 0.f, OUPhysics::CompactedSoilProfile(), 1.f / 60.f),
+           "FE soil contact resolves on the column");
+    Expect(SoilHit.PositionM.Z < OUPhysics::ProbeRadiusM, "FE settle places the probe slightly below the rigid radius");
 }
 
 void TestWorldTwinContact()
@@ -1457,6 +1515,11 @@ void TestWorldTwinContact()
     Expect(Soft.bValid, "soft-ground contact stays valid");
     Expect(std::fabs(Soft.SimulatedContactZMeters - (13.f + 2.f + 0.25f - 0.18f)) < 0.001f, "soft settle lowers contact Z");
     Expect(Soft.SimulationText.find("soft-ground") != std::string::npos, "soft-ground is labeled in simulation text");
+
+    const OUWorldTwin::ContactPrediction Fe = OUWorldTwin::PredictContact(Field, 5.f, 5.f, 0.25f, 0.f, 0.00012f);
+    Expect(Fe.bValid, "FE soil contact stays valid");
+    Expect(std::fabs(Fe.SimulatedContactZMeters - (13.f + 2.f + 0.25f - 0.00012f)) < 0.001f, "FE settle lowers contact Z");
+    Expect(Fe.SimulationText.find("FE soil settle") != std::string::npos, "FE soil settle is labeled in simulation text");
 
     const OUWorldTwin::ContactPrediction Outside = OUWorldTwin::PredictContact(Field, 50.f, 50.f, 0.25f);
     Expect(!Outside.bValid, "outside query does not invent a contact");
