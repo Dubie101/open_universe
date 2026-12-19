@@ -1355,8 +1355,10 @@ void TestSiPhysics()
     {
         OUPhysics::StepCraft(Craft, Hover, Craft.Body.PositionM.Z, Dt);
     }
-    Expect(std::fabs(Craft.Body.PositionM.Z - StartZ) < 1.5f, "altitude-hold hover stays near start height");
-    Expect(Craft.LastThrustNewtons > OUPhysics::CraftMassKg * 9.f, "hover thrust is on the order of weight");
+    Expect(std::fabs(Craft.Body.PositionM.Z - StartZ) < 0.20f, "altitude-hold hover stays near start height");
+    Expect(std::fabs(Craft.Body.VelocityMps.Z) < 0.15f, "altitude-hold hover does not keep climbing");
+    Expect(std::fabs(Craft.LastThrustNewtons - OUPhysics::CraftMassKg * OUPhysics::StandardGravityMetersPerSecond2) < 20.f,
+           "hover thrust cancels weight");
 
     OUPhysics::CraftBody Translate = OUPhysics::MakeDefaultCraft();
     Translate.Body.PositionM.Z = 20.f;
@@ -1368,7 +1370,7 @@ void TestSiPhysics()
         OUPhysics::StepCraft(Translate, Cruise, Translate.Body.PositionM.Z, Dt);
     }
     Expect(Translate.Body.PositionM.X > 1.f, "forward thrust translates the craft");
-    Expect(std::fabs(Translate.Body.PositionM.Z - TranslateStartZ) < 2.0f, "hover collective holds altitude while translating");
+    Expect(std::fabs(Translate.Body.PositionM.Z - TranslateStartZ) < 0.35f, "hover collective holds altitude while translating");
 
     OUPhysics::CraftBody LookDown = OUPhysics::MakeDefaultCraft();
     LookDown.Body.PositionM.Z = 20.f;
@@ -1380,7 +1382,7 @@ void TestSiPhysics()
         OUPhysics::StepCraft(LookDown, TerrainLook, LookDown.Body.PositionM.Z, Dt);
     }
     Expect(LookDown.Body.PositionM.X > 1.f, "looking down still translates in the yaw plane");
-    Expect(std::fabs(LookDown.Body.PositionM.Z - LookStartZ) < 2.0f, "camera pitch does not sink altitude-hold");
+    Expect(std::fabs(LookDown.Body.PositionM.Z - LookStartZ) < 0.35f, "camera pitch does not sink altitude-hold");
 
     OUPhysics::CraftBody Fall = OUPhysics::MakeDefaultCraft();
     Fall.Body.PositionM.Z = 30.f;

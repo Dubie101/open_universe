@@ -275,8 +275,8 @@ Source/open_universe/Logic/OUPhysics.cpp,47,namespace
 Source/open_universe/Logic/OUPhysics.cpp,227,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
 Source/open_universe/Logic/OUPhysics.cpp,228,not steal collective from altitude-hold.
 Source/open_universe/Logic/OUPhysics.cpp,242,Descend by reducing collective below weight. Rotors do not reverse into the ground.
-Source/open_universe/Logic/OUPhysics.cpp,248,Keep enough collective to cancel weight while translating.
-Source/open_universe/Logic/OUPhysics.cpp,327,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,248,Cancel weight and damp vertical speed so hands-off flight holds altitude.
+Source/open_universe/Logic/OUPhysics.cpp,328,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."

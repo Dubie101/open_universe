@@ -245,9 +245,10 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     }
     else if (Command.bAltitudeHold && Command.bPropellantAvailable && MaxThrustN > 0.f)
     {
-        // Keep enough collective to cancel weight while translating.
-        const float HoverN = WeightN * CraftHoverThrustToWeight;
-        Thrust.Z += std::min(MaxThrustN, std::max(WeightN, HoverN * 0.90f));
+        // Cancel weight and damp vertical speed so hands-off flight holds altitude.
+        constexpr float VerticalDampPerSecond = 3.0f;
+        const float DampN = Craft.Body.MassKg * VerticalDampPerSecond * Craft.Body.VelocityMps.Z;
+        Thrust.Z += std::min(MaxThrustN, std::max(0.f, WeightN - DampN));
         const float RemainSq = MaxThrustN * MaxThrustN - Thrust.Z * Thrust.Z;
         HorizBudgetN = RemainSq > 0.f ? std::sqrt(RemainSq) : 0.f;
     }
