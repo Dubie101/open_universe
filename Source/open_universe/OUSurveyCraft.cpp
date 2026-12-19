@@ -169,6 +169,12 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
             {
                 VelocityMps -= Hit.Normal * IntoSurface;
             }
+            if (Hit.Normal.Z > 0.40f)
+            {
+                OUPhysics::Vec3 Vel{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
+                OUPhysics::ApplyKineticFriction(Vel, DeltaSeconds, OUPhysics::CompactedSoilKineticFriction);
+                VelocityMps = FVector(Vel.X, Vel.Y, Vel.Z);
+            }
         }
         SpeedMetersPerSecond = VelocityMps.Size();
         Movement->Velocity = VelocityMps * 100.f;

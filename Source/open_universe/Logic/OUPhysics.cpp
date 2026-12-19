@@ -181,6 +181,24 @@ bool ResolveHorizontalContact(RigidBody& Body, float SurfaceZMeters, const Conta
     return true;
 }
 
+void ApplyKineticFriction(Vec3& VelocityMps, float DeltaSeconds, float KineticFriction)
+{
+    if (DeltaSeconds <= 0.f)
+    {
+        return;
+    }
+    const float Horiz = std::sqrt(VelocityMps.X * VelocityMps.X + VelocityMps.Y * VelocityMps.Y);
+    if (Horiz <= 1.0e-5f)
+    {
+        return;
+    }
+    const float MaxDeltaV = std::max(0.f, KineticFriction) * StandardGravityMetersPerSecond2 * DeltaSeconds;
+    const float NewHoriz = std::max(0.f, Horiz - MaxDeltaV);
+    const float ScaleH = NewHoriz / Horiz;
+    VelocityMps.X *= ScaleH;
+    VelocityMps.Y *= ScaleH;
+}
+
 CraftBody MakeDefaultCraft()
 {
     CraftBody Craft;
@@ -246,9 +264,11 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     else if (Command.bAltitudeHold && Command.bPropellantAvailable && MaxThrustN > 0.f)
     {
         // Cancel weight and damp vertical speed so hands-off flight holds altitude.
+        // Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
         constexpr float VerticalDampPerSecond = 3.0f;
         const float DampN = Craft.Body.MassKg * VerticalDampPerSecond * Craft.Body.VelocityMps.Z;
-        Thrust.Z += std::min(MaxThrustN, std::max(0.f, WeightN - DampN));
+        const float HoverCapN = std::min(MaxThrustN, WeightN * CraftHoverThrustToWeight);
+        Thrust.Z += std::min(HoverCapN, std::max(0.f, WeightN - DampN));
         const float RemainSq = MaxThrustN * MaxThrustN - Thrust.Z * Thrust.Z;
         HorizBudgetN = RemainSq > 0.f ? std::sqrt(RemainSq) : 0.f;
     }
@@ -311,7 +331,8 @@ std::string FormatStatusText()
            << "  e=" << FormatFixed(ProbeRestitution, 2) << "\n"
            << "Craft: " << FormatFixed(CraftMassKg, 1) << " kg  T/W "
            << FormatFixed(CraftMaxThrustToWeight, 2)
-           << "  hover T/W " << FormatFixed(CraftHoverThrustToWeight, 2) << "\n"
+           << "  hover command T/W 1.00  hover reserve T/W "
+           << FormatFixed(CraftHoverThrustToWeight, 2) << "\n"
            << "Contact: compacted-soil mu_s=" << FormatFixed(CompactedSoilStaticFriction, 2)
            << "  mu_k=" << FormatFixed(CompactedSoilKineticFriction, 2) << "\n"
            << ClaimLimit();

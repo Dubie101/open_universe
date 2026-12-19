@@ -123,6 +123,8 @@ void StepRigidBody(RigidBody& Body, float DeltaSeconds, const Vec3& ExtraForceN,
 
 // Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
 bool ResolveHorizontalContact(RigidBody& Body, float SurfaceZMeters, const ContactMaterial& Material);
+// Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
+void ApplyKineticFriction(Vec3& VelocityMps, float DeltaSeconds, float KineticFriction);
 
 CraftBody MakeDefaultCraft();
 RigidBody MakeDefaultProbe(float HeightMeters);

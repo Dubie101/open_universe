@@ -1413,6 +1413,15 @@ void TestSiPhysics()
     Expect(Descend.Body.VelocityMps.Z > -8.f, "descend is collective reduction, not inverted 3 g thrust");
     Expect(Descend.LastThrustNewtons < OUPhysics::CraftMassKg * 2.f, "full descend collective is near zero");
 
+    OUPhysics::Vec3 Slide{4.f, 0.f, 0.f};
+    OUPhysics::ApplyKineticFriction(Slide, 0.20f, OUPhysics::CompactedSoilKineticFriction);
+    Expect(Slide.X < 4.f, "kinetic friction slows ground slide");
+    Expect(Slide.X > 2.5f, "0.20 s of soil friction does not instantly stop 4 m/s");
+    Expect(OUPhysics::FormatStatusText().find("hover command T/W 1.00") != std::string::npos,
+           "status reports commanded hover T/W");
+    Expect(OUPhysics::FormatStatusText().find("hover reserve T/W") != std::string::npos,
+           "status reports hover reserve T/W");
+
     Expect(OUPhysics::FormatHudLine(Sea, 0.f, false).find("PHYS") != std::string::npos, "physics HUD names PHYS");
     Expect(OUPhysics::FormatStatusText().find("SI PHYSICS KERNEL") != std::string::npos, "status names SI kernel");
     Expect(OUPhysics::ClaimLimit().find("not a physical experiment") != std::string::npos, "physics claim stays bounded");
