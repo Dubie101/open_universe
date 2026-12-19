@@ -233,19 +233,31 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     const Vec3 Right{-std::sin(Yaw), std::cos(Yaw), 0.f};
 
     Vec3 Thrust{};
-    Thrust = Add(Thrust, Scale(Forward, Clamp(Command.Forward, -1.f, 1.f) * MaxThrustN));
-    Thrust = Add(Thrust, Scale(Right, Clamp(Command.Right, -1.f, 1.f) * MaxThrustN * 0.70f));
-
     const float Vertical = Clamp(Command.Vertical, -1.f, 1.f);
+    float HorizBudgetN = MaxThrustN;
     if (std::fabs(Vertical) > 0.05f)
     {
         Thrust.Z += Vertical * MaxThrustN;
+        HorizBudgetN = 0.f;
     }
     else if (Command.bAltitudeHold && Command.bPropellantAvailable && MaxThrustN > 0.f)
     {
+        // Keep enough collective to cancel weight while translating.
         const float HoverN = WeightN * CraftHoverThrustToWeight;
         Thrust.Z += std::min(MaxThrustN, std::max(WeightN, HoverN * 0.90f));
+        const float RemainSq = MaxThrustN * MaxThrustN - Thrust.Z * Thrust.Z;
+        HorizBudgetN = RemainSq > 0.f ? std::sqrt(RemainSq) : 0.f;
     }
+
+    Vec3 Horizontal = Add(
+        Scale(Forward, Clamp(Command.Forward, -1.f, 1.f) * HorizBudgetN),
+        Scale(Right, Clamp(Command.Right, -1.f, 1.f) * HorizBudgetN * 0.70f));
+    const float HorizMag = Length(Horizontal);
+    if (HorizMag > HorizBudgetN && HorizMag > 1.0e-4f)
+    {
+        Horizontal = Scale(Horizontal, HorizBudgetN / HorizMag);
+    }
+    Thrust = Add(Thrust, Horizontal);
 
     const float ThrustMag = Length(Thrust);
     if (ThrustMag > MaxThrustN && ThrustMag > 1.0e-4f)

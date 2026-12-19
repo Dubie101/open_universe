@@ -1358,6 +1358,18 @@ void TestSiPhysics()
     Expect(std::fabs(Craft.Body.PositionM.Z - StartZ) < 1.5f, "altitude-hold hover stays near start height");
     Expect(Craft.LastThrustNewtons > OUPhysics::CraftMassKg * 9.f, "hover thrust is on the order of weight");
 
+    OUPhysics::CraftBody Translate = OUPhysics::MakeDefaultCraft();
+    Translate.Body.PositionM.Z = 20.f;
+    OUPhysics::CraftCommand Cruise = Hover;
+    Cruise.Forward = 1.f;
+    const float TranslateStartZ = Translate.Body.PositionM.Z;
+    for (int I = 0; I < 60; ++I)
+    {
+        OUPhysics::StepCraft(Translate, Cruise, Translate.Body.PositionM.Z, Dt);
+    }
+    Expect(Translate.Body.PositionM.X > 1.f, "forward thrust translates the craft");
+    Expect(std::fabs(Translate.Body.PositionM.Z - TranslateStartZ) < 2.0f, "hover collective holds altitude while translating");
+
     OUPhysics::CraftBody Fall = OUPhysics::MakeDefaultCraft();
     Fall.Body.PositionM.Z = 30.f;
     OUPhysics::CraftCommand Dead;

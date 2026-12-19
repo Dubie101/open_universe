@@ -272,7 +272,8 @@ Source/open_universe/Logic/OUPartRegistry.h,95,Restore a previously persisted co
 Source/open_universe/Logic/OUPartRegistry.h,97,Record a socket mount against an established facility id. Part must be Established.
 Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
 Source/open_universe/Logic/OUPhysics.cpp,47,namespace
-Source/open_universe/Logic/OUPhysics.cpp,312,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,245,Keep enough collective to cancel weight while translating.
+Source/open_universe/Logic/OUPhysics.cpp,324,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."
@@ -438,7 +439,7 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,255,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,262,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace

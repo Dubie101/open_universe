@@ -128,6 +128,13 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
 
     if (bPiloted && Movement && DeltaSeconds > KINDA_SMALL_NUMBER)
     {
+        if (AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr)
+        {
+            FOUFlightSnapshot Flight;
+            Mode->GetFlightSnapshot(Flight);
+            bPropellantAvailable = Flight.Propellant > 0.f;
+        }
+
         OUPhysics::CraftBody Craft = OUPhysics::MakeDefaultCraft();
         const FVector LocationM = GetActorLocation() * 0.01f;
         Craft.Body.PositionM = OUPhysics::Vec3{LocationM.X, LocationM.Y, LocationM.Z};
