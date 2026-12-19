@@ -91,7 +91,8 @@ Heightfield MakeHeightfield(
 
 bool SampleHeightMeters(const Heightfield& Field, float XMeters, float YMeters, float& OutHeightMeters, float& OutSlopeDegrees);
 // SoftGroundSettleMeters lowers simulated contact Z for labeled soft/basin ground (sampling label).
-// SoilFeSettleMeters is the 1-D FE column settlement under the probe load.
+// SoilFeSettleMeters is the 3-D continuum FE settlement under the probe load,
+// with the 1-D column as the inspectable fallback.
 ContactPrediction PredictContact(
     const Heightfield& Field,
     float XMeters,

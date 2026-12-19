@@ -166,26 +166,27 @@ Source/open_universe/Logic/OUHealth.h,6,rules are exercised by tools/test_survey
 Source/open_universe/Logic/OUHealth.h,8,Chemical exposure and passive environmental ticks are readiness drains for the
 Source/open_universe/Logic/OUHealth.h,9,survey loop (contaminant-candidate zones + ongoing field load). They are not
 Source/open_universe/Logic/OUHealth.h,10,"chemistry, toxicology, or weather science."
-Source/open_universe/Logic/OUHealth.h,28,Passive ticks report at most once per this many seconds (damage still accrues continuously).
-Source/open_universe/Logic/OUHealth.h,48,Underfoot / ambient environment for ongoing (passive) readiness drains.
-Source/open_universe/Logic/OUHealth.h,81,Deterministic chemical-hazard tiles for the procedural/scripted 3×3 survey field.
-Source/open_universe/Logic/OUHealth.h,82,"Basin (0,1) and low-relief (0,2) are labeled contaminant-candidate zones."
-Source/open_universe/Logic/OUHealth.h,83,Simulation readiness labels only — not chemistry and not toxicology.
-Source/open_universe/Logic/OUHealth.h,86,Classify the ambient environment from survey context.
-Source/open_universe/Logic/OUHealth.h,87,Chemical zones outrank fatigue; Established facility and Clear stop passive drains.
-Source/open_universe/Logic/OUHealth.h,90,Applies damage. Clamps to zero and marks Downed when depleted.
-Source/open_universe/Logic/OUHealth.h,91,Returns false if Amount <= 0 or already Downed (no double-down).
-Source/open_universe/Logic/OUHealth.h,94,Acute chemical hit when first entering a contaminant-candidate tile (once per visit).
-Source/open_universe/Logic/OUHealth.h,97,Ongoing environmental drain. Accumulates fractional damage over DeltaSeconds.
-Source/open_universe/Logic/OUHealth.h,98,Returns true when at least 1 readiness point was applied this call (and sets OutMessage
-Source/open_universe/Logic/OUHealth.h,99,when the report interval elapsed or the explorer was downed).
-Source/open_universe/Logic/OUHealth.h,102,Applies a field-kit heal. Refuses when Downed (must rescue/respawn first) or full.
-Source/open_universe/Logic/OUHealth.h,105,"Convenience: FieldKitHeal, plus FacilityRestBonus when bAtEstablishedFacility."
-Source/open_universe/Logic/OUHealth.h,108,Rescue after Downed: restores RespawnHpFraction of MaxHp and clears Downed.
-Source/open_universe/Logic/OUHealth.h,109,Returns false if not currently Downed.
-Source/open_universe/Logic/OUHealth.h,112,Compact single-line for HUD / console.
-Source/open_universe/Logic/OUHealth.h,115,Multi-line vitals panel for SESSION / ou.ShowVitals.
-Source/open_universe/Logic/OUHealth.h,120,namespace OUHealth
+Source/open_universe/Logic/OUHealth.h,18,Survey-field fall readiness for a labeled 20 m drop. GameMode scales this from fall kinetic energy.
+Source/open_universe/Logic/OUHealth.h,29,Passive ticks report at most once per this many seconds (damage still accrues continuously).
+Source/open_universe/Logic/OUHealth.h,49,Underfoot / ambient environment for ongoing (passive) readiness drains.
+Source/open_universe/Logic/OUHealth.h,82,Deterministic chemical-hazard tiles for the procedural/scripted 3×3 survey field.
+Source/open_universe/Logic/OUHealth.h,83,"Basin (0,1) and low-relief (0,2) are labeled contaminant-candidate zones."
+Source/open_universe/Logic/OUHealth.h,84,Simulation readiness labels only — not chemistry and not toxicology.
+Source/open_universe/Logic/OUHealth.h,87,Classify the ambient environment from survey context.
+Source/open_universe/Logic/OUHealth.h,88,Chemical zones outrank fatigue; Established facility and Clear stop passive drains.
+Source/open_universe/Logic/OUHealth.h,91,Applies damage. Clamps to zero and marks Downed when depleted.
+Source/open_universe/Logic/OUHealth.h,92,Returns false if Amount <= 0 or already Downed (no double-down).
+Source/open_universe/Logic/OUHealth.h,95,Acute chemical hit when first entering a contaminant-candidate tile (once per visit).
+Source/open_universe/Logic/OUHealth.h,98,Ongoing environmental drain. Accumulates fractional damage over DeltaSeconds.
+Source/open_universe/Logic/OUHealth.h,99,Returns true when at least 1 readiness point was applied this call (and sets OutMessage
+Source/open_universe/Logic/OUHealth.h,100,when the report interval elapsed or the explorer was downed).
+Source/open_universe/Logic/OUHealth.h,103,Applies a field-kit heal. Refuses when Downed (must rescue/respawn first) or full.
+Source/open_universe/Logic/OUHealth.h,106,"Convenience: FieldKitHeal, plus FacilityRestBonus when bAtEstablishedFacility."
+Source/open_universe/Logic/OUHealth.h,109,Rescue after Downed: restores RespawnHpFraction of MaxHp and clears Downed.
+Source/open_universe/Logic/OUHealth.h,110,Returns false if not currently Downed.
+Source/open_universe/Logic/OUHealth.h,113,Compact single-line for HUD / console.
+Source/open_universe/Logic/OUHealth.h,116,Multi-line vitals panel for SESSION / ou.ShowVitals.
+Source/open_universe/Logic/OUHealth.h,121,namespace OUHealth
 Source/open_universe/Logic/OUInteract.cpp,72,namespace
 Source/open_universe/Logic/OUInteract.cpp,236,namespace OUInteract
 Source/open_universe/Logic/OUInteract.h,3,Portable interaction prompts and feedback for the field-survey core loop.
@@ -273,51 +274,65 @@ Source/open_universe/Logic/OUPartRegistry.h,93,Authorized Prototype -> Establish
 Source/open_universe/Logic/OUPartRegistry.h,95,Restore a previously persisted committed part into this registry (idempotent by PartId).
 Source/open_universe/Logic/OUPartRegistry.h,97,Record a socket mount against an established facility id. Part must be Established.
 Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
-Source/open_universe/Logic/OUPhysics.cpp,47,"ICAO ISA layers through 86 km: base altitude, base temperature, lapse (K/m, positive = cooling)."
-Source/open_universe/Logic/OUPhysics.cpp,118,namespace
-Source/open_universe/Logic/OUPhysics.cpp,161,Above 86 km the ICAO ISA ends. A labeled exponential uses the 86 km state
-Source/open_universe/Logic/OUPhysics.cpp,162,and a 6.0 km scale height. Not a certified US76 product.
-Source/open_universe/Logic/OUPhysics.cpp,221,Bound and within 5% of circular speed counts as a closed orbit. Survey VTOL speeds do not qualify.
-Source/open_universe/Logic/OUPhysics.cpp,232,Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
-Source/open_universe/Logic/OUPhysics.cpp,374,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
-Source/open_universe/Logic/OUPhysics.cpp,375,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
-Source/open_universe/Logic/OUPhysics.cpp,504,Impulse contact on the FE-settled plane. Do not also inject a Winkler
-Source/open_universe/Logic/OUPhysics.cpp,505,spring Δv from rigid-plane penetration; that double-counts the bounce.
-Source/open_universe/Logic/OUPhysics.cpp,585,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
-Source/open_universe/Logic/OUPhysics.cpp,586,not steal collective from altitude-hold.
-Source/open_universe/Logic/OUPhysics.cpp,600,Descend by reducing collective below weight. Rotors do not reverse into the ground.
-Source/open_universe/Logic/OUPhysics.cpp,606,Cancel weight and damp vertical speed so hands-off flight holds altitude.
-Source/open_universe/Logic/OUPhysics.cpp,607,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
-Source/open_universe/Logic/OUPhysics.cpp,633,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
-Source/open_universe/Logic/OUPhysics.cpp,748,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,51,"ICAO ISA layers through 86 km: base altitude, base temperature, lapse (K/m, positive = cooling)."
+Source/open_universe/Logic/OUPhysics.cpp,122,namespace
+Source/open_universe/Logic/OUPhysics.cpp,165,Above 86 km the ICAO ISA ends. A labeled exponential uses the 86 km state
+Source/open_universe/Logic/OUPhysics.cpp,166,and a 6.0 km scale height. Not a certified US76 product.
+Source/open_universe/Logic/OUPhysics.cpp,225,Bound and within 5% of circular speed counts as a closed orbit. Survey VTOL speeds do not qualify.
+Source/open_universe/Logic/OUPhysics.cpp,236,Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
+Source/open_universe/Logic/OUPhysics.cpp,378,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
+Source/open_universe/Logic/OUPhysics.cpp,379,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
+Source/open_universe/Logic/OUPhysics.cpp,660,namespace
+Source/open_universe/Logic/OUPhysics.cpp,715,Depth-stiffened E uses the same surface-origin z as the 1-D column.
+Source/open_universe/Logic/OUPhysics.cpp,769,"Drop assembled entries that touch a fixed DOF, then put 1 on the diagonal."
+Source/open_universe/Logic/OUPhysics.cpp,994,Impulse contact on the FE-settled plane. Do not also inject a Winkler
+Source/open_universe/Logic/OUPhysics.cpp,995,spring Δv from rigid-plane penetration; that double-counts the bounce.
+Source/open_universe/Logic/OUPhysics.cpp,1075,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
+Source/open_universe/Logic/OUPhysics.cpp,1076,not steal collective from altitude-hold.
+Source/open_universe/Logic/OUPhysics.cpp,1090,Descend by reducing collective below weight. Rotors do not reverse into the ground.
+Source/open_universe/Logic/OUPhysics.cpp,1096,Cancel weight and damp vertical speed so hands-off flight holds altitude.
+Source/open_universe/Logic/OUPhysics.cpp,1097,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
+Source/open_universe/Logic/OUPhysics.cpp,1123,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
+Source/open_universe/Logic/OUPhysics.cpp,1276,20 m survey-field drop maps to the existing 35 readiness cost. Hop-scale KE stays below 1.
+Source/open_universe/Logic/OUPhysics.cpp,1417,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
-Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, 1-D finite-element soil contact, inverse-square local"
-Source/open_universe/Logic/OUPhysics.h,6,"gravity, orbital diagnostics, reentry heating, and rigid-body inertia all"
-Source/open_universe/Logic/OUPhysics.h,7,use inspectable SI values. Unreal-free so tools/test_survey_session.cpp
-Source/open_universe/Logic/OUPhysics.h,8,exercises the same math. This is a labeled simulation of standard physical
-Source/open_universe/Logic/OUPhysics.h,9,"models — not a laboratory measurement, not a certified ISA product, and not"
-Source/open_universe/Logic/OUPhysics.h,10,a physical experiment.
-Source/open_universe/Logic/OUPhysics.h,17,"Standard gravity (3rd CGPM, 1901). Unreal Z uses centimetres, so g = 980.665 cm/s^2."
-Source/open_universe/Logic/OUPhysics.h,21,WGS84 / IERS Earth constants used for inverse-square gravity and orbital diagnostics.
-Source/open_universe/Logic/OUPhysics.h,29,ICAO / ISO 2533 International Standard Atmosphere.
-Source/open_universe/Logic/OUPhysics.h,40,Adult field explorer with kit. Preferred walk ~1.40 m/s; recreational jog ~3.20 m/s.
-Source/open_universe/Logic/OUPhysics.h,47,Recreational vertical hop; takeoff speed is sqrt(2 g h).
-Source/open_universe/Logic/OUPhysics.h,49,Little mid-air steering once the feet leave the ground.
-Source/open_universe/Logic/OUPhysics.h,52,Instrumented aluminium survey sphere dropped onto the twin mesh.
-Source/open_universe/Logic/OUPhysics.h,61,Small survey VTOL. Collision sphere matches the in-world craft pawn.
-Source/open_universe/Logic/OUPhysics.h,71,1-D finite-element soil column. Mechanical values are inspectable fixtures
-Source/open_universe/Logic/OUPhysics.h,72,"drawn from published compacted-fill / soft-clay ranges, not laboratory cores."
-Source/open_universe/Logic/OUPhysics.h,193,Accepted for API completeness; survey VTOL translation ignores camera pitch.
-Source/open_universe/Logic/OUPhysics.h,240,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
-Source/open_universe/Logic/OUPhysics.h,241,"Gravity is inverse-square local g at the body altitude, plus a Bouguer plate from terrain height."
-Source/open_universe/Logic/OUPhysics.h,245,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
-Source/open_universe/Logic/OUPhysics.h,247,"FE soil contact: spring from the 1-D column, Coulomb friction, soil restitution."
-Source/open_universe/Logic/OUPhysics.h,249,Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
-Source/open_universe/Logic/OUPhysics.h,255,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, local gravity, optional hover."
-Source/open_universe/Logic/OUPhysics.h,257,Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
-Source/open_universe/Logic/OUPhysics.h,259,"LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0."
-Source/open_universe/Logic/OUPhysics.h,266,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, 1-D and 3-D finite-element soil contact, inverse-square"
+Source/open_universe/Logic/OUPhysics.h,6,"local gravity, orbital and third-body diagnostics, Sutton-Graves reentry"
+Source/open_universe/Logic/OUPhysics.h,7,"trajectories, rigid-body inertia, fall kinetic energy, and a 60 Hz pawn"
+Source/open_universe/Logic/OUPhysics.h,8,integrator all use inspectable SI values. Unreal-free so
+Source/open_universe/Logic/OUPhysics.h,9,tools/test_survey_session.cpp exercises the same math. This is a labeled
+Source/open_universe/Logic/OUPhysics.h,10,"simulation of standard physical models — not a laboratory measurement, not"
+Source/open_universe/Logic/OUPhysics.h,11,"a certified ISA product, not laboratory soil cores, and not a physical"
+Source/open_universe/Logic/OUPhysics.h,12,experiment.
+Source/open_universe/Logic/OUPhysics.h,19,"Standard gravity (3rd CGPM, 1901). Unreal Z uses centimetres, so g = 980.665 cm/s^2."
+Source/open_universe/Logic/OUPhysics.h,23,WGS84 / IERS Earth constants used for inverse-square gravity and orbital diagnostics.
+Source/open_universe/Logic/OUPhysics.h,31,ICAO / ISO 2533 International Standard Atmosphere.
+Source/open_universe/Logic/OUPhysics.h,42,Adult field explorer with kit. Preferred walk ~1.40 m/s; recreational jog ~3.20 m/s.
+Source/open_universe/Logic/OUPhysics.h,49,Recreational vertical hop; takeoff speed is sqrt(2 g h).
+Source/open_universe/Logic/OUPhysics.h,51,Little mid-air steering once the feet leave the ground.
+Source/open_universe/Logic/OUPhysics.h,53,Survey-field fall hazard: the explorer is rescued after dropping 20 m below the pad.
+Source/open_universe/Logic/OUPhysics.h,56,Instrumented aluminium survey sphere dropped onto the twin mesh.
+Source/open_universe/Logic/OUPhysics.h,65,Small survey VTOL. Collision sphere matches the in-world craft pawn.
+Source/open_universe/Logic/OUPhysics.h,75,1-D finite-element soil column. Mechanical values are inspectable fixtures
+Source/open_universe/Logic/OUPhysics.h,76,"drawn from published compacted-fill / soft-clay ranges, not laboratory cores."
+Source/open_universe/Logic/OUPhysics.h,87,"3-D continuum hex8 patch. Inspectable fixture mesh, not a laboratory core."
+Source/open_universe/Logic/OUPhysics.h,95,"Labeled third-body constants. Mean distances, not an ephemeris."
+Source/open_universe/Logic/OUPhysics.h,101,Craft SI integration lock. CharacterMovement and Chaos stay on the engine tick.
+Source/open_universe/Logic/OUPhysics.h,105,Ballistic reentry diagnostic cadence. Not a flown survey-VTOL trajectory.
+Source/open_universe/Logic/OUPhysics.h,275,Accepted for API completeness; survey VTOL translation ignores camera pitch.
+Source/open_universe/Logic/OUPhysics.h,310,Ballistic probe entry through ISA + quadratic drag. Diagnostic only; the 18 kg VTOL cannot fly this path.
+Source/open_universe/Logic/OUPhysics.h,336,"Prefer the 3-D continuum settlement. If the CG solve does not converge, use the 1-D column."
+Source/open_universe/Logic/OUPhysics.h,345,Consume frame time into 60 Hz pawn substeps. Leftover time stays in the accumulator.
+Source/open_universe/Logic/OUPhysics.h,348,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
+Source/open_universe/Logic/OUPhysics.h,349,"Gravity is inverse-square local g at the body altitude, plus a Bouguer plate from terrain height."
+Source/open_universe/Logic/OUPhysics.h,353,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
+Source/open_universe/Logic/OUPhysics.h,355,"FE soil contact: 3-D continuum settle with 1-D column fallback, Coulomb friction, soil restitution."
+Source/open_universe/Logic/OUPhysics.h,357,Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
+Source/open_universe/Logic/OUPhysics.h,363,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, local gravity, optional hover."
+Source/open_universe/Logic/OUPhysics.h,365,Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
+Source/open_universe/Logic/OUPhysics.h,367,"LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0."
+Source/open_universe/Logic/OUPhysics.h,374,namespace OUPhysics
 Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
 Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
 Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
@@ -454,8 +469,9 @@ Source/open_universe/Logic/OUWorldTwin.h,24,"Standard gravity used by the twin a
 Source/open_universe/Logic/OUWorldTwin.h,45,Display lift applied to the visible mesh so the lowest sample sits near ground.
 Source/open_universe/Logic/OUWorldTwin.h,46,Spoken/observed heights remain in sample meters; twin contact predictions use lifted Z for physics alignment.
 Source/open_universe/Logic/OUWorldTwin.h,93,SoftGroundSettleMeters lowers simulated contact Z for labeled soft/basin ground (sampling label).
-Source/open_universe/Logic/OUWorldTwin.h,94,SoilFeSettleMeters is the 1-D FE column settlement under the probe load.
-Source/open_universe/Logic/OUWorldTwin.h,105,namespace OUWorldTwin
+Source/open_universe/Logic/OUWorldTwin.h,94,"SoilFeSettleMeters is the 3-D continuum FE settlement under the probe load,"
+Source/open_universe/Logic/OUWorldTwin.h,95,with the 1-D column as the inspectable fallback.
+Source/open_universe/Logic/OUWorldTwin.h,106,namespace OUWorldTwin
 Source/open_universe/OUAvatarAssistant.cpp,53,namespace
 Source/open_universe/OUBuilderPawn.h,11,AI-controlled interactive builder character. Driven by AOUSurveyGameMode + portable OUBuilderAgent — no player possession. Assembles PartBuilder drafts and queues authorize-gated commits; does not auto-authorize.
 Source/open_universe/OUPhysicsProbe.cpp,24,Quadratic drag is applied in Tick; Chaos linear damping stays near zero.
@@ -469,10 +485,10 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,270,OUFlight::TickFlight still treats this as a stick command and applies its own
-Source/open_universe/OUSurveyCraft.cpp,271,"boost and density burn labels. Full descend is collective 0, so it must not"
-Source/open_universe/OUSurveyCraft.cpp,272,report a full-thrust command.
-Source/open_universe/OUSurveyCraft.cpp,284,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,284,OUFlight::TickFlight still treats this as a stick command and applies its own
+Source/open_universe/OUSurveyCraft.cpp,285,"boost and density burn labels. Full descend is collective 0, so it must not"
+Source/open_universe/OUSurveyCraft.cpp,286,report a full-thrust command.
+Source/open_universe/OUSurveyCraft.cpp,298,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace
@@ -486,10 +502,10 @@ Source/open_universe/OUSurveyGameMode.cpp,234,STEP 3/4: stream one interest-band
 Source/open_universe/OUSurveyGameMode.cpp,244,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
 Source/open_universe/OUSurveyGameMode.cpp,598,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
 Source/open_universe/OUSurveyGameMode.cpp,599,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
-Source/open_universe/OUSurveyGameMode.cpp,872,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,973,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1305,"If the agent assembled while blocked on another proposal, retry once the path is clear."
-Source/open_universe/OUSurveyGameMode.cpp,2042,"On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft."
+Source/open_universe/OUSurveyGameMode.cpp,882,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,983,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1315,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,2052,"On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft."
 Source/open_universe/OUSurveyGameMode.h,43,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,47,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,51,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.

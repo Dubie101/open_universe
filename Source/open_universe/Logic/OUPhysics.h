@@ -2,12 +2,14 @@
 
 // Portable SI physics kernel for the survey field.
 // Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,
-// craft hover/thrust, 1-D finite-element soil contact, inverse-square local
-// gravity, orbital diagnostics, reentry heating, and rigid-body inertia all
-// use inspectable SI values. Unreal-free so tools/test_survey_session.cpp
-// exercises the same math. This is a labeled simulation of standard physical
-// models — not a laboratory measurement, not a certified ISA product, and not
-// a physical experiment.
+// craft hover/thrust, 1-D and 3-D finite-element soil contact, inverse-square
+// local gravity, orbital and third-body diagnostics, Sutton-Graves reentry
+// trajectories, rigid-body inertia, fall kinetic energy, and a 60 Hz pawn
+// integrator all use inspectable SI values. Unreal-free so
+// tools/test_survey_session.cpp exercises the same math. This is a labeled
+// simulation of standard physical models — not a laboratory measurement, not
+// a certified ISA product, not laboratory soil cores, and not a physical
+// experiment.
 
 #include <string>
 
@@ -48,6 +50,8 @@ constexpr float WalkBrakeMps2 = 3.00f;
 constexpr float RecreationalJumpHeightM = 0.40f;
 // Little mid-air steering once the feet leave the ground.
 constexpr float WalkAirControl = 0.12f;
+// Survey-field fall hazard: the explorer is rescued after dropping 20 m below the pad.
+constexpr float SurveyFallHeightM = 20.f;
 
 // Instrumented aluminium survey sphere dropped onto the twin mesh.
 constexpr float ProbeMassKg = 2.50f;
@@ -79,6 +83,31 @@ constexpr float SoftSoilYoungsPa = 8.0e6f;
 constexpr float SoftSoilPoisson = 0.35f;
 constexpr float SoftSoilBulkDensityKgPerM3 = 1650.f;
 constexpr float SoilDepthStiffeningPerM = 0.35f;
+
+// 3-D continuum hex8 patch. Inspectable fixture mesh, not a laboratory core.
+constexpr int SoilMeshNx = 6;
+constexpr int SoilMeshNy = 6;
+constexpr int SoilMeshNz = 6;
+constexpr float SoilPatchWidthM = 1.20f;
+constexpr int SoilCgMaxIterations = 400;
+constexpr float SoilCgRelativeTolerance = 2.0e-4f;
+
+// Labeled third-body constants. Mean distances, not an ephemeris.
+constexpr float MoonGravitationalParameterM3PerS2 = 4.9048695e12f;
+constexpr float SunGravitationalParameterM3PerS2 = 1.32712440018e20f;
+constexpr float MeanEarthMoonDistanceM = 384400000.f;
+constexpr float MeanAstronomicalUnitM = 1.495978707e11f;
+
+// Craft SI integration lock. CharacterMovement and Chaos stay on the engine tick.
+constexpr float PawnFixedDtSeconds = 1.f / 60.f;
+constexpr int PawnMaxSubsteps = 8;
+
+// Ballistic reentry diagnostic cadence. Not a flown survey-VTOL trajectory.
+constexpr float ReentryDiagnosticDtSeconds = 0.05f;
+constexpr float ReentryDiagnosticMaxTimeS = 900.f;
+constexpr float DefaultReentryAltitudeM = 80000.f;
+constexpr float DefaultReentrySpeedMps = 7500.f;
+constexpr float DefaultReentryFlightPathDeg = -1.50f;
 
 struct Vec3
 {
@@ -149,6 +178,22 @@ struct SoilFeResult
     int ElementCount = SoilElementCount;
 };
 
+struct SoilFe3dResult
+{
+    float SettlementM = 0.f;
+    float ColumnSettlementM = 0.f;
+    float EquivalentStiffnessNPerM = 0.f;
+    float BearingPressurePa = 0.f;
+    float LoadN = 0.f;
+    float ContactAreaM2 = 0.f;
+    float ResidualRel = 0.f;
+    int ElementCount = 0;
+    int DofCount = 0;
+    int CgIterations = 0;
+    bool bConverged = false;
+    bool bUsedColumnFallback = false;
+};
+
 struct GravitySample
 {
     float AltitudeMeters = 0.f;
@@ -157,6 +202,17 @@ struct GravitySample
     float FreeAirMps2 = 0.f;
     float BouguerMps2 = 0.f;
     float LocalMps2 = StandardGravityMetersPerSecond2;
+};
+
+struct ThirdBodySample
+{
+    float AltitudeMeters = 0.f;
+    float MoonDistanceM = MeanEarthMoonDistanceM;
+    float SunDistanceM = MeanAstronomicalUnitM;
+    float MoonAccelMps2 = 0.f;
+    float SunAccelMps2 = 0.f;
+    float MoonTideMps2 = 0.f;
+    float SunTideMps2 = 0.f;
 };
 
 struct OrbitalState
@@ -179,6 +235,32 @@ struct ReentrySample
     float HeatFluxWPerM2 = 0.f;
     float NoseRadiusM = ProbeRadiusM;
     bool bInCorridor = false;
+};
+
+struct ReentryFlight
+{
+    float StartAltitudeM = DefaultReentryAltitudeM;
+    float StartSpeedMps = DefaultReentrySpeedMps;
+    float FlightPathDeg = DefaultReentryFlightPathDeg;
+    float TimeS = 0.f;
+    float EndAltitudeM = 0.f;
+    float EndSpeedMps = 0.f;
+    float DownrangeM = 0.f;
+    float PeakHeatFluxWPerM2 = 0.f;
+    float PeakHeatAltitudeM = 0.f;
+    float PeakDecelerationMps2 = 0.f;
+    float PeakMach = 0.f;
+    float HeatLoadJPerM2 = 0.f;
+    int StepCount = 0;
+    bool bReachedSurface = false;
+};
+
+struct FallHazardSample
+{
+    float DropHeightM = 0.f;
+    float ImpactSpeedMps = 0.f;
+    float KineticEnergyJ = 0.f;
+    float ReadinessDamage = 0.f;
 };
 
 struct CraftCommand
@@ -217,9 +299,24 @@ float LocalGravityMps2(float AltitudeMeters, float TerrainHeightM = 0.f);
 Vec3 GravityAcceleration();
 Vec3 LocalGravityAcceleration(float AltitudeMeters, float TerrainHeightM = 0.f);
 
+ThirdBodySample SampleThirdBodyGravity(
+    float AltitudeMeters,
+    float MoonDistanceM = MeanEarthMoonDistanceM,
+    float SunDistanceM = MeanAstronomicalUnitM);
+
 OrbitalState SampleOrbit(float AltitudeMeters, float SpeedMps);
 ReentrySample SampleReentry(float AltitudeMeters, float SpeedMps, float NoseRadiusM);
 float SuttonGravesHeatFluxWPerM2(float DensityKgPerM3, float SpeedMps, float NoseRadiusM);
+// Ballistic probe entry through ISA + quadratic drag. Diagnostic only; the 18 kg VTOL cannot fly this path.
+ReentryFlight FlyReentryDiagnostic(
+    float StartAltitudeM,
+    float StartSpeedMps,
+    float FlightPathDeg,
+    float NoseRadiusM,
+    float MassKg,
+    float DragCoefficient,
+    float AreaM2);
+ReentryFlight FlyDefaultProbeReentry();
 
 Vec3 QuadraticDragForce(const Vec3& VelocityMps, float DensityKgPerM3, float DragCoefficient, float AreaM2);
 float TerminalSpeedMps(float MassKg, float DensityKgPerM3, float DragCoefficient, float AreaM2);
@@ -235,7 +332,18 @@ SoilProfile SoftSoilProfile(float Moisture, float Compliance);
 SoilProfile SoilProfileFromLabels(float Moisture, float Compliance);
 float ConstrainedModulusPa(float YoungsModulusPa, float PoissonRatio);
 SoilFeResult SolveSoilColumn(const SoilProfile& Soil, float LoadN, float ContactAreaM2);
+SoilFe3dResult SolveSoilContinuum3d(const SoilProfile& Soil, float LoadN, float ContactAreaM2);
+// Prefer the 3-D continuum settlement. If the CG solve does not converge, use the 1-D column.
+SoilFe3dResult SolveSoilContact(const SoilProfile& Soil, float LoadN, float ContactAreaM2);
 ContactMaterial ContactFromSoil(const SoilProfile& Soil);
+
+float FallImpactSpeedMps(float DropHeightM);
+float FallKineticEnergyJ(float MassKg, float SpeedMps);
+FallHazardSample SampleFallHazard(float DropHeightM, float ImpactSpeedMps = -1.f);
+float FallReadinessDamage(float KineticEnergyJ);
+
+// Consume frame time into 60 Hz pawn substeps. Leftover time stays in the accumulator.
+int ConsumePawnFixedSteps(float& AccumulatorSeconds, float FrameDtSeconds, int MaxSubsteps = PawnMaxSubsteps);
 
 // Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
 // Gravity is inverse-square local g at the body altitude, plus a Bouguer plate from terrain height.
@@ -244,7 +352,7 @@ void StepAngular(RigidBody& Body, const Vec3& TorqueNm, float DeltaSeconds);
 
 // Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
 bool ResolveHorizontalContact(RigidBody& Body, float SurfaceZMeters, const ContactMaterial& Material);
-// FE soil contact: spring from the 1-D column, Coulomb friction, soil restitution.
+// FE soil contact: 3-D continuum settle with 1-D column fallback, Coulomb friction, soil restitution.
 bool ResolveSoilContact(RigidBody& Body, float SurfaceZMeters, const SoilProfile& Soil, float DeltaSeconds);
 // Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
 void ApplyKineticFriction(Vec3& VelocityMps, float DeltaSeconds, float KineticFriction);

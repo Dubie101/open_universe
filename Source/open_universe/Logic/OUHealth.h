@@ -15,6 +15,7 @@ namespace OUHealth
 {
 
 constexpr float DefaultMaxHp = 100.f;
+// Survey-field fall readiness for a labeled 20 m drop. GameMode scales this from fall kinetic energy.
 constexpr float FallDamage = 35.f;
 constexpr float AnomalyExposureDamage = 8.f;
 constexpr float ChemicalExposureDamage = 12.f;

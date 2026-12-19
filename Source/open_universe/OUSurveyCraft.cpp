@@ -151,42 +151,55 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
         Command.PitchDegrees = GetControlRotation().Pitch;
 
         const float AltitudeM = FMath::Max(0.f, (GetActorLocation().Z - PadLocationCm.Z) * 0.01f);
-        OUPhysics::StepCraft(Craft, Command, AltitudeM, DeltaSeconds);
-        LastThrustCommand = OUPhysics::CraftBurnFraction(Craft, Command);
-
-        const FVector TargetCm(
-            OUPhysics::MetersToCm(Craft.Body.PositionM.X),
-            OUPhysics::MetersToCm(Craft.Body.PositionM.Y),
-            OUPhysics::MetersToCm(Craft.Body.PositionM.Z));
-        const FVector DeltaCm = TargetCm - GetActorLocation();
-        FHitResult Hit;
-        Movement->SafeMoveUpdatedComponent(DeltaCm, GetActorRotation(), true, Hit);
-        VelocityMps = FVector(Craft.Body.VelocityMps.X, Craft.Body.VelocityMps.Y, Craft.Body.VelocityMps.Z);
-        if (Hit.bBlockingHit)
+        const int Substeps = OUPhysics::ConsumePawnFixedSteps(PhysicsAccumulatorS, DeltaSeconds);
+        float IntegratedSeconds = 0.f;
+        for (int Step = 0; Step < Substeps; ++Step)
         {
-            Movement->SlideAlongSurface(DeltaCm, 1.f - Hit.Time, Hit.Normal, Hit, true);
-            const float IntoSurface = FVector::DotProduct(VelocityMps, Hit.Normal);
-            if (IntoSurface < 0.f)
-            {
-                VelocityMps -= Hit.Normal * IntoSurface;
-            }
-            if (Hit.Normal.Z > 0.40f)
-            {
-                OUPhysics::Vec3 Vel{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
-                const OUPhysics::SoilProfile Soil = OUPhysics::CompactedSoilProfile();
-                OUPhysics::ApplyKineticFriction(Vel, DeltaSeconds, Soil.KineticFriction);
-                VelocityMps = FVector(Vel.X, Vel.Y, Vel.Z);
-            }
+            OUPhysics::StepCraft(Craft, Command, AltitudeM, OUPhysics::PawnFixedDtSeconds);
+            IntegratedSeconds += OUPhysics::PawnFixedDtSeconds;
         }
-        SpeedMetersPerSecond = VelocityMps.Size();
-        Movement->Velocity = VelocityMps * 100.f;
-        ThrustEffectiveness = Craft.LastDensityRatio;
+        if (Substeps > 0)
+        {
+            LastThrustCommand = OUPhysics::CraftBurnFraction(Craft, Command);
+        }
+
+        if (Substeps > 0)
+        {
+            const FVector TargetCm(
+                OUPhysics::MetersToCm(Craft.Body.PositionM.X),
+                OUPhysics::MetersToCm(Craft.Body.PositionM.Y),
+                OUPhysics::MetersToCm(Craft.Body.PositionM.Z));
+            const FVector DeltaCm = TargetCm - GetActorLocation();
+            FHitResult Hit;
+            Movement->SafeMoveUpdatedComponent(DeltaCm, GetActorRotation(), true, Hit);
+            VelocityMps = FVector(Craft.Body.VelocityMps.X, Craft.Body.VelocityMps.Y, Craft.Body.VelocityMps.Z);
+            if (Hit.bBlockingHit)
+            {
+                Movement->SlideAlongSurface(DeltaCm, 1.f - Hit.Time, Hit.Normal, Hit, true);
+                const float IntoSurface = FVector::DotProduct(VelocityMps, Hit.Normal);
+                if (IntoSurface < 0.f)
+                {
+                    VelocityMps -= Hit.Normal * IntoSurface;
+                }
+                if (Hit.Normal.Z > 0.40f)
+                {
+                    OUPhysics::Vec3 Vel{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
+                    const OUPhysics::SoilProfile Soil = OUPhysics::CompactedSoilProfile();
+                    OUPhysics::ApplyKineticFriction(Vel, IntegratedSeconds, Soil.KineticFriction);
+                    VelocityMps = FVector(Vel.X, Vel.Y, Vel.Z);
+                }
+            }
+            SpeedMetersPerSecond = VelocityMps.Size();
+            Movement->Velocity = VelocityMps * 100.f;
+            ThrustEffectiveness = Craft.LastDensityRatio;
+        }
     }
     else if (!bPiloted)
     {
         VelocityMps = FVector::ZeroVector;
         SpeedMetersPerSecond = 0.f;
         LastThrustCommand = 0.f;
+        PhysicsAccumulatorS = 0.f;
     }
 
     const FVector Location = GetActorLocation();
@@ -250,6 +263,7 @@ void AOUSurveyCraft::UnPossessed()
     VelocityMps = FVector::ZeroVector;
     SpeedMetersPerSecond = 0.f;
     LastThrustCommand = 0.f;
+    PhysicsAccumulatorS = 0.f;
     if (Movement)
     {
         Movement->StopMovementImmediately();
