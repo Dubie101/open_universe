@@ -1493,6 +1493,55 @@ void TestSiPhysics()
     Expect(SoilHit.VelocityMps.Z > 0.f, "soil restitution reverses downward speed");
     Expect(SoilHit.VelocityMps.Z < 3.f * OUPhysics::ProbeRestitution + 0.05f,
            "soil rebound follows restitution, not a spring impulse");
+
+    const OUPhysics::SoilFe3dResult Compacted3d = OUPhysics::SolveSoilContinuum3d(
+        OUPhysics::CompactedSoilProfile(), LoadN, Area);
+    const OUPhysics::SoilFe3dResult Soft3d = OUPhysics::SolveSoilContinuum3d(
+        OUPhysics::SoftSoilProfile(0.72f, 0.58f), LoadN, Area);
+    Expect(Compacted3d.bConverged, "3-D hex8 soil CG converges for compacted fill");
+    Expect(!Compacted3d.bUsedColumnFallback, "converged 3-D solve does not fall back to the 1-D column");
+    Expect(Compacted3d.DofCount == (OUPhysics::SoilMeshNx + 1) * (OUPhysics::SoilMeshNy + 1)
+            * (OUPhysics::SoilMeshNz + 1) * 3,
+           "3-D mesh DOF count matches the inspectable hex8 grid");
+    Expect(Compacted3d.SettlementM > 0.f, "3-D continuum settles under probe weight");
+    Expect(Compacted3d.SettlementM < 0.001f, "3-D compacted settle stays millimetre-scale, not 18 cm");
+    Expect(Soft3d.bConverged && Soft3d.SettlementM > Compacted3d.SettlementM,
+           "soft 3-D soil settles more than compacted fill");
+    Expect(OUPhysics::SolveSoilColumn(OUPhysics::CompactedSoilProfile(), LoadN, Area).SettlementM > 0.f,
+           "1-D column remains the inspectable fallback");
+    const OUPhysics::SoilFe3dResult ContactFe = OUPhysics::SolveSoilContact(
+        OUPhysics::CompactedSoilProfile(), LoadN, Area);
+    Expect(ContactFe.SettlementM > 0.f, "contact solve publishes a positive FE settlement");
+
+    const OUPhysics::ThirdBodySample Tide = OUPhysics::SampleThirdBodyGravity(0.f);
+    Expect(Tide.MoonTideMps2 > 9.0e-7f && Tide.MoonTideMps2 < 1.3e-6f,
+           "Moon tide at Earth surface is about 1.1e-6 m/s^2");
+    Expect(Tide.SunTideMps2 > 4.0e-7f && Tide.SunTideMps2 < 6.0e-7f,
+           "Sun tide at Earth surface is about 5e-7 m/s^2");
+    Expect(Tide.SunAccelMps2 > Tide.MoonAccelMps2, "solar pull exceeds lunar pull at Earth");
+
+    const OUPhysics::ReentryFlight Flown = OUPhysics::FlyDefaultProbeReentry();
+    Expect(Flown.bReachedSurface, "diagnostic probe reentry reaches the surface");
+    Expect(Flown.PeakHeatFluxWPerM2 > 1.0e5f, "flown reentry peak Sutton-Graves heat is hypersonic-class");
+    Expect(Flown.PeakMach > 5.f, "flown reentry is hypersonic");
+    Expect(Flown.PeakDecelerationMps2 > 20.f, "flown reentry produces a labeled aerodynamic deceleration");
+    Expect(Flown.TimeS > 10.f && Flown.TimeS < 900.f, "flown reentry duration stays inside the diagnostic window");
+
+    const OUPhysics::FallHazardSample Drop = OUPhysics::SampleFallHazard(OUPhysics::SurveyFallHeightM);
+    Expect(std::fabs(Drop.ReadinessDamage - OUHealth::FallDamage) < 0.05f,
+           "20 m survey fall maps to the labeled 35 readiness cost");
+    Expect(Drop.KineticEnergyJ > 10000.f, "80 kg explorer at 20 m carries tens of kilojoules");
+    const OUPhysics::FallHazardSample Hop = OUPhysics::SampleFallHazard(OUPhysics::RecreationalJumpHeightM);
+    Expect(Hop.ReadinessDamage < 2.f, "0.40 m hop kinetic energy is a small readiness cost");
+
+    float Acc = 0.f;
+    Expect(OUPhysics::ConsumePawnFixedSteps(Acc, 1.f / 30.f) == 2, "30 fps frame consumes two 60 Hz pawn steps");
+    Expect(OUPhysics::ConsumePawnFixedSteps(Acc, 1.f / 144.f) == 0, "144 fps frame can consume zero 60 Hz steps");
+    Expect(Acc > 0.f, "unused frame time stays in the 60 Hz accumulator");
+    Expect(OUPhysics::FormatStatusText().find("3-D continuum") != std::string::npos, "status names 3-D continuum soil");
+    Expect(OUPhysics::FormatStatusText().find("Flown probe reentry") != std::string::npos, "status names flown reentry");
+    Expect(OUPhysics::ClaimLimit().find("not laboratory soil cores") != std::string::npos,
+           "physics claim still rejects laboratory soil cores");
 }
 
 void TestWorldTwinContact()

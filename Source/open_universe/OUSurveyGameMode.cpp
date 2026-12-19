@@ -689,9 +689,19 @@ void AOUSurveyGameMode::HandleHazardOutcome(const FString& Kind, const std::stri
 void AOUSurveyGameMode::NotifyFallHazard(APawn* InExplorer)
 {
     std::string Message;
+    const float SurveyDropSpeed = OUPhysics::FallImpactSpeedMps(OUPhysics::SurveyFallHeightM);
+    float ImpactSpeedMps = SurveyDropSpeed;
+    if (InExplorer)
+    {
+        ImpactSpeedMps = FMath::Max(
+            SurveyDropSpeed,
+            FMath::Abs(OUPhysics::CmToMeters(InExplorer->GetVelocity().Z)));
+    }
+    const OUPhysics::FallHazardSample Fall = OUPhysics::SampleFallHazard(
+        OUPhysics::SurveyFallHeightM, ImpactSpeedMps);
     const bool bDamaged = OUHealth::ApplyDamage(
         ExplorerVitals,
-        OUHealth::FallDamage,
+        Fall.ReadinessDamage,
         OUHealth::HazardKind::Fall,
         Message);
     if (bDamaged)

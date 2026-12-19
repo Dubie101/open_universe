@@ -2,8 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <sstream>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace OUPhysics
 {
@@ -419,6 +423,492 @@ SoilFeResult SolveSoilColumn(const SoilProfile& Soil, float LoadN, float Contact
     return Out;
 }
 
+namespace
+{
+
+struct SparseCsr
+{
+    std::vector<int> RowPtr;
+    std::vector<int> Col;
+    std::vector<float> Val;
+};
+
+int SoilNodeId(int I, int J, int K)
+{
+    return I + (SoilMeshNx + 1) * (J + (SoilMeshNy + 1) * K);
+}
+
+void HexShape(float Xi, float Eta, float Zeta, float N[8], float Dxi[8], float Deta[8], float Dzeta[8])
+{
+    static const float Sxi[8] = {-1.f, 1.f, 1.f, -1.f, -1.f, 1.f, 1.f, -1.f};
+    static const float Seta[8] = {-1.f, -1.f, 1.f, 1.f, -1.f, -1.f, 1.f, 1.f};
+    static const float Sze[8] = {-1.f, -1.f, -1.f, -1.f, 1.f, 1.f, 1.f, 1.f};
+    for (int I = 0; I < 8; ++I)
+    {
+        const float A = 1.f + Sxi[I] * Xi;
+        const float B = 1.f + Seta[I] * Eta;
+        const float C = 1.f + Sze[I] * Zeta;
+        N[I] = 0.125f * A * B * C;
+        Dxi[I] = 0.125f * Sxi[I] * B * C;
+        Deta[I] = 0.125f * Seta[I] * A * C;
+        Dzeta[I] = 0.125f * Sze[I] * A * B;
+    }
+}
+
+bool Invert3(const float J[3][3], float Inv[3][3], float& Det)
+{
+    Det = J[0][0] * (J[1][1] * J[2][2] - J[1][2] * J[2][1])
+        - J[0][1] * (J[1][0] * J[2][2] - J[1][2] * J[2][0])
+        + J[0][2] * (J[1][0] * J[2][1] - J[1][1] * J[2][0]);
+    if (std::fabs(Det) < 1.0e-18f)
+    {
+        return false;
+    }
+    const float InvDet = 1.f / Det;
+    Inv[0][0] = (J[1][1] * J[2][2] - J[1][2] * J[2][1]) * InvDet;
+    Inv[0][1] = (J[0][2] * J[2][1] - J[0][1] * J[2][2]) * InvDet;
+    Inv[0][2] = (J[0][1] * J[1][2] - J[0][2] * J[1][1]) * InvDet;
+    Inv[1][0] = (J[1][2] * J[2][0] - J[1][0] * J[2][2]) * InvDet;
+    Inv[1][1] = (J[0][0] * J[2][2] - J[0][2] * J[2][0]) * InvDet;
+    Inv[1][2] = (J[0][2] * J[1][0] - J[0][0] * J[1][2]) * InvDet;
+    Inv[2][0] = (J[1][0] * J[2][1] - J[1][1] * J[2][0]) * InvDet;
+    Inv[2][1] = (J[0][1] * J[2][0] - J[0][0] * J[2][1]) * InvDet;
+    Inv[2][2] = (J[0][0] * J[1][1] - J[0][1] * J[1][0]) * InvDet;
+    return true;
+}
+
+void FillIsotropicD(float YoungsPa, float Poisson, float D[6][6])
+{
+    const float Nu = Clamp(Poisson, 0.f, 0.49f);
+    const float E = std::max(1.0e3f, YoungsPa);
+    const float Lam = E * Nu / ((1.f + Nu) * (1.f - 2.f * Nu));
+    const float Mu = E / (2.f * (1.f + Nu));
+    for (int I = 0; I < 6; ++I)
+    {
+        for (int J = 0; J < 6; ++J)
+        {
+            D[I][J] = 0.f;
+        }
+    }
+    D[0][0] = D[1][1] = D[2][2] = Lam + 2.f * Mu;
+    D[0][1] = D[0][2] = D[1][0] = D[1][2] = D[2][0] = D[2][1] = Lam;
+    D[3][3] = D[4][4] = D[5][5] = Mu;
+}
+
+void ElementStiffnessHex8(const float Xyz[8][3], float YoungsPa, float Poisson, float Ke[24][24])
+{
+    for (int I = 0; I < 24; ++I)
+    {
+        for (int J = 0; J < 24; ++J)
+        {
+            Ke[I][J] = 0.f;
+        }
+    }
+    float D[6][6];
+    FillIsotropicD(YoungsPa, Poisson, D);
+    const float Gp = 0.57735026919f;
+    const float Gauss[2] = {-Gp, Gp};
+    for (int A = 0; A < 2; ++A)
+    {
+        for (int B = 0; B < 2; ++B)
+        {
+            for (int C = 0; C < 2; ++C)
+            {
+                float N[8];
+                float Dxi[8];
+                float Deta[8];
+                float Dzeta[8];
+                HexShape(Gauss[A], Gauss[B], Gauss[C], N, Dxi, Deta, Dzeta);
+                float Jac[3][3] = {};
+                for (int I = 0; I < 8; ++I)
+                {
+                    Jac[0][0] += Dxi[I] * Xyz[I][0];
+                    Jac[0][1] += Dxi[I] * Xyz[I][1];
+                    Jac[0][2] += Dxi[I] * Xyz[I][2];
+                    Jac[1][0] += Deta[I] * Xyz[I][0];
+                    Jac[1][1] += Deta[I] * Xyz[I][1];
+                    Jac[1][2] += Deta[I] * Xyz[I][2];
+                    Jac[2][0] += Dzeta[I] * Xyz[I][0];
+                    Jac[2][1] += Dzeta[I] * Xyz[I][1];
+                    Jac[2][2] += Dzeta[I] * Xyz[I][2];
+                }
+                float Inv[3][3];
+                float Det = 0.f;
+                if (!Invert3(Jac, Inv, Det) || Det <= 0.f)
+                {
+                    continue;
+                }
+                float Dndx[8];
+                float Dndy[8];
+                float Dndz[8];
+                for (int I = 0; I < 8; ++I)
+                {
+                    Dndx[I] = Inv[0][0] * Dxi[I] + Inv[0][1] * Deta[I] + Inv[0][2] * Dzeta[I];
+                    Dndy[I] = Inv[1][0] * Dxi[I] + Inv[1][1] * Deta[I] + Inv[1][2] * Dzeta[I];
+                    Dndz[I] = Inv[2][0] * Dxi[I] + Inv[2][1] * Deta[I] + Inv[2][2] * Dzeta[I];
+                }
+                float Bm[6][24] = {};
+                for (int I = 0; I < 8; ++I)
+                {
+                    const int C0 = 3 * I;
+                    Bm[0][C0] = Dndx[I];
+                    Bm[1][C0 + 1] = Dndy[I];
+                    Bm[2][C0 + 2] = Dndz[I];
+                    Bm[3][C0] = Dndy[I];
+                    Bm[3][C0 + 1] = Dndx[I];
+                    Bm[4][C0 + 1] = Dndz[I];
+                    Bm[4][C0 + 2] = Dndy[I];
+                    Bm[5][C0] = Dndz[I];
+                    Bm[5][C0 + 2] = Dndx[I];
+                }
+                float Db[6][24] = {};
+                for (int R = 0; R < 6; ++R)
+                {
+                    for (int Col = 0; Col < 24; ++Col)
+                    {
+                        float Sum = 0.f;
+                        for (int K = 0; K < 6; ++K)
+                        {
+                            Sum += D[R][K] * Bm[K][Col];
+                        }
+                        Db[R][Col] = Sum;
+                    }
+                }
+                const float Weight = Det;
+                for (int R = 0; R < 24; ++R)
+                {
+                    for (int Col = 0; Col < 24; ++Col)
+                    {
+                        float Sum = 0.f;
+                        for (int K = 0; K < 6; ++K)
+                        {
+                            Sum += Bm[K][R] * Db[K][Col];
+                        }
+                        Ke[R][Col] += Sum * Weight;
+                    }
+                }
+            }
+        }
+    }
+}
+
+void AssembleCsr(int Dof, const std::unordered_map<std::uint64_t, float>& Entries, SparseCsr& Out)
+{
+    std::vector<std::vector<std::pair<int, float>>> Rows(static_cast<size_t>(Dof));
+    for (const auto& Entry : Entries)
+    {
+        const int Row = static_cast<int>(Entry.first >> 32);
+        const int Col = static_cast<int>(Entry.first & 0xffffffffu);
+        if (Row >= 0 && Row < Dof && Col >= 0 && Col < Dof)
+        {
+            Rows[static_cast<size_t>(Row)].push_back({Col, Entry.second});
+        }
+    }
+    Out.RowPtr.assign(static_cast<size_t>(Dof) + 1, 0);
+    Out.Col.clear();
+    Out.Val.clear();
+    for (int R = 0; R < Dof; ++R)
+    {
+        auto& Row = Rows[static_cast<size_t>(R)];
+        std::sort(Row.begin(), Row.end(), [](const std::pair<int, float>& A, const std::pair<int, float>& B) {
+            return A.first < B.first;
+        });
+        int LastCol = -1;
+        for (const auto& Item : Row)
+        {
+            if (Item.first == LastCol && !Out.Col.empty())
+            {
+                Out.Val.back() += Item.second;
+            }
+            else
+            {
+                Out.Col.push_back(Item.first);
+                Out.Val.push_back(Item.second);
+                LastCol = Item.first;
+            }
+        }
+        Out.RowPtr[static_cast<size_t>(R) + 1] = static_cast<int>(Out.Col.size());
+    }
+}
+
+void MatVec(const SparseCsr& K, const std::vector<float>& X, std::vector<float>& Y)
+{
+    const int Dof = static_cast<int>(X.size());
+    Y.assign(static_cast<size_t>(Dof), 0.f);
+    for (int R = 0; R < Dof; ++R)
+    {
+        float Sum = 0.f;
+        for (int P = K.RowPtr[static_cast<size_t>(R)]; P < K.RowPtr[static_cast<size_t>(R) + 1]; ++P)
+        {
+            Sum += K.Val[static_cast<size_t>(P)] * X[static_cast<size_t>(K.Col[static_cast<size_t>(P)])];
+        }
+        Y[static_cast<size_t>(R)] = Sum;
+    }
+}
+
+float Dot(const std::vector<float>& A, const std::vector<float>& B)
+{
+    float Sum = 0.f;
+    const int N = static_cast<int>(A.size());
+    for (int I = 0; I < N; ++I)
+    {
+        Sum += A[static_cast<size_t>(I)] * B[static_cast<size_t>(I)];
+    }
+    return Sum;
+}
+
+} // namespace
+
+SoilFe3dResult SolveSoilContinuum3d(const SoilProfile& Soil, float LoadN, float ContactAreaM2)
+{
+    SoilFe3dResult Out;
+    const float Area = std::max(1.0e-4f, ContactAreaM2);
+    Out.ContactAreaM2 = Area;
+    Out.LoadN = std::max(0.f, LoadN);
+    Out.BearingPressurePa = Out.LoadN / Area;
+    Out.ElementCount = SoilMeshNx * SoilMeshNy * SoilMeshNz;
+    const SoilFeResult Column = SolveSoilColumn(Soil, Out.LoadN, Area);
+    Out.ColumnSettlementM = Column.SettlementM;
+
+    const int Nx = SoilMeshNx;
+    const int Ny = SoilMeshNy;
+    const int Nz = SoilMeshNz;
+    const int NodeCount = (Nx + 1) * (Ny + 1) * (Nz + 1);
+    const int Dof = NodeCount * 3;
+    Out.DofCount = Dof;
+
+    const float Width = SoilPatchWidthM;
+    const float Depth = std::max(0.05f, Soil.ColumnDepthM);
+    const float Dx = Width / static_cast<float>(Nx);
+    const float Dy = Width / static_cast<float>(Ny);
+    const float Dz = Depth / static_cast<float>(Nz);
+    const float Origin = -0.5f * Width;
+    const float ContactRadius = std::sqrt(Area / 3.14159265358979323846f);
+
+    std::vector<float> NodeX(static_cast<size_t>(NodeCount));
+    std::vector<float> NodeY(static_cast<size_t>(NodeCount));
+    std::vector<float> NodeZ(static_cast<size_t>(NodeCount));
+    for (int K = 0; K <= Nz; ++K)
+    {
+        for (int J = 0; J <= Ny; ++J)
+        {
+            for (int I = 0; I <= Nx; ++I)
+            {
+                const int Id = SoilNodeId(I, J, K);
+                NodeX[static_cast<size_t>(Id)] = Origin + static_cast<float>(I) * Dx;
+                NodeY[static_cast<size_t>(Id)] = Origin + static_cast<float>(J) * Dy;
+                NodeZ[static_cast<size_t>(Id)] = static_cast<float>(K) * Dz;
+            }
+        }
+    }
+
+    std::unordered_map<std::uint64_t, float> Entries;
+    Entries.reserve(static_cast<size_t>(Dof) * 40u);
+    auto AddEntry = [&Entries](int Row, int Col, float Value) {
+        const std::uint64_t Key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(Row)) << 32)
+            | static_cast<std::uint32_t>(Col);
+        Entries[Key] += Value;
+    };
+
+    for (int Ez = 0; Ez < Nz; ++Ez)
+    {
+        // Depth-stiffened E uses the same surface-origin z as the 1-D column.
+        const float ZmidFromSurface = Depth - (static_cast<float>(Ez) + 0.5f) * Dz;
+        const float Emod = Soil.YoungsModulusPa * (1.f + Soil.DepthStiffeningPerM * ZmidFromSurface);
+        for (int Ey = 0; Ey < Ny; ++Ey)
+        {
+            for (int Ex = 0; Ex < Nx; ++Ex)
+            {
+                const int Conn[8] = {
+                    SoilNodeId(Ex, Ey, Ez),
+                    SoilNodeId(Ex + 1, Ey, Ez),
+                    SoilNodeId(Ex + 1, Ey + 1, Ez),
+                    SoilNodeId(Ex, Ey + 1, Ez),
+                    SoilNodeId(Ex, Ey, Ez + 1),
+                    SoilNodeId(Ex + 1, Ey, Ez + 1),
+                    SoilNodeId(Ex + 1, Ey + 1, Ez + 1),
+                    SoilNodeId(Ex, Ey + 1, Ez + 1)};
+                float Xyz[8][3];
+                for (int N = 0; N < 8; ++N)
+                {
+                    Xyz[N][0] = NodeX[static_cast<size_t>(Conn[N])];
+                    Xyz[N][1] = NodeY[static_cast<size_t>(Conn[N])];
+                    Xyz[N][2] = NodeZ[static_cast<size_t>(Conn[N])];
+                }
+                float Ke[24][24];
+                ElementStiffnessHex8(Xyz, Emod, Soil.PoissonRatio, Ke);
+                for (int A = 0; A < 8; ++A)
+                {
+                    for (int B = 0; B < 8; ++B)
+                    {
+                        for (int Ia = 0; Ia < 3; ++Ia)
+                        {
+                            for (int Ib = 0; Ib < 3; ++Ib)
+                            {
+                                AddEntry(Conn[A] * 3 + Ia, Conn[B] * 3 + Ib, Ke[A * 3 + Ia][B * 3 + Ib]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<char> Fixed(static_cast<size_t>(Dof), 0);
+    for (int J = 0; J <= Ny; ++J)
+    {
+        for (int I = 0; I <= Nx; ++I)
+        {
+            const int Id = SoilNodeId(I, J, 0);
+            Fixed[static_cast<size_t>(Id * 3)] = 1;
+            Fixed[static_cast<size_t>(Id * 3 + 1)] = 1;
+            Fixed[static_cast<size_t>(Id * 3 + 2)] = 1;
+        }
+    }
+
+    // Drop assembled entries that touch a fixed DOF, then put 1 on the diagonal.
+    std::unordered_map<std::uint64_t, float> Constrained;
+    Constrained.reserve(Entries.size());
+    for (const auto& Entry : Entries)
+    {
+        const int Row = static_cast<int>(Entry.first >> 32);
+        const int Col = static_cast<int>(Entry.first & 0xffffffffu);
+        if (Fixed[static_cast<size_t>(Row)] || Fixed[static_cast<size_t>(Col)])
+        {
+            continue;
+        }
+        Constrained[Entry.first] = Entry.second;
+    }
+    for (int I = 0; I < Dof; ++I)
+    {
+        if (Fixed[static_cast<size_t>(I)])
+        {
+            const std::uint64_t Key = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(I)) << 32)
+                | static_cast<std::uint32_t>(I);
+            Constrained[Key] = 1.f;
+        }
+    }
+
+    SparseCsr K;
+    AssembleCsr(Dof, Constrained, K);
+
+    std::vector<float> Rhs(static_cast<size_t>(Dof), 0.f);
+    const float LoadRadius = ContactRadius + 0.51f * std::max(Dx, Dy);
+    std::vector<int> LoadedNodes;
+    for (int J = 0; J <= Ny; ++J)
+    {
+        for (int I = 0; I <= Nx; ++I)
+        {
+            const int Id = SoilNodeId(I, J, Nz);
+            const float Rad = std::sqrt(
+                NodeX[static_cast<size_t>(Id)] * NodeX[static_cast<size_t>(Id)]
+                + NodeY[static_cast<size_t>(Id)] * NodeY[static_cast<size_t>(Id)]);
+            if (Rad <= LoadRadius)
+            {
+                LoadedNodes.push_back(Id);
+            }
+        }
+    }
+    if (LoadedNodes.empty())
+    {
+        LoadedNodes.push_back(SoilNodeId(Nx / 2, Ny / 2, Nz));
+    }
+    const float Share = -Out.LoadN / static_cast<float>(LoadedNodes.size());
+    for (int Id : LoadedNodes)
+    {
+        if (!Fixed[static_cast<size_t>(Id * 3 + 2)])
+        {
+            Rhs[static_cast<size_t>(Id * 3 + 2)] += Share;
+        }
+    }
+
+    std::vector<float> U(static_cast<size_t>(Dof), 0.f);
+    std::vector<float> Residual(static_cast<size_t>(Dof), 0.f);
+    std::vector<float> Z(static_cast<size_t>(Dof), 0.f);
+    std::vector<float> P(static_cast<size_t>(Dof), 0.f);
+    std::vector<float> Ap(static_cast<size_t>(Dof), 0.f);
+    std::vector<float> Diag(static_cast<size_t>(Dof), 1.f);
+    for (int I = 0; I < Dof; ++I)
+    {
+        for (int Pidx = K.RowPtr[static_cast<size_t>(I)]; Pidx < K.RowPtr[static_cast<size_t>(I) + 1]; ++Pidx)
+        {
+            if (K.Col[static_cast<size_t>(Pidx)] == I)
+            {
+                Diag[static_cast<size_t>(I)] = std::max(1.0e-12f, std::fabs(K.Val[static_cast<size_t>(Pidx)]));
+                break;
+            }
+        }
+    }
+
+    Residual = Rhs;
+    const float RhsNorm = std::sqrt(std::max(1.0e-20f, Dot(Rhs, Rhs)));
+    for (int I = 0; I < Dof; ++I)
+    {
+        Z[static_cast<size_t>(I)] = Residual[static_cast<size_t>(I)] / Diag[static_cast<size_t>(I)];
+    }
+    P = Z;
+    float Rho = Dot(Residual, Z);
+    int Iter = 0;
+    float Rel = 1.f;
+    for (; Iter < SoilCgMaxIterations; ++Iter)
+    {
+        MatVec(K, P, Ap);
+        const float Pap = Dot(P, Ap);
+        if (std::fabs(Pap) < 1.0e-20f)
+        {
+            break;
+        }
+        const float Alpha = Rho / Pap;
+        for (int I = 0; I < Dof; ++I)
+        {
+            U[static_cast<size_t>(I)] += Alpha * P[static_cast<size_t>(I)];
+            Residual[static_cast<size_t>(I)] -= Alpha * Ap[static_cast<size_t>(I)];
+        }
+        Rel = std::sqrt(std::max(0.f, Dot(Residual, Residual))) / RhsNorm;
+        if (Rel <= SoilCgRelativeTolerance)
+        {
+            ++Iter;
+            break;
+        }
+        for (int I = 0; I < Dof; ++I)
+        {
+            Z[static_cast<size_t>(I)] = Residual[static_cast<size_t>(I)] / Diag[static_cast<size_t>(I)];
+        }
+        const float RhoNext = Dot(Residual, Z);
+        const float Beta = Rho > 1.0e-30f ? (RhoNext / Rho) : 0.f;
+        for (int I = 0; I < Dof; ++I)
+        {
+            P[static_cast<size_t>(I)] = Z[static_cast<size_t>(I)] + Beta * P[static_cast<size_t>(I)];
+        }
+        Rho = RhoNext;
+    }
+    Out.CgIterations = Iter;
+    Out.ResidualRel = Rel;
+    Out.bConverged = Rel <= SoilCgRelativeTolerance && std::isfinite(Rel);
+
+    float MaxSink = 0.f;
+    for (int Id : LoadedNodes)
+    {
+        MaxSink = std::max(MaxSink, -U[static_cast<size_t>(Id * 3 + 2)]);
+    }
+    if (!Out.bConverged || !std::isfinite(MaxSink) || MaxSink < 0.f)
+    {
+        Out.bUsedColumnFallback = true;
+        Out.SettlementM = Column.SettlementM;
+    }
+    else
+    {
+        Out.SettlementM = MaxSink;
+    }
+    Out.EquivalentStiffnessNPerM = Out.SettlementM > 1.0e-12f ? (Out.LoadN / Out.SettlementM) : 0.f;
+    return Out;
+}
+
+SoilFe3dResult SolveSoilContact(const SoilProfile& Soil, float LoadN, float ContactAreaM2)
+{
+    return SolveSoilContinuum3d(Soil, LoadN, ContactAreaM2);
+}
+
 ContactMaterial ContactFromSoil(const SoilProfile& Soil)
 {
     ContactMaterial Out;
@@ -494,7 +984,7 @@ bool ResolveSoilContact(RigidBody& Body, float SurfaceZMeters, const SoilProfile
     const float Radius = std::max(0.f, Body.RadiusM);
     const float Area = SphereReferenceAreaM2(Radius);
     const float WeightN = Body.MassKg * LocalGravityMps2(std::max(0.f, Body.PositionM.Z), Body.TerrainHeightM);
-    const SoilFeResult Fe = SolveSoilColumn(Soil, WeightN, Area);
+    const SoilFe3dResult Fe = SolveSoilContact(Soil, WeightN, Area);
     const float ContactZ = SurfaceZMeters + Radius - Fe.SettlementM;
     if (Body.PositionM.Z > ContactZ)
     {
@@ -664,6 +1154,161 @@ float CraftBurnFraction(const CraftBody& Craft, const CraftCommand& Command)
     return Clamp(Craft.LastThrustNewtons / MaxN, 0.f, 1.f);
 }
 
+ThirdBodySample SampleThirdBodyGravity(float AltitudeMeters, float MoonDistanceM, float SunDistanceM)
+{
+    ThirdBodySample Out;
+    Out.AltitudeMeters = std::max(0.f, AltitudeMeters);
+    Out.MoonDistanceM = std::max(1.0e6f, MoonDistanceM);
+    Out.SunDistanceM = std::max(1.0e9f, SunDistanceM);
+    const float Radius = EarthMeanRadiusM + Out.AltitudeMeters;
+    Out.MoonAccelMps2 = MoonGravitationalParameterM3PerS2 / (Out.MoonDistanceM * Out.MoonDistanceM);
+    Out.SunAccelMps2 = SunGravitationalParameterM3PerS2 / (Out.SunDistanceM * Out.SunDistanceM);
+    const float MoonD3 = Out.MoonDistanceM * Out.MoonDistanceM * Out.MoonDistanceM;
+    const float SunD3 = Out.SunDistanceM * Out.SunDistanceM * Out.SunDistanceM;
+    Out.MoonTideMps2 = 2.f * MoonGravitationalParameterM3PerS2 * Radius / MoonD3;
+    Out.SunTideMps2 = 2.f * SunGravitationalParameterM3PerS2 * Radius / SunD3;
+    return Out;
+}
+
+ReentryFlight FlyReentryDiagnostic(
+    float StartAltitudeM,
+    float StartSpeedMps,
+    float FlightPathDeg,
+    float NoseRadiusM,
+    float MassKg,
+    float DragCoefficient,
+    float AreaM2)
+{
+    ReentryFlight Out;
+    Out.StartAltitudeM = std::max(0.f, StartAltitudeM);
+    Out.StartSpeedMps = std::max(0.f, StartSpeedMps);
+    Out.FlightPathDeg = FlightPathDeg;
+    const float Mass = std::max(0.001f, MassKg);
+    const float Area = std::max(1.0e-4f, AreaM2);
+    const float Cd = std::max(0.f, DragCoefficient);
+    const float Rn = std::max(0.01f, NoseRadiusM);
+    const float Gamma = FlightPathDeg * (3.14159265358979323846f / 180.f);
+    float Altitude = Out.StartAltitudeM;
+    float Downrange = 0.f;
+    float Vx = Out.StartSpeedMps * std::cos(Gamma);
+    float Vz = Out.StartSpeedMps * std::sin(Gamma);
+    const float Dt = ReentryDiagnosticDtSeconds;
+    const int MaxSteps = static_cast<int>(ReentryDiagnosticMaxTimeS / Dt);
+
+    while (Out.StepCount < MaxSteps && Altitude > 0.f)
+    {
+        const float Speed = std::sqrt(Vx * Vx + Vz * Vz);
+        const AtmosphereSample Air = SampleIsa(Altitude);
+        const float Radius = EarthMeanRadiusM + Altitude;
+        const float Gravity = EarthGravitationalParameterM3PerS2 / (Radius * Radius);
+        float Ax = 0.f;
+        float Az = -Gravity;
+        float DragAccel = 0.f;
+        if (Speed > 1.0e-4f && Air.DensityKgPerM3 > 0.f && Cd > 0.f)
+        {
+            const float DragN = 0.5f * Air.DensityKgPerM3 * Cd * Area * Speed * Speed;
+            DragAccel = DragN / Mass;
+            Ax -= DragAccel * (Vx / Speed);
+            Az -= DragAccel * (Vz / Speed);
+        }
+        const float Heat = SuttonGravesHeatFluxWPerM2(Air.DensityKgPerM3, Speed, Rn);
+        const float Mach = Air.SpeedOfSoundMps > 1.f ? (Speed / Air.SpeedOfSoundMps) : 0.f;
+        if (Heat > Out.PeakHeatFluxWPerM2)
+        {
+            Out.PeakHeatFluxWPerM2 = Heat;
+            Out.PeakHeatAltitudeM = Altitude;
+        }
+        Out.PeakDecelerationMps2 = std::max(Out.PeakDecelerationMps2, DragAccel);
+        Out.PeakMach = std::max(Out.PeakMach, Mach);
+        Out.HeatLoadJPerM2 += Heat * Dt;
+
+        Vx += Ax * Dt;
+        Vz += Az * Dt;
+        Downrange += Vx * Dt;
+        Altitude += Vz * Dt;
+        Out.TimeS += Dt;
+        ++Out.StepCount;
+        if (Altitude <= 0.f)
+        {
+            Altitude = 0.f;
+            Out.bReachedSurface = true;
+            break;
+        }
+    }
+
+    Out.EndAltitudeM = std::max(0.f, Altitude);
+    Out.EndSpeedMps = std::sqrt(Vx * Vx + Vz * Vz);
+    Out.DownrangeM = Downrange;
+    return Out;
+}
+
+ReentryFlight FlyDefaultProbeReentry()
+{
+    return FlyReentryDiagnostic(
+        DefaultReentryAltitudeM,
+        DefaultReentrySpeedMps,
+        DefaultReentryFlightPathDeg,
+        ProbeRadiusM,
+        ProbeMassKg,
+        ProbeDragCoefficient,
+        SphereReferenceAreaM2(ProbeRadiusM));
+}
+
+float FallImpactSpeedMps(float DropHeightM)
+{
+    const float Height = std::max(0.f, DropHeightM);
+    return std::sqrt(2.f * StandardGravityMetersPerSecond2 * Height);
+}
+
+float FallKineticEnergyJ(float MassKg, float SpeedMps)
+{
+    const float Speed = std::max(0.f, SpeedMps);
+    return 0.5f * std::max(0.f, MassKg) * Speed * Speed;
+}
+
+float FallReadinessDamage(float KineticEnergyJ)
+{
+    const float ReferenceJ = FallKineticEnergyJ(ExplorerMassKg, FallImpactSpeedMps(SurveyFallHeightM));
+    if (ReferenceJ <= 1.0e-6f)
+    {
+        return 0.f;
+    }
+    // 20 m survey-field drop maps to the existing 35 readiness cost. Hop-scale KE stays below 1.
+    const float Scaled = 35.f * std::max(0.f, KineticEnergyJ) / ReferenceJ;
+    return Clamp(Scaled, 0.f, 100.f);
+}
+
+FallHazardSample SampleFallHazard(float DropHeightM, float ImpactSpeedMps)
+{
+    FallHazardSample Out;
+    Out.DropHeightM = std::max(0.f, DropHeightM);
+    Out.ImpactSpeedMps = ImpactSpeedMps >= 0.f ? ImpactSpeedMps : FallImpactSpeedMps(Out.DropHeightM);
+    Out.KineticEnergyJ = FallKineticEnergyJ(ExplorerMassKg, Out.ImpactSpeedMps);
+    Out.ReadinessDamage = FallReadinessDamage(Out.KineticEnergyJ);
+    return Out;
+}
+
+int ConsumePawnFixedSteps(float& AccumulatorSeconds, float FrameDtSeconds, int MaxSubsteps)
+{
+    if (!(FrameDtSeconds > 0.f) || !std::isfinite(FrameDtSeconds))
+    {
+        return 0;
+    }
+    AccumulatorSeconds += FrameDtSeconds;
+    const int Cap = std::max(1, MaxSubsteps);
+    int Steps = 0;
+    while (AccumulatorSeconds + 1.0e-8f >= PawnFixedDtSeconds && Steps < Cap)
+    {
+        AccumulatorSeconds -= PawnFixedDtSeconds;
+        ++Steps;
+    }
+    if (Steps >= Cap && AccumulatorSeconds > PawnFixedDtSeconds)
+    {
+        AccumulatorSeconds = 0.f;
+    }
+    return Steps;
+}
+
 std::string FormatHudLine(const AtmosphereSample& Air, float CraftSpeedMps, bool bPiloting)
 {
     const GravitySample G = SampleLocalGravity(Air.AltitudeMeters, 0.f);
@@ -689,11 +1334,16 @@ std::string FormatStatusText()
     const OrbitalState Orbit = SampleOrbit(1500.f, 20.f);
     const InertiaTensor ProbeI = ProbeInertia();
     const InertiaTensor CraftI = CraftInertia();
-    const SoilFeResult Compacted = SolveSoilColumn(
-        CompactedSoilProfile(), ProbeMassKg * StandardGravityMetersPerSecond2, SphereReferenceAreaM2(ProbeRadiusM));
-    const SoilFeResult Soft = SolveSoilColumn(
-        SoftSoilProfile(0.72f, 0.58f), ProbeMassKg * StandardGravityMetersPerSecond2, SphereReferenceAreaM2(ProbeRadiusM));
+    const float ProbeArea = SphereReferenceAreaM2(ProbeRadiusM);
+    const float ProbeLoadN = ProbeMassKg * StandardGravityMetersPerSecond2;
+    const SoilFeResult Compacted = SolveSoilColumn(CompactedSoilProfile(), ProbeLoadN, ProbeArea);
+    const SoilFeResult Soft = SolveSoilColumn(SoftSoilProfile(0.72f, 0.58f), ProbeLoadN, ProbeArea);
+    const SoilFe3dResult Compacted3d = SolveSoilContact(CompactedSoilProfile(), ProbeLoadN, ProbeArea);
+    const SoilFe3dResult Soft3d = SolveSoilContact(SoftSoilProfile(0.72f, 0.58f), ProbeLoadN, ProbeArea);
     const ReentrySample Re = SampleReentry(80000.f, 7500.f, ProbeRadiusM);
+    const ReentryFlight Flown = FlyDefaultProbeReentry();
+    const ThirdBodySample Tide = SampleThirdBodyGravity(0.f);
+    const FallHazardSample Fall = SampleFallHazard(SurveyFallHeightM);
 
     std::ostringstream Stream;
     Stream << "SI PHYSICS KERNEL\n"
@@ -709,12 +1359,23 @@ std::string FormatStatusText()
            << " kg/m^3  ratio=" << FormatFixed(Survey.DensityRatio, 3) << "\n"
            << "Orbit diagnostic at 1500 m / 20 m/s: vc=" << FormatFixed(Orbit.CircularSpeedMps, 1)
            << " m/s  orbital=" << (Orbit.bOrbital ? "yes" : "no") << "\n"
+           << "Third-body diagnostic: Moon tide " << FormatFixed(Tide.MoonTideMps2, 8)
+           << " m/s^2  Sun tide " << FormatFixed(Tide.SunTideMps2, 8)
+           << " m/s^2  (VTOL still uses Earth local g)\n"
            << "Reentry diagnostic 80 km / 7.5 km/s: q=" << FormatFixed(Re.HeatFluxWPerM2, 0)
            << " W/m^2  corridor=" << (Re.bInCorridor ? "yes" : "no") << "\n"
+           << "Flown probe reentry: t=" << FormatFixed(Flown.TimeS, 1)
+           << " s  peak q=" << FormatFixed(Flown.PeakHeatFluxWPerM2, 0)
+           << " W/m^2 at " << FormatFixed(Flown.PeakHeatAltitudeM / 1000.f, 1)
+           << " km  peak decel=" << FormatFixed(Flown.PeakDecelerationMps2, 1)
+           << " m/s^2  surface=" << (Flown.bReachedSurface ? "yes" : "no") << "\n"
            << "Explorer: mass " << FormatFixed(ExplorerMassKg, 1)
            << " kg  walk " << FormatFixed(PreferredWalkSpeedMps, 2)
            << " m/s  jog " << FormatFixed(RecreationalJogSpeedMps, 2)
            << " m/s  jump " << FormatFixed(RecreationalJumpHeightM, 2) << " m\n"
+           << "Fall hazard 20 m: v=" << FormatFixed(Fall.ImpactSpeedMps, 2)
+           << " m/s  KE=" << FormatFixed(Fall.KineticEnergyJ, 0)
+           << " J  readiness=" << FormatFixed(Fall.ReadinessDamage, 1) << "\n"
            << "Probe: " << FormatFixed(ProbeMassKg, 2) << " kg  r="
            << FormatFixed(ProbeRadiusM, 2) << " m  Cd="
            << FormatFixed(ProbeDragCoefficient, 2)
@@ -726,12 +1387,18 @@ std::string FormatStatusText()
            << "  hover command T/W 1.00  hover reserve T/W "
            << FormatFixed(CraftHoverThrustToWeight, 2)
            << "  Ipitch=" << FormatFixed(CraftI.Ixx, 3)
-           << "  Iyaw=" << FormatFixed(CraftI.Izz, 3) << " kg m^2\n"
+           << "  Iyaw=" << FormatFixed(CraftI.Izz, 3) << " kg m^2"
+           << "  pawn dt=" << FormatFixed(PawnFixedDtSeconds, 5) << " s\n"
            << "Contact: compacted-soil mu_s=" << FormatFixed(CompactedSoilStaticFriction, 2)
            << "  mu_k=" << FormatFixed(CompactedSoilKineticFriction, 2) << "\n"
-           << "FE soil 2.00 m / 8 elements: compacted settle "
+           << "FE soil 2.00 m / 8-element column: compacted settle "
            << FormatFixed(Compacted.SettlementM * 1000.f, 4) << " mm  soft settle "
            << FormatFixed(Soft.SettlementM * 1000.f, 4) << " mm under probe weight\n"
+           << "3-D continuum " << SoilMeshNx << "x" << SoilMeshNy << "x" << SoilMeshNz
+           << " hex8: compacted settle " << FormatFixed(Compacted3d.SettlementM * 1000.f, 4)
+           << " mm  soft settle " << FormatFixed(Soft3d.SettlementM * 1000.f, 4)
+           << " mm  CG " << Compacted3d.CgIterations
+           << "  fallback=" << (Compacted3d.bUsedColumnFallback ? "1-D" : "no") << "\n"
            << ClaimLimit();
     return Stream.str();
 }
@@ -739,10 +1406,12 @@ std::string FormatStatusText()
 std::string ClaimLimit()
 {
     return "SI physics uses standard gravity, inverse-square local g, ISA layers, quadratic drag, "
-           "Coulomb contact, a 1-D finite-element soil column, orbital diagnostics, Sutton-Graves "
-           "reentry heating, and rigid-body inertia tensors. Values are inspectable simulation "
-           "parameters, not a laboratory measurement, not a certified ISA product, not laboratory "
-           "soil cores, and not a physical experiment.";
+           "Coulomb contact, a 1-D finite-element soil column, a 3-D hex8 continuum soil patch with "
+           "1-D fallback, orbital diagnostics, Moon/Sun third-body diagnostics, a flown Sutton-Graves "
+           "reentry trajectory, rigid-body inertia tensors, fall kinetic energy, and a 60 Hz craft "
+           "integrator. Values are inspectable simulation parameters, not a laboratory measurement, "
+           "not a certified ISA product, not laboratory soil cores, not an ephemeris, and not a physical experiment. "
+           "The 18 kg survey VTOL cannot fly the reentry or third-body paths.";
 }
 
 } // namespace OUPhysics

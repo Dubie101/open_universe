@@ -185,7 +185,7 @@ ContactPrediction PredictContact(
     }
     Result.SimulationText += ". Standard gravity " + FormatFixed(SimulatedGravityMetersPerSecond2, 5)
         + " m/s^2. This is Unreal Chaos simulation physics, not a physical experiment.";
-    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. Soft-ground settle is a sampling label. FE soil settle is a 1-D column model with inspectable fixture moduli, not laboratory soil cores. It is not an independently validated sensor product.";
+    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. Soft-ground settle is a sampling label. FE soil settle is a 3-D hex8 continuum patch with inspectable fixture moduli and a 1-D column fallback, not laboratory soil cores. It is not an independently validated sensor product.";
     return Result;
 }
 

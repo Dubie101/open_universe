@@ -245,6 +245,20 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 
 - Not laboratory soil cores, not a 3-D continuum FE mesh, not multi-body gravity, not a flown reentry, not a physical experiment.
 
+## Phase 8c — 3-D soil, flown reentry, third-body diagnostics, fall KE, 60 Hz craft lock
+
+**Implemented (slice)**
+
+- 3-D continuum hex8 soil patch (6×6×6, 1.20 m × 2.00 m) with isotropic elasticity, depth-stiffened E, and Jacobi-preconditioned CG. Twin contact prefers the 3-D settlement. The 8-element 1-D column remains the inspectable fallback if CG does not converge. Fixture moduli only — not laboratory cores.
+- Ballistic probe reentry integrated through ISA, inverse-square g, quadratic drag, and Sutton-Graves heating. Diagnostic trajectory only; the 18 kg survey VTOL cannot fly it.
+- Moon/Sun third-body and tide accelerations from labeled mean distances. Pawns still use Earth local g.
+- Fall-hazard kinetic energy for the 80 kg explorer. A labeled 20 m survey-field drop maps to the existing 35 readiness cost. Simulation readiness, not injury biomechanics.
+- Survey-craft SI integration locked to 60 Hz substeps. CharacterMovement and Chaos stay on the engine tick.
+
+**Not claimed**
+
+- Not laboratory soil cores, not a certified ISA/weather product, not an ephemeris, not a claim the VTOL can fly reentry or lunar trajectories, not UE 5.4 PIE verification, not a physical experiment.
+
 ## Phase 6 — Continuous authorize-before-act
 
 All consequential kinds remain behind `OULogic` proposals and single-use tokens:

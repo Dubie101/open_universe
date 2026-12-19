@@ -768,7 +768,7 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     }
     (void)ObservedSlopeDeg;
     const float ProbeWeightN = OUPhysics::ProbeMassKg * OUPhysics::LocalGravityMps2(0.f, ObservedHeightM);
-    const OUPhysics::SoilFeResult Fe = OUPhysics::SolveSoilColumn(
+    const OUPhysics::SoilFe3dResult Fe = OUPhysics::SolveSoilContact(
         Soil, ProbeWeightN, OUPhysics::SphereReferenceAreaM2(OUPhysics::ProbeRadiusM));
     const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(
         *Field, QueryX, QueryY, OUPhysics::ProbeRadiusM, SoftSettle, Fe.SettlementM);
