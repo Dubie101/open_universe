@@ -224,12 +224,9 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     }
 
     const float Yaw = Command.YawDegrees * (Pi / 180.f);
-    const float Pitch = Command.PitchDegrees * (Pi / 180.f);
-    const float CosPitch = std::cos(Pitch);
-    const Vec3 Forward{
-        CosPitch * std::cos(Yaw),
-        CosPitch * std::sin(Yaw),
-        std::sin(Pitch)};
+    // Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
+    // not steal collective from altitude-hold.
+    const Vec3 Forward{std::cos(Yaw), std::sin(Yaw), 0.f};
     const Vec3 Right{-std::sin(Yaw), std::cos(Yaw), 0.f};
 
     Vec3 Thrust{};

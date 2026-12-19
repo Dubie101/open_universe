@@ -1370,6 +1370,18 @@ void TestSiPhysics()
     Expect(Translate.Body.PositionM.X > 1.f, "forward thrust translates the craft");
     Expect(std::fabs(Translate.Body.PositionM.Z - TranslateStartZ) < 2.0f, "hover collective holds altitude while translating");
 
+    OUPhysics::CraftBody LookDown = OUPhysics::MakeDefaultCraft();
+    LookDown.Body.PositionM.Z = 20.f;
+    OUPhysics::CraftCommand TerrainLook = Cruise;
+    TerrainLook.PitchDegrees = -45.f;
+    const float LookStartZ = LookDown.Body.PositionM.Z;
+    for (int I = 0; I < 60; ++I)
+    {
+        OUPhysics::StepCraft(LookDown, TerrainLook, LookDown.Body.PositionM.Z, Dt);
+    }
+    Expect(LookDown.Body.PositionM.X > 1.f, "looking down still translates in the yaw plane");
+    Expect(std::fabs(LookDown.Body.PositionM.Z - LookStartZ) < 2.0f, "camera pitch does not sink altitude-hold");
+
     OUPhysics::CraftBody Fall = OUPhysics::MakeDefaultCraft();
     Fall.Body.PositionM.Z = 30.f;
     OUPhysics::CraftCommand Dead;

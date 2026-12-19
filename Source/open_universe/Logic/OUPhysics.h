@@ -94,6 +94,7 @@ struct CraftCommand
     bool bAltitudeHold = true;
     bool bPropellantAvailable = true;
     float YawDegrees = 0.f;
+    // Accepted for API completeness; survey VTOL translation ignores camera pitch.
     float PitchDegrees = 0.f;
 };
 

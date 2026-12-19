@@ -272,8 +272,10 @@ Source/open_universe/Logic/OUPartRegistry.h,95,Restore a previously persisted co
 Source/open_universe/Logic/OUPartRegistry.h,97,Record a socket mount against an established facility id. Part must be Established.
 Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
 Source/open_universe/Logic/OUPhysics.cpp,47,namespace
-Source/open_universe/Logic/OUPhysics.cpp,245,Keep enough collective to cancel weight while translating.
-Source/open_universe/Logic/OUPhysics.cpp,324,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,227,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
+Source/open_universe/Logic/OUPhysics.cpp,228,not steal collective from altitude-hold.
+Source/open_universe/Logic/OUPhysics.cpp,242,Keep enough collective to cancel weight while translating.
+Source/open_universe/Logic/OUPhysics.cpp,321,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."
@@ -287,10 +289,11 @@ Source/open_universe/Logic/OUPhysics.h,35,Recreational vertical hop; takeoff spe
 Source/open_universe/Logic/OUPhysics.h,37,Little mid-air steering once the feet leave the ground.
 Source/open_universe/Logic/OUPhysics.h,40,Instrumented aluminium survey sphere dropped onto the twin mesh.
 Source/open_universe/Logic/OUPhysics.h,48,Small survey VTOL. Collision sphere matches the in-world craft pawn.
-Source/open_universe/Logic/OUPhysics.h,120,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
-Source/open_universe/Logic/OUPhysics.h,123,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
-Source/open_universe/Logic/OUPhysics.h,129,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, Earth gravity, optional hover."
-Source/open_universe/Logic/OUPhysics.h,136,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.h,97,Accepted for API completeness; survey VTOL translation ignores camera pitch.
+Source/open_universe/Logic/OUPhysics.h,121,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
+Source/open_universe/Logic/OUPhysics.h,124,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
+Source/open_universe/Logic/OUPhysics.h,130,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, Earth gravity, optional hover."
+Source/open_universe/Logic/OUPhysics.h,137,namespace OUPhysics
 Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
 Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
 Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
