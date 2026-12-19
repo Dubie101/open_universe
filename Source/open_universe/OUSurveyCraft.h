@@ -40,6 +40,9 @@ public:
     /** Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad). */
     void SetThrustEffectiveness(float InEffectiveness);
     float GetThrustEffectiveness() const { return ThrustEffectiveness; }
+    float GetSpeedMetersPerSecond() const { return SpeedMetersPerSecond; }
+    bool HasPropellant() const { return bPropellantAvailable; }
+    void SetPropellantAvailable(bool bAvailable) { bPropellantAvailable = bAvailable; }
 
 private:
     UPROPERTY(VisibleAnywhere, Category = "SurveyCraft")
@@ -86,6 +89,9 @@ private:
     float RightAxis = 0.f;
     float VerticalSpeedCmPerSec = 0.f;
     float ThrustEffectiveness = 1.f;
+    float SpeedMetersPerSecond = 0.f;
+    bool bPropellantAvailable = true;
+    FVector VelocityMps = FVector::ZeroVector;
     FVector PreviousLocationCm = FVector::ZeroVector;
     FVector PadLocationCm = FVector::ZeroVector;
 };

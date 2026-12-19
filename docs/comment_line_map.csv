@@ -118,7 +118,7 @@ Source/open_universe/Logic/OUFieldModel.cpp,88,Slow sim-time stacks: every ~30 s
 Source/open_universe/Logic/OUFieldModel.cpp,135,One-shot quality credit only — do not fold into PriorPassCount (that value is persisted).
 Source/open_universe/Logic/OUFieldModel.cpp,136,"Gate on AerialSkim: Surface/Ascent still label ReconSkim in FIELD HUD, but low hover"
 Source/open_universe/Logic/OUFieldModel.cpp,137,(<50 m) is GroundWalk and must not receive multipass uncertainty reduction.
-Source/open_universe/Logic/OUFieldModel.cpp,210,namespace OUFieldModel
+Source/open_universe/Logic/OUFieldModel.cpp,209,namespace OUFieldModel
 Source/open_universe/Logic/OUFieldModel.h,3,STEP 5 — higher-fidelity labeled field models (inspectable parameters).
 Source/open_universe/Logic/OUFieldModel.h,4,Bundles sampling / atmosphere / soft-ground knobs and multi-pass aerial survey
 Source/open_universe/Logic/OUFieldModel.h,5,modes keyed to sim time + craft band. Procedural fixtures only unless real
@@ -135,7 +135,7 @@ Source/open_universe/Logic/OUFieldModel.h,78,Extra prior-pass credit from aerial
 Source/open_universe/Logic/OUFieldModel.h,89,Apply STEP 5 pass bonus into a sampling context before Evaluate.
 Source/open_universe/Logic/OUFieldModel.h,97,Portable harness fixtures for check_game_build / tests.
 Source/open_universe/Logic/OUFieldModel.h,111,namespace OUFieldModel
-Source/open_universe/Logic/OUFlight.cpp,22,namespace
+Source/open_universe/Logic/OUFlight.cpp,24,namespace
 Source/open_universe/Logic/OUFlight.cpp,172,Atmospheric VTOL-style label: thin air reduces thrust effectiveness and raises burn cost for the same command.
 Source/open_universe/Logic/OUFlight.cpp,318,namespace OUFlight
 Source/open_universe/Logic/OUFlight.h,3,Portable survey-craft flight state for a thin spaceflight slice.
@@ -143,16 +143,16 @@ Source/open_universe/Logic/OUFlight.h,4,Modes are altitude-band labels for field
 Source/open_universe/Logic/OUFlight.h,5,"survey-orbit skim), not orbital mechanics. Propellant is a playable budget,"
 Source/open_universe/Logic/OUFlight.h,6,not chemistry. Unreal-free so tools/test_survey_session.cpp exercises the same
 Source/open_universe/Logic/OUFlight.h,7,rules. This is not a space sim and not a physical experiment.
-Source/open_universe/Logic/OUFlight.h,25,"Simple exponential atmosphere (ISA-like scale height). Labeled model, not weather science."
-Source/open_universe/Logic/OUFlight.h,72,Density ratio vs sea-level pad (exp decay). Clamped for playable survey altitudes.
-Source/open_universe/Logic/OUFlight.h,74,How much commanded thrust converts to motion under the density label.
-Source/open_universe/Logic/OUFlight.h,77,"Apply one simulation tick. ThrustInput in [0,1]; VerticalVelocity for ascent/descent labeling."
-Source/open_universe/Logic/OUFlight.h,78,Returns true when mode/band/propellant changed enough to warrant a short HUD note.
-Source/open_universe/Logic/OUFlight.h,88,Board the survey craft from the field. Returns false if already piloting.
-Source/open_universe/Logic/OUFlight.h,91,Disembark when near the surface band. Returns false if too high or not piloting.
-Source/open_universe/Logic/OUFlight.h,94,Compact single-line for HUD / console.
-Source/open_universe/Logic/OUFlight.h,97,Multi-line flight panel for SESSION / ou.ShowFlight.
-Source/open_universe/Logic/OUFlight.h,103,namespace OUFlight
+Source/open_universe/Logic/OUFlight.h,27,Field-model table still exposes a scale-height label; density itself comes from ISA.
+Source/open_universe/Logic/OUFlight.h,74,"ISA density ratio vs sea-level pad. Labeled atmosphere, not a certified ISA product."
+Source/open_universe/Logic/OUFlight.h,76,Rotor thrust tracks air density. Rockets are not modeled here.
+Source/open_universe/Logic/OUFlight.h,79,"Apply one simulation tick. ThrustInput in [0,1]; VerticalVelocity for ascent/descent labeling."
+Source/open_universe/Logic/OUFlight.h,80,Returns true when mode/band/propellant changed enough to warrant a short HUD note.
+Source/open_universe/Logic/OUFlight.h,90,Board the survey craft from the field. Returns false if already piloting.
+Source/open_universe/Logic/OUFlight.h,93,Disembark when near the surface band. Returns false if too high or not piloting.
+Source/open_universe/Logic/OUFlight.h,96,Compact single-line for HUD / console.
+Source/open_universe/Logic/OUFlight.h,99,Multi-line flight panel for SESSION / ou.ShowFlight.
+Source/open_universe/Logic/OUFlight.h,105,namespace OUFlight
 Source/open_universe/Logic/OUHealth.cpp,49,namespace
 Source/open_universe/Logic/OUHealth.cpp,134,"Procedural/scripted 3×3: basin (0,1) and low-relief (0,2)."
 Source/open_universe/Logic/OUHealth.cpp,261,Still record last event without forcing HUD spam every sub-second tick.
@@ -271,6 +271,25 @@ Source/open_universe/Logic/OUPartRegistry.h,93,Authorized Prototype -> Establish
 Source/open_universe/Logic/OUPartRegistry.h,95,Restore a previously persisted committed part into this registry (idempotent by PartId).
 Source/open_universe/Logic/OUPartRegistry.h,97,Record a socket mount against an established facility id. Part must be Established.
 Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
+Source/open_universe/Logic/OUPhysics.cpp,47,namespace
+Source/open_universe/Logic/OUPhysics.cpp,312,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
+Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
+Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."
+Source/open_universe/Logic/OUPhysics.h,6,Unreal-free so tools/test_survey_session.cpp exercises the same math.
+Source/open_universe/Logic/OUPhysics.h,7,This is a labeled simulation of standard physical models — not a laboratory
+Source/open_universe/Logic/OUPhysics.h,8,"measurement, not a certified ISA product, and not a physical experiment."
+Source/open_universe/Logic/OUPhysics.h,15,"Standard gravity (3rd CGPM, 1901). Unreal Z uses centimetres, so g = 980.665 cm/s^2."
+Source/open_universe/Logic/OUPhysics.h,19,"ICAO / ISO 2533 International Standard Atmosphere, sea-level troposphere."
+Source/open_universe/Logic/OUPhysics.h,28,Adult field explorer with kit. Preferred walk ~1.40 m/s; recreational jog ~3.20 m/s.
+Source/open_universe/Logic/OUPhysics.h,35,Recreational vertical hop; takeoff speed is sqrt(2 g h).
+Source/open_universe/Logic/OUPhysics.h,37,Little mid-air steering once the feet leave the ground.
+Source/open_universe/Logic/OUPhysics.h,40,Instrumented aluminium survey sphere dropped onto the twin mesh.
+Source/open_universe/Logic/OUPhysics.h,48,Small survey VTOL. Collision sphere matches the in-world craft pawn.
+Source/open_universe/Logic/OUPhysics.h,120,Semi-implicit Euler. ExtraForceN is thrust or other applied force. Density 0 disables drag.
+Source/open_universe/Logic/OUPhysics.h,123,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
+Source/open_universe/Logic/OUPhysics.h,129,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, Earth gravity, optional hover."
+Source/open_universe/Logic/OUPhysics.h,136,namespace OUPhysics
 Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
 Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
 Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
@@ -403,35 +422,39 @@ Source/open_universe/Logic/OUWorldTwin.h,3,Portable world-twin helpers for the s
 Source/open_universe/Logic/OUWorldTwin.h,4,Observed surface samples stay separate from simulated contact predictions.
 Source/open_universe/Logic/OUWorldTwin.h,5,This header is Unreal-free so the same twin math can be tested without the engine.
 Source/open_universe/Logic/OUWorldTwin.h,14,Claim labels stay explicit: a twin prediction is not a field measurement.
-Source/open_universe/Logic/OUWorldTwin.h,24,"Earth-standard gravity assumed by Unreal Chaos in this slice. Labeled assumption, not a measured g."
+Source/open_universe/Logic/OUWorldTwin.h,24,"Standard gravity used by the twin and Chaos. Simulation parameter, not a measured local g."
 Source/open_universe/Logic/OUWorldTwin.h,45,Display lift applied to the visible mesh so the lowest sample sits near ground.
 Source/open_universe/Logic/OUWorldTwin.h,46,Spoken/observed heights remain in sample meters; twin contact predictions use lifted Z for physics alignment.
 Source/open_universe/Logic/OUWorldTwin.h,92,"SoftGroundSettleMeters lowers simulated contact Z for labeled soft/basin ground (twin label, not soil science)."
 Source/open_universe/Logic/OUWorldTwin.h,102,namespace OUWorldTwin
 Source/open_universe/OUAvatarAssistant.cpp,53,namespace
 Source/open_universe/OUBuilderPawn.h,11,AI-controlled interactive builder character. Driven by AOUSurveyGameMode + portable OUBuilderAgent — no player possession. Assembles PartBuilder drafts and queues authorize-gated commits; does not auto-authorize.
-Source/open_universe/OUPhysicsProbe.cpp,41,default sphere radius is 50 cm
+Source/open_universe/OUPhysicsProbe.cpp,23,Quadratic drag is applied in Tick; Chaos linear damping stays near zero.
+Source/open_universe/OUPhysicsProbe.cpp,44,default sphere radius is 50 cm
+Source/open_universe/OUPhysicsProbe.cpp,108,"Unreal force units are kg*cm/s^2, so 1 N = 100 UU."
 Source/open_universe/OUPhysicsProbe.h,10,"Rigid-body probe that uses Unreal Chaos simulation against the surveyed terrain mesh. Labeled as a simulation twin interaction, not a physical experiment."
 Source/open_universe/OUPhysicsProbe.h,29,* Overlay a sim-core settle label (Chaos Z stays; step/fp are simulation labels).
 Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
-Source/open_universe/OUSurveyConsole.cpp,506,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
+Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
+Source/open_universe/OUSurveyCraft.cpp,255,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
-Source/open_universe/OUSurveyGameMode.cpp,70,namespace
-Source/open_universe/OUSurveyGameMode.cpp,178,"""OU"""
-Source/open_universe/OUSurveyGameMode.cpp,183,0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
-Source/open_universe/OUSurveyGameMode.cpp,193,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
-Source/open_universe/OUSurveyGameMode.cpp,203,Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
-Source/open_universe/OUSurveyGameMode.cpp,213,Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
-Source/open_universe/OUSurveyGameMode.cpp,223,STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
-Source/open_universe/OUSurveyGameMode.cpp,233,STEP 3/4: stream one interest-band tile (Independent stream lane).
-Source/open_universe/OUSurveyGameMode.cpp,243,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
-Source/open_universe/OUSurveyGameMode.cpp,597,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
-Source/open_universe/OUSurveyGameMode.cpp,598,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
-Source/open_universe/OUSurveyGameMode.cpp,871,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
-Source/open_universe/OUSurveyGameMode.cpp,970,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
-Source/open_universe/OUSurveyGameMode.cpp,1302,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,71,namespace
+Source/open_universe/OUSurveyGameMode.cpp,179,"""OU"""
+Source/open_universe/OUSurveyGameMode.cpp,184,0.5 s env cadence at 60 Hz fixed step → every 30 steps (Independent env lane).
+Source/open_universe/OUSurveyGameMode.cpp,194,0.25 s builder cadence at 60 Hz → every 15 steps; budget-aware Independent lane.
+Source/open_universe/OUSurveyGameMode.cpp,204,Twin contact sample ~1 Hz — GameThread (audit / twin labels stay serial).
+Source/open_universe/OUSurveyGameMode.cpp,214,Docked craft pad regen every fixed step under the sim clock (STEP 2) — GameThread.
+Source/open_universe/OUSurveyGameMode.cpp,224,STEP 3: interest snapshot ~4 Hz — GameThread (feeds stream/mesh labels).
+Source/open_universe/OUSurveyGameMode.cpp,234,STEP 3/4: stream one interest-band tile (Independent stream lane).
+Source/open_universe/OUSurveyGameMode.cpp,244,STEP 3/4: mesh mode job counts (Independent mesh lane; may wave with stream).
+Source/open_universe/OUSurveyGameMode.cpp,598,Sampling fidelity: platform / weather / multi-pass / uncertainty → confidence scale.
+Source/open_universe/OUSurveyGameMode.cpp,599,STEP 5: enrich with inspectable field-model pass bonuses keyed to sim time + craft band.
+Source/open_universe/OUSurveyGameMode.cpp,872,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
+Source/open_universe/OUSurveyGameMode.cpp,973,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
+Source/open_universe/OUSurveyGameMode.cpp,1305,"If the agent assembled while blocked on another proposal, retry once the path is clear."
 Source/open_universe/OUSurveyGameMode.h,43,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,47,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,51,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.
@@ -445,28 +468,28 @@ Source/open_universe/OUSurveyGameMode.h,118,* Spawn/dispatch an AI builder pawn 
 Source/open_universe/OUSurveyGameMode.h,137,* Write a community scan-detail pack under Saved/CommunityPacks.
 Source/open_universe/OUSurveyGameMode.h,141,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
 Source/open_universe/OUSurveyGameMode.h,175,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
-Source/open_universe/OUSurveyHUD.cpp,177,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
-Source/open_universe/OUSurveyHUD.cpp,178,SESSION status + ou.ShowSim still expose telemetry).
+Source/open_universe/OUSurveyHUD.cpp,183,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
+Source/open_universe/OUSurveyHUD.cpp,184,SESSION status + ou.ShowSim still expose telemetry).
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
 Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."
 Source/open_universe/OUSurveyTypes.h,207,"* Portable sim-core telemetry for HUD / console (scheduler, not a finished sim game)."
-Source/open_universe/OUSurveyWorld.cpp,53,namespace
-Source/open_universe/OUSurveyWorld.cpp,90,STEP 6: allow stress grids up to 7×7
-Source/open_universe/OUSurveyWorld.cpp,95,"survey/elevation"");"
-Source/open_universe/OUSurveyWorld.cpp,100,"survey/satellite"");"
-Source/open_universe/OUSurveyWorld.cpp,382,Last argument cooks complex collision from the same triangles the player sees.
-Source/open_universe/OUSurveyWorld.cpp,447,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
-Source/open_universe/OUSurveyWorld.cpp,623,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
-Source/open_universe/OUSurveyWorld.cpp,624,Force when this tile was never streamed or its interest scale changed so Mid→Near
-Source/open_universe/OUSurveyWorld.cpp,625,"upgrades (and demotions) actually refresh. Force clears that shared chunk, so any"
-Source/open_universe/OUSurveyWorld.cpp,626,other tile whose center maps to the same key must drop its cached scale or it will
-Source/open_universe/OUSurveyWorld.cpp,627,skip a needed reload later.
-Source/open_universe/OUSurveyWorld.cpp,654,"Only cache scale when a load was queued, or when the non-force path skipped because"
-Source/open_universe/OUSurveyWorld.cpp,655,the chunk is already loaded/pending (RequestRegion returned false without clearing).
-Source/open_universe/OUSurveyWorld.cpp,656,Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
-Source/open_universe/OUSurveyWorld.cpp,757,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
-Source/open_universe/OUSurveyWorld.cpp,935,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
+Source/open_universe/OUSurveyWorld.cpp,54,namespace
+Source/open_universe/OUSurveyWorld.cpp,91,STEP 6: allow stress grids up to 7×7
+Source/open_universe/OUSurveyWorld.cpp,96,"survey/elevation"");"
+Source/open_universe/OUSurveyWorld.cpp,101,"survey/satellite"");"
+Source/open_universe/OUSurveyWorld.cpp,383,Last argument cooks complex collision from the same triangles the player sees.
+Source/open_universe/OUSurveyWorld.cpp,448,Keep the surveyed mesh as a static collider for Chaos walking and probe drops.
+Source/open_universe/OUSurveyWorld.cpp,624,RequestRegion keys chunks by bounds center and skips when LastPacket/pending exists.
+Source/open_universe/OUSurveyWorld.cpp,625,Force when this tile was never streamed or its interest scale changed so Mid→Near
+Source/open_universe/OUSurveyWorld.cpp,626,"upgrades (and demotions) actually refresh. Force clears that shared chunk, so any"
+Source/open_universe/OUSurveyWorld.cpp,627,other tile whose center maps to the same key must drop its cached scale or it will
+Source/open_universe/OUSurveyWorld.cpp,628,skip a needed reload later.
+Source/open_universe/OUSurveyWorld.cpp,655,"Only cache scale when a load was queued, or when the non-force path skipped because"
+Source/open_universe/OUSurveyWorld.cpp,656,the chunk is already loaded/pending (RequestRegion returned false without clearing).
+Source/open_universe/OUSurveyWorld.cpp,657,Dropped forced requests (queue full / no sources) leave scale at 0 so the next tick retries.
+Source/open_universe/OUSurveyWorld.cpp,758,"Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science)."
+Source/open_universe/OUSurveyWorld.cpp,937,Pack merges are session-wide; still succeed with a labeled note when outside the grid.
 Source/open_universe/OUSurveyWorld.h,32,"* World-space center of a survey tile (cm), with optional vertical lift."
 Source/open_universe/OUSurveyWorld.h,39,"STEP 3: RequestRegion at an interest-scaled target resolution (streaming policy label). Forces reload when this tile was never streamed or its scale changed. A force clears the shared chunk (keyed by bounds center), so sibling tiles that map to the same chunk have their cached scales invalidated; scale is only recorded when a load is queued or the non-force path skips because the chunk is already loaded/pending."
 Source/open_universe/OUSurveyWorld.h,72,Default play grid is 3×3. STEP 6 stress envelopes cover 5×5 and 7×7 under soft budget.

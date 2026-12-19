@@ -10,9 +10,9 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 |---|---|
 | WASD or arrows | Move |
 | Mouse | Look |
-| Left Shift, hold | Fly. Release returns to falling/walking. |
-| Space | Jump on foot. Ascend while flying. |
-| Left Ctrl | Descend while flying. |
+| Left Shift, hold | Shift jog on foot. Boost while piloting the survey craft. |
+| Space | Jump on foot. Ascend while piloting the craft. |
+| Left Ctrl | Descend while piloting the craft. |
 | E | Authorize the pending proposal |
 | X | Deny the pending proposal |
 | F | Ask Iona about the current record |
@@ -38,6 +38,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.ToggleFlight` | Same as L — board or disembark the survey craft |
 | Console `ou.ShowSampling` | Print survey sampling fidelity (platform / weather / uncertainty) |
 | Console `ou.ShowSim` | Print portable sim-core status (fixed step / cadence / fingerprint) |
+| Console `ou.ShowPhysics` | Print SI physics kernel status (gravity / ISA / locomotion / probe / craft) |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
@@ -52,7 +53,11 @@ The bottom HUD is a context-sensitive **interaction prompt**, not a static key d
 
 Falling below the field applies simulated fall damage, then returns the explorer to the survey start. If vitals reach zero the explorer is **downed** and rescued with partial readiness restored. Unresolved anomaly tiles apply a small one-shot exposure cost when first stepped on. Basin and low-relief tiles are labeled **contaminant-candidate** zones: entering applies a one-shot chemical exposure cost, and remaining there applies an ongoing passive readiness drain. Surveying away from an Established facility applies a milder field-fatigue drain; facility tiles clear passive load. Press **Y** (or `ou.ApplyFieldKit`) for a field kit; standing on an Established facility tile adds a labeled rest bonus. The HUD **FIELD VITALS** bar tracks readiness and shows the active environment. This is playable simulation readiness — not medical truth, not chemistry or toxicology, not combat scoring, and not a physical experiment.
 
-A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. A simple exponential **atmosphere** label reduces thrust effectiveness and raises propellant burn at altitude (HUD ATM %). Bands, propellant, and atmosphere are playable labels — not orbital mechanics, not an ISA product, not chemistry, and not a space sim.
+On foot the explorer walks at a preferred gait of **1.40 m/s**, jogs at **3.20 m/s** while Shift is held, and jumps from a **0.40 m** recreational hop. Unassisted flight is not available; aerial work uses the survey craft.
+
+A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. The craft is an **18 kg** survey VTOL with Earth gravity, quadratic drag, ISA air density, and altitude-hold hover while propellant remains. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. ISA **atmosphere** density reduces rotor thrust and raises propellant burn at altitude (HUD ATM %). Bands and propellant stay survey labels — not orbital mechanics, not a certified ISA product, not chemistry, and not a space sim.
+
+The portable **OUPhysics** kernel publishes standard gravity **9.80665 m/s²**, ISA troposphere/stratosphere density, quadratic drag, Coulomb contact, and the probe/craft SI values. Chaos `DefaultGravityZ` is **−980.665 cm/s²**. The authorized probe is a **2.50 kg**, **0.10 m** radius sphere with sphere drag and compacted-soil restitution/friction. HUD **SI PHYSICS** and `ou.ShowPhysics` print the inspectable numbers. This is labeled simulation physics, not a laboratory measurement.
 
 Each tile observe runs a **sampling fidelity** model (`OUSampling`): ground walk vs aerial skim, procedural weather labels (Clear / Overcast / Gusty), slope/relief noise, multi-pass uncertainty reduction, and optional detail-layer bonus. Estimated uncertainty and a confidence scale attach to the observation; interpretations use that scale. Basin / low-relief tiles also get a soft-ground settle label on twin contact. The HUD **SURVEY SAMPLING** line and `ou.ShowSampling` show the last quality. This is a labeled simulation model — not a validated sensor and not weather science.
 
@@ -108,7 +113,8 @@ Implemented:
 Not implemented, and not claimed:
 
 - No medical simulation, combat system, or claim that field vitals equal physical health measurements.
-- No orbital mechanics, atmospheric reentry model, multi-body gravity, ISA atmosphere product, or claim that survey-orbit bands equal real spaceflight.
+- No orbital mechanics, atmospheric reentry model, multi-body gravity, certified ISA atmosphere product, or claim that survey-orbit bands equal real spaceflight.
+- No finite-element soil, no measured local gravity anomaly, and no claim that Chaos contact equals a laboratory drop test.
 - No validated sensor product, GRIB weather science, or soil-science model behind sampling / soft-ground labels.
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
 - No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.

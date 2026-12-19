@@ -1,5 +1,7 @@
 #include "OUFlight.h"
 
+#include "OUPhysics.h"
+
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -62,9 +64,7 @@ CraftState MakeDefault()
 
 float AtmosphereDensityRatio(float AltitudeMeters)
 {
-    const float H = std::max(0.f, AltitudeMeters);
-    const float Ratio = static_cast<float>(std::exp(static_cast<double>(-H / AtmosphereScaleHeightMeters)));
-    return std::clamp(Ratio, MinAtmosphereDensityRatio, 1.f);
+    return std::clamp(OUPhysics::AtmosphereDensityRatio(AltitudeMeters), MinAtmosphereDensityRatio, 1.f);
 }
 
 float ThrustEffectivenessFromDensity(float DensityRatio)
@@ -311,8 +311,8 @@ std::string ClaimLimit()
 
 std::string AtmosphereClaimLimit()
 {
-    return "Atmosphere density is a simple exponential label that scales thrust effectiveness and burn cost. "
-           "It is not an ISA product, not weather science, and not a physical experiment.";
+    return "Atmosphere density follows the ISA troposphere/stratosphere equations and scales rotor thrust "
+           "and burn cost. It is not a certified ISA product, not weather science, and not a physical experiment.";
 }
 
 } // namespace OUFlight

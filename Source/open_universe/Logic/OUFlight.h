@@ -6,6 +6,8 @@
 // not chemistry. Unreal-free so tools/test_survey_session.cpp exercises the same
 // rules. This is not a space sim and not a physical experiment.
 
+#include "OUPhysics.h"
+
 #include <string>
 
 namespace OUFlight
@@ -22,10 +24,10 @@ constexpr float DockRegenPerSecond = 12.f;
 constexpr float MinThrustForBurn = 0.05f;
 constexpr float BoardRangeCm = 700.f;
 constexpr float DisembarkMaxAltitudeMeters = 80.f;
-// Simple exponential atmosphere (ISA-like scale height). Labeled model, not weather science.
+// Field-model table still exposes a scale-height label; density itself comes from ISA.
 constexpr float AtmosphereScaleHeightMeters = 8500.f;
-constexpr float MinAtmosphereDensityRatio = 0.28f;
-constexpr float MinThrustEffectiveness = 0.35f;
+constexpr float MinAtmosphereDensityRatio = 0.05f;
+constexpr float MinThrustEffectiveness = 0.05f;
 
 enum class Mode
 {
@@ -69,9 +71,9 @@ CraftState MakeDefault();
 Band ClassifyBand(float AltitudeMeters);
 Mode DeriveMode(bool bPiloting, Band AltitudeBand, float VerticalVelocityMetersPerSecond);
 
-// Density ratio vs sea-level pad (exp decay). Clamped for playable survey altitudes.
+// ISA density ratio vs sea-level pad. Labeled atmosphere, not a certified ISA product.
 float AtmosphereDensityRatio(float AltitudeMeters);
-// How much commanded thrust converts to motion under the density label.
+// Rotor thrust tracks air density. Rockets are not modeled here.
 float ThrustEffectivenessFromDensity(float DensityRatio);
 
 // Apply one simulation tick. ThrustInput in [0,1]; VerticalVelocity for ascent/descent labeling.

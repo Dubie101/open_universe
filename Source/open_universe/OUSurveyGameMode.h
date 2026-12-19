@@ -209,6 +209,12 @@ public:
     FString GetSimStatusText() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetPhysicsHudLine() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
+    FString GetPhysicsStatusText() const;
+
+    UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")
     bool IsPilotingSurveyCraft() const;
 
     UFUNCTION(BlueprintPure, Category = "Open Universe|Survey")

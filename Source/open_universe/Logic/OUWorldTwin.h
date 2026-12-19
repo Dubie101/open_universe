@@ -21,7 +21,7 @@ enum class ClaimKind
 
 const char* ToString(ClaimKind Kind);
 
-// Earth-standard gravity assumed by Unreal Chaos in this slice. Labeled assumption, not a measured g.
+// Standard gravity used by the twin and Chaos. Simulation parameter, not a measured local g.
 constexpr float SimulatedGravityMetersPerSecond2 = 9.80665f;
 constexpr float SimulatedGravityCmPerSecond2 = 980.665f;
 

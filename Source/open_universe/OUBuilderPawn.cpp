@@ -1,5 +1,6 @@
 #include "OUBuilderPawn.h"
 
+#include "Logic/OUPhysics.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -65,9 +66,10 @@ AOUBuilderPawn::AOUBuilderPawn()
     {
         Move->bOrientRotationToMovement = true;
         Move->RotationRate = FRotator(0.f, 480.f, 0.f);
-        Move->MaxWalkSpeed = 520.f;
-        Move->MaxAcceleration = 2048.f;
-        Move->BrakingDecelerationWalking = 1600.f;
+        Move->MaxWalkSpeed = OUPhysics::MetersToCm(OUPhysics::BuilderWalkSpeedMps);
+        Move->MaxAcceleration = OUPhysics::MetersToCm(OUPhysics::WalkAccelMps2);
+        Move->BrakingDecelerationWalking = OUPhysics::MetersToCm(OUPhysics::WalkBrakeMps2);
+        Move->GroundFriction = OUPhysics::CompactedSoilStaticFriction * 8.f;
         Move->GravityScale = 1.f;
         Move->NavAgentProps.bCanJump = false;
     }

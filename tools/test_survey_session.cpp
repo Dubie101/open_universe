@@ -9,6 +9,7 @@
 #include "Logic/OUSimBatch.h"
 #include "Logic/OUFieldModel.h"
 #include "Logic/OUSimPerf.h"
+#include "Logic/OUPhysics.h"
 #include "Logic/OUInteract.h"
 #include "Logic/OUBuilderAgent.h"
 #include "Logic/OUPartBuilder.h"
@@ -1291,6 +1292,89 @@ void TestTwinSimIntegration()
     Expect(Craft.Propellant > Before, "docked fixed-step regen increases propellant");
 }
 
+void TestSiPhysics()
+{
+    Expect(std::fabs(OUPhysics::StandardGravityMetersPerSecond2 - 9.80665f) < 1.0e-6f, "standard gravity is 9.80665");
+    Expect(std::fabs(OUPhysics::StandardGravityCmPerSecond2 - 980.665f) < 1.0e-3f, "Unreal gravity matches SI");
+    Expect(std::fabs(OUPhysics::JumpTakeoffSpeedMps() - std::sqrt(2.f * 9.80665f * 0.40f)) < 1.0e-4f, "jump speed matches 0.40 m hop");
+    Expect(OUPhysics::PreferredWalkSpeedMps > 1.3f && OUPhysics::PreferredWalkSpeedMps < 1.5f, "walk speed is preferred gait");
+    Expect(OUPhysics::RecreationalJogSpeedMps > OUPhysics::PreferredWalkSpeedMps, "jog is faster than walk");
+
+    const OUPhysics::AtmosphereSample Sea = OUPhysics::SampleIsa(0.f);
+    Expect(std::fabs(Sea.TemperatureK - 288.15f) < 0.01f, "ISA sea-level temperature");
+    Expect(std::fabs(Sea.PressurePa - 101325.f) < 1.f, "ISA sea-level pressure");
+    Expect(std::fabs(Sea.DensityKgPerM3 - 1.225f) < 0.002f, "ISA sea-level density near 1.225");
+    Expect(std::fabs(Sea.DensityRatio - 1.f) < 0.002f, "sea-level density ratio is 1");
+
+    const OUPhysics::AtmosphereSample High = OUPhysics::SampleIsa(1500.f);
+    Expect(High.TemperatureK < Sea.TemperatureK, "ISA temperature falls with altitude");
+    Expect(High.PressurePa < Sea.PressurePa, "ISA pressure falls with altitude");
+    Expect(High.DensityRatio < 0.90f && High.DensityRatio > 0.80f, "ISA 1500 m density ratio is about 0.86");
+    Expect(OUFlight::AtmosphereDensityRatio(1500.f) < OUFlight::AtmosphereDensityRatio(100.f), "flight density uses ISA");
+
+    OUPhysics::RigidBody Vacuum = OUPhysics::MakeDefaultProbe(10.f);
+    Vacuum.DragCoefficient = 0.f;
+    Vacuum.ReferenceAreaM2 = 0.f;
+    const float Dt = 1.f / 60.f;
+    for (int I = 0; I < 60; ++I)
+    {
+        OUPhysics::StepRigidBody(Vacuum, Dt, OUPhysics::Vec3{}, 0.f);
+    }
+    const float ExpectedZ = 10.f - 0.5f * OUPhysics::StandardGravityMetersPerSecond2 * 1.f * 1.f;
+    // Semi-implicit Euler sits near the continuous 1/2 g t^2 after 1 s.
+    Expect(std::fabs(Vacuum.PositionM.Z - ExpectedZ) < 0.15f, "1 s vacuum drop is near 1/2 g t^2");
+    Expect(std::fabs(Vacuum.VelocityMps.Z + OUPhysics::StandardGravityMetersPerSecond2) < 0.05f, "1 s free-fall speed is g");
+
+    OUPhysics::RigidBody Probe = OUPhysics::MakeDefaultProbe(40.f);
+    const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(40.f);
+    for (int I = 0; I < 600; ++I)
+    {
+        OUPhysics::StepRigidBody(Probe, Dt, OUPhysics::Vec3{}, Air.DensityKgPerM3);
+    }
+    const float Terminal = OUPhysics::TerminalSpeedMps(
+        Probe.MassKg, Air.DensityKgPerM3, Probe.DragCoefficient, Probe.ReferenceAreaM2);
+    Expect(Terminal > 20.f, "probe terminal speed is tens of m/s");
+    Expect(std::fabs(-Probe.VelocityMps.Z - Terminal) / Terminal < 0.08f, "probe approaches quadratic-drag terminal speed");
+
+    OUPhysics::RigidBody Bounce = OUPhysics::MakeDefaultProbe(0.09f);
+    Bounce.VelocityMps.Z = -4.f;
+    Bounce.VelocityMps.X = 2.f;
+    Expect(OUPhysics::ResolveHorizontalContact(Bounce, 0.f, OUPhysics::ContactMaterial{}), "contact resolves on the plane");
+    Expect(Bounce.PositionM.Z >= OUPhysics::ProbeRadiusM - 1.0e-4f, "contact places center at radius");
+    Expect(Bounce.VelocityMps.Z > 0.f, "restitution reverses downward speed");
+    Expect(Bounce.VelocityMps.Z < 4.f * OUPhysics::ProbeRestitution + 0.05f, "rebound speed follows restitution");
+    Expect(Bounce.VelocityMps.X < 2.f, "kinetic friction slows tangential speed");
+
+    OUPhysics::CraftBody Craft = OUPhysics::MakeDefaultCraft();
+    Craft.Body.PositionM.Z = 20.f;
+    OUPhysics::CraftCommand Hover;
+    Hover.bAltitudeHold = true;
+    Hover.bPropellantAvailable = true;
+    const float StartZ = Craft.Body.PositionM.Z;
+    for (int I = 0; I < 60; ++I)
+    {
+        OUPhysics::StepCraft(Craft, Hover, Craft.Body.PositionM.Z, Dt);
+    }
+    Expect(std::fabs(Craft.Body.PositionM.Z - StartZ) < 1.5f, "altitude-hold hover stays near start height");
+    Expect(Craft.LastThrustNewtons > OUPhysics::CraftMassKg * 9.f, "hover thrust is on the order of weight");
+
+    OUPhysics::CraftBody Fall = OUPhysics::MakeDefaultCraft();
+    Fall.Body.PositionM.Z = 30.f;
+    OUPhysics::CraftCommand Dead;
+    Dead.bAltitudeHold = false;
+    Dead.bPropellantAvailable = false;
+    for (int I = 0; I < 30; ++I)
+    {
+        OUPhysics::StepCraft(Fall, Dead, Fall.Body.PositionM.Z, Dt);
+    }
+    Expect(Fall.Body.VelocityMps.Z < -3.f, "unpowered craft falls under gravity");
+    Expect(Fall.Body.PositionM.Z < 30.f, "unpowered craft loses altitude");
+
+    Expect(OUPhysics::FormatHudLine(Sea, 0.f, false).find("PHYS") != std::string::npos, "physics HUD names PHYS");
+    Expect(OUPhysics::FormatStatusText().find("SI PHYSICS KERNEL") != std::string::npos, "status names SI kernel");
+    Expect(OUPhysics::ClaimLimit().find("not a physical experiment") != std::string::npos, "physics claim stays bounded");
+}
+
 void TestWorldTwinContact()
 {
     const std::vector<float> Heights = {
@@ -1352,6 +1436,7 @@ int RunUnitTests()
     TestFieldModels();
     TestSimPerf();
     TestSpatialInterest();
+    TestSiPhysics();
     TestWorldTwinContact();
     TestScriptedDemo();
     if (Failures == 0)

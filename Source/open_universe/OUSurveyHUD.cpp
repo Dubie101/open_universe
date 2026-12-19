@@ -174,6 +174,12 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("fidelity labels, not sensors"), FLinearColor(0.55f, 0.6f, 0.56f), 168.f, SampleY + 8.f, Small, 1.f, false);
     DrawText(Sampling.HudLine, FLinearColor(0.88f, 0.9f, 0.84f), 36.f, SampleY + 28.f, Small, 1.f, false);
 
+    const float PhysicsY = SampleY + 62.f;
+    DrawPanel(20.f, PhysicsY, 430.f, 48.f, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
+    DrawText(TEXT("SI PHYSICS"), FLinearColor(0.78f, 0.74f, 0.58f), 36.f, PhysicsY + 6.f, Small, 1.f, false);
+    DrawText(TEXT("g / ISA / SI, not a lab"), FLinearColor(0.55f, 0.54f, 0.48f), 140.f, PhysicsY + 6.f, Small, 1.f, false);
+    DrawText(Mode ? Mode->GetPhysicsHudLine() : FString(TEXT("PHYS unavailable")), FLinearColor(0.9f, 0.88f, 0.78f), 36.f, PhysicsY + 26.f, Small, 0.9f, false);
+
     // SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
     // SESSION status + ou.ShowSim still expose telemetry).
     FOUSimSnapshot Sim;
@@ -186,7 +192,7 @@ void AOUSurveyHUD::DrawHUD()
         Sim.HudLine = TEXT("SIM unavailable");
     }
     const float SimPanelH = 48.f;
-    const float SimY = SampleY + 62.f;
+    const float SimY = PhysicsY + 56.f;
     if (SimY + SimPanelH + 8.f <= InteractY)
     {
         DrawPanel(20.f, SimY, 430.f, SimPanelH, FLinearColor(0.025f, 0.035f, 0.045f, 0.8f));
@@ -216,7 +222,7 @@ void AOUSurveyHUD::DrawHUD()
         DrawWrapped(Small, Prompt.Hints, 36.f, InteractY + 94.f, Width - 72.f, FLinearColor(0.74f, 0.75f, 0.66f), 0.9f, 1);
         const FString MoveHint = (Mode && Mode->IsPilotingSurveyCraft())
             ? TEXT("WASD thrust   Mouse look   Shift boost   Space up   Ctrl down   L disembark")
-            : TEXT("WASD move   Mouse look   Shift fly   Space up   Ctrl down   L craft");
+            : TEXT("WASD walk   Mouse look   Shift jog   Space jump   L craft");
         DrawText(MoveHint, FLinearColor(0.58f, 0.6f, 0.54f), 36.f, InteractY + 112.f, Small, 0.85f, false);
     }
 

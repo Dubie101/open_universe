@@ -10,6 +10,7 @@
 #include "Logic/OUInterest.h"
 #include "Logic/OUFieldModel.h"
 #include "Logic/OUSimPerf.h"
+#include "Logic/OUPhysics.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUAvatarAssistant.h"
 #include "OUBuilderPawn.h"
@@ -872,8 +873,10 @@ void AOUSurveyGameMode::NotifyCraftMoved(AOUSurveyCraft* InCraft, const FVector&
     if (!InCraft->IsPiloted())
     {
         InCraft->SetThrustEffectiveness(1.f);
+        InCraft->SetPropellantAvailable(true);
         return;
     }
+    InCraft->SetPropellantAvailable(FlightState.Propellant > 0.f);
     const float Thrust = InCraft->GetThrustMagnitude();
     const float VerticalMps = InCraft->GetVerticalSpeedCmPerSec() * 0.01f;
     std::string Message;
@@ -1867,6 +1870,8 @@ FString AOUSurveyGameMode::GetStatusText() const
     Status += TEXT("\n");
     Status += Utf8ToFString(OUFlight::FormatHudLine(FlightState));
     Status += TEXT("\n");
+    Status += GetPhysicsHudLine();
+    Status += TEXT("\n");
     if (bHasSampleQuality)
     {
         Status += Utf8ToFString(OUSampling::FormatHudLine(LastSampleQuality));
@@ -2019,6 +2024,32 @@ FString AOUSurveyGameMode::GetSimStatusText() const
         nullptr));
     Text += TEXT("\n");
     Text += Utf8ToFString(OUSimPerf::BuildDefaultReport().StatusText);
+    return Text;
+}
+
+FString AOUSurveyGameMode::GetPhysicsHudLine() const
+{
+    float AltitudeM = 0.f;
+    float CraftSpeed = 0.f;
+    const bool bPiloting = FlightState.bPiloting;
+    if (SurveyCraft)
+    {
+        AltitudeM = GetCraftAltitudeMeters(SurveyCraft->GetActorLocation());
+        CraftSpeed = SurveyCraft->GetSpeedMetersPerSecond();
+    }
+    else if (Explorer)
+    {
+        AltitudeM = FMath::Max(0.f, (Explorer->GetActorLocation().Z - FlightGroundRefZCm) * 0.01f);
+    }
+    const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(AltitudeM);
+    return Utf8ToFString(OUPhysics::FormatHudLine(Air, CraftSpeed, bPiloting));
+}
+
+FString AOUSurveyGameMode::GetPhysicsStatusText() const
+{
+    FString Text = Utf8ToFString(OUPhysics::FormatStatusText());
+    Text += TEXT("\n");
+    Text += GetPhysicsHudLine();
     return Text;
 }
 
