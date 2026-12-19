@@ -152,6 +152,7 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
 
         const float AltitudeM = FMath::Max(0.f, (GetActorLocation().Z - PadLocationCm.Z) * 0.01f);
         OUPhysics::StepCraft(Craft, Command, AltitudeM, DeltaSeconds);
+        LastThrustCommand = OUPhysics::CraftBurnFraction(Craft, Command);
 
         const FVector TargetCm(
             OUPhysics::MetersToCm(Craft.Body.PositionM.X),
@@ -184,6 +185,7 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
     {
         VelocityMps = FVector::ZeroVector;
         SpeedMetersPerSecond = 0.f;
+        LastThrustCommand = 0.f;
     }
 
     const FVector Location = GetActorLocation();
@@ -246,6 +248,7 @@ void AOUSurveyCraft::UnPossessed()
     RightAxis = 0.f;
     VelocityMps = FVector::ZeroVector;
     SpeedMetersPerSecond = 0.f;
+    LastThrustCommand = 0.f;
     if (Movement)
     {
         Movement->StopMovementImmediately();
@@ -259,17 +262,9 @@ void AOUSurveyCraft::SetPadLocation(const FVector& WorldCm)
 
 float AOUSurveyCraft::GetThrustMagnitude() const
 {
-    float Mag = FMath::Abs(ForwardAxis) + FMath::Abs(RightAxis);
-    if (bAscend || bDescend)
-    {
-        Mag += 1.f;
-    }
-    else if (bPiloted && bPropellantAvailable)
-    {
-        // Hovering still burns: altitude-hold thrust is a real command, not idle.
-        Mag += 0.45f;
-    }
-    return FMath::Clamp(Mag, 0.f, 1.f);
+    // Propellant burn follows the SI rotor force from the last StepCraft, including
+    // hover collective and a near-zero burn on full descend.
+    return bPiloted ? FMath::Clamp(LastThrustCommand, 0.f, 1.f) : 0.f;
 }
 
 void AOUSurveyCraft::SetStatusLabel(const FString& InLabel)

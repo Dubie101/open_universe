@@ -90,6 +90,7 @@ private:
     float VerticalSpeedCmPerSec = 0.f;
     float ThrustEffectiveness = 1.f;
     float SpeedMetersPerSecond = 0.f;
+    float LastThrustCommand = 0.f;
     bool bPropellantAvailable = true;
     FVector VelocityMps = FVector::ZeroVector;
     FVector PreviousLocationCm = FVector::ZeroVector;

@@ -279,7 +279,7 @@ Source/open_universe/Logic/OUPhysics.cpp,246,not steal collective from altitude-
 Source/open_universe/Logic/OUPhysics.cpp,260,Descend by reducing collective below weight. Rotors do not reverse into the ground.
 Source/open_universe/Logic/OUPhysics.cpp,266,Cancel weight and damp vertical speed so hands-off flight holds altitude.
 Source/open_universe/Logic/OUPhysics.cpp,267,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
-Source/open_universe/Logic/OUPhysics.cpp,349,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,370,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."
@@ -298,7 +298,9 @@ Source/open_universe/Logic/OUPhysics.h,121,Semi-implicit Euler. ExtraForceN is t
 Source/open_universe/Logic/OUPhysics.h,124,Resolve contact with a horizontal plane at SurfaceZMeters. Returns true if a contact was resolved.
 Source/open_universe/Logic/OUPhysics.h,126,Coulomb kinetic friction on horizontal speed: Δv = mu_k * g * dt.
 Source/open_universe/Logic/OUPhysics.h,132,"Integrate one craft step: rotor thrust (density-scaled), ISA drag, Earth gravity, optional hover."
-Source/open_universe/Logic/OUPhysics.h,139,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.h,134,Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
+Source/open_universe/Logic/OUPhysics.h,136,"LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0."
+Source/open_universe/Logic/OUPhysics.h,143,namespace OUPhysics
 Source/open_universe/Logic/OUResearch.cpp,116,namespace OUResearch
 Source/open_universe/Logic/OUResearch.h,3,Portable research records for the survey loop.
 Source/open_universe/Logic/OUResearch.h,4,Hypotheses are interpretations linked to observation fingerprints — not unlocks or tech-tree nodes.
@@ -447,7 +449,8 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,269,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,265,"Propellant burn follows the SI rotor force from the last StepCraft, including"
+Source/open_universe/OUSurveyCraft.cpp,266,hover collective and a near-zero burn on full descend.
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace
@@ -464,6 +467,7 @@ Source/open_universe/OUSurveyGameMode.cpp,599,STEP 5: enrich with inspectable fi
 Source/open_universe/OUSurveyGameMode.cpp,872,Docked pad regen is owned by sim-core flight.dock_regen (STEP 2 fixed steps).
 Source/open_universe/OUSurveyGameMode.cpp,973,Match prior 0.5 s timer: PeriodSteps=30 at 60 Hz fixed dt.
 Source/open_universe/OUSurveyGameMode.cpp,1305,"If the agent assembled while blocked on another proposal, retry once the path is clear."
+Source/open_universe/OUSurveyGameMode.cpp,2042,"On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft."
 Source/open_universe/OUSurveyGameMode.h,43,"* Fall below the field: apply fall damage, rescue teleport, respawn if downed."
 Source/open_universe/OUSurveyGameMode.h,47,* Apply a field-kit heal (Y). Bonus when standing on an Established facility tile.
 Source/open_universe/OUSurveyGameMode.h,51,* Board or disembark the survey craft (L). Thin flight slice — not a space sim.

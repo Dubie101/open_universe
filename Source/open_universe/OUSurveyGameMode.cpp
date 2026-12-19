@@ -2032,14 +2032,15 @@ FString AOUSurveyGameMode::GetPhysicsHudLine() const
     float AltitudeM = 0.f;
     float CraftSpeed = 0.f;
     const bool bPiloting = FlightState.bPiloting;
-    if (SurveyCraft)
+    if (bPiloting && SurveyCraft)
     {
         AltitudeM = GetCraftAltitudeMeters(SurveyCraft->GetActorLocation());
         CraftSpeed = SurveyCraft->GetSpeedMetersPerSecond();
     }
     else if (Explorer)
     {
-        AltitudeM = FMath::Max(0.f, (Explorer->GetActorLocation().Z - FlightGroundRefZCm) * 0.01f);
+        // On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft.
+        AltitudeM = GetCraftAltitudeMeters(Explorer->GetActorLocation());
     }
     const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(AltitudeM);
     return Utf8ToFString(OUPhysics::FormatHudLine(Air, CraftSpeed, bPiloting));

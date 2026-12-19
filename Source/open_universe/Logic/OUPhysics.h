@@ -131,6 +131,10 @@ RigidBody MakeDefaultProbe(float HeightMeters);
 
 // Integrate one craft step: rotor thrust (density-scaled), ISA drag, Earth gravity, optional hover.
 void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMeters, float DeltaSeconds);
+// Rotor force budget after density and flameout. Used so propellant burn tracks actual thrust.
+float CraftAvailableThrustN(const CraftCommand& Command, float DensityRatio);
+// LastThrustNewtons / available thrust, clamped to [0, 1]. Full descend collective is near 0.
+float CraftBurnFraction(const CraftBody& Craft, const CraftCommand& Command);
 
 std::string FormatHudLine(const AtmosphereSample& Air, float CraftSpeedMps, bool bPiloting);
 std::string FormatStatusText();

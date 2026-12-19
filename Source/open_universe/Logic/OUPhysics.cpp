@@ -294,6 +294,27 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     Craft.LastSpeedMps = Length(Craft.Body.VelocityMps);
 }
 
+float CraftAvailableThrustN(const CraftCommand& Command, float DensityRatio)
+{
+    if (!Command.bPropellantAvailable)
+    {
+        return 0.f;
+    }
+    const float WeightN = CraftMassKg * StandardGravityMetersPerSecond2;
+    const float ThrustToWeight = Command.bBoost ? CraftBoostThrustToWeight : CraftMaxThrustToWeight;
+    return WeightN * ThrustToWeight * std::max(0.05f, DensityRatio);
+}
+
+float CraftBurnFraction(const CraftBody& Craft, const CraftCommand& Command)
+{
+    const float MaxN = CraftAvailableThrustN(Command, Craft.LastDensityRatio);
+    if (MaxN <= 1.0e-4f)
+    {
+        return 0.f;
+    }
+    return Clamp(Craft.LastThrustNewtons / MaxN, 0.f, 1.f);
+}
+
 std::string FormatHudLine(const AtmosphereSample& Air, float CraftSpeedMps, bool bPiloting)
 {
     std::ostringstream Stream;

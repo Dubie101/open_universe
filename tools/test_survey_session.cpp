@@ -1412,6 +1412,9 @@ void TestSiPhysics()
     Expect(Descend.Body.VelocityMps.Z < -2.f, "full descend loses altitude");
     Expect(Descend.Body.VelocityMps.Z > -8.f, "descend is collective reduction, not inverted 3 g thrust");
     Expect(Descend.LastThrustNewtons < OUPhysics::CraftMassKg * 2.f, "full descend collective is near zero");
+    Expect(OUPhysics::CraftBurnFraction(Descend, Down) < 0.05f, "full descend burn fraction follows near-zero collective");
+    Expect(OUPhysics::CraftBurnFraction(Craft, Hover) > 0.40f, "hover burn fraction follows weight-canceling thrust");
+    Expect(OUPhysics::CraftBurnFraction(Craft, Hover) < 0.60f, "hover burn is about half of max T/W 2.00");
 
     OUPhysics::Vec3 Slide{4.f, 0.f, 0.f};
     OUPhysics::ApplyKineticFriction(Slide, 0.20f, OUPhysics::CompactedSoilKineticFriction);
