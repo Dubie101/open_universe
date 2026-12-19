@@ -174,11 +174,16 @@ void AOUSurveyHUD::DrawHUD()
     DrawText(TEXT("fidelity labels, not sensors"), FLinearColor(0.55f, 0.6f, 0.56f), 168.f, SampleY + 8.f, Small, 1.f, false);
     DrawText(Sampling.HudLine, FLinearColor(0.88f, 0.9f, 0.84f), 36.f, SampleY + 28.f, Small, 1.f, false);
 
+    const float PhysicsPanelH = 48.f;
     const float PhysicsY = SampleY + 62.f;
-    DrawPanel(20.f, PhysicsY, 430.f, 48.f, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
-    DrawText(TEXT("SI PHYSICS"), FLinearColor(0.78f, 0.74f, 0.58f), 36.f, PhysicsY + 6.f, Small, 1.f, false);
-    DrawText(TEXT("g / ISA / SI, not a lab"), FLinearColor(0.55f, 0.54f, 0.48f), 140.f, PhysicsY + 6.f, Small, 1.f, false);
-    DrawText(Mode ? Mode->GetPhysicsHudLine() : FString(TEXT("PHYS unavailable")), FLinearColor(0.9f, 0.88f, 0.78f), 36.f, PhysicsY + 26.f, Small, 0.9f, false);
+    const bool bShowPhysics = PhysicsY + PhysicsPanelH + 8.f <= InteractY;
+    if (bShowPhysics)
+    {
+        DrawPanel(20.f, PhysicsY, 430.f, PhysicsPanelH, FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
+        DrawText(TEXT("SI PHYSICS"), FLinearColor(0.78f, 0.74f, 0.58f), 36.f, PhysicsY + 6.f, Small, 1.f, false);
+        DrawText(TEXT("g / ISA / SI, not a lab"), FLinearColor(0.55f, 0.54f, 0.48f), 140.f, PhysicsY + 6.f, Small, 1.f, false);
+        DrawText(Mode ? Mode->GetPhysicsHudLine() : FString(TEXT("PHYS unavailable")), FLinearColor(0.9f, 0.88f, 0.78f), 36.f, PhysicsY + 26.f, Small, 0.9f, false);
+    }
 
     // SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
     // SESSION status + ou.ShowSim still expose telemetry).
@@ -192,7 +197,7 @@ void AOUSurveyHUD::DrawHUD()
         Sim.HudLine = TEXT("SIM unavailable");
     }
     const float SimPanelH = 48.f;
-    const float SimY = PhysicsY + 56.f;
+    const float SimY = bShowPhysics ? PhysicsY + 56.f : SampleY + 62.f;
     if (SimY + SimPanelH + 8.f <= InteractY)
     {
         DrawPanel(20.f, SimY, 430.f, SimPanelH, FLinearColor(0.025f, 0.035f, 0.045f, 0.8f));

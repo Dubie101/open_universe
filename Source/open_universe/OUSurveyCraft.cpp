@@ -160,14 +160,15 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
         const FVector DeltaCm = TargetCm - GetActorLocation();
         FHitResult Hit;
         Movement->SafeMoveUpdatedComponent(DeltaCm, GetActorRotation(), true, Hit);
+        VelocityMps = FVector(Craft.Body.VelocityMps.X, Craft.Body.VelocityMps.Y, Craft.Body.VelocityMps.Z);
         if (Hit.bBlockingHit)
         {
             Movement->SlideAlongSurface(DeltaCm, 1.f - Hit.Time, Hit.Normal, Hit, true);
-            VelocityMps = FVector::ZeroVector;
-        }
-        else
-        {
-            VelocityMps = FVector(Craft.Body.VelocityMps.X, Craft.Body.VelocityMps.Y, Craft.Body.VelocityMps.Z);
+            const float IntoSurface = FVector::DotProduct(VelocityMps, Hit.Normal);
+            if (IntoSurface < 0.f)
+            {
+                VelocityMps -= Hit.Normal * IntoSurface;
+            }
         }
         SpeedMetersPerSecond = VelocityMps.Size();
         Movement->Velocity = VelocityMps * 100.f;

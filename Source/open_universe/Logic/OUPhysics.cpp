@@ -232,9 +232,15 @@ void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMete
     Vec3 Thrust{};
     const float Vertical = Clamp(Command.Vertical, -1.f, 1.f);
     float HorizBudgetN = MaxThrustN;
-    if (std::fabs(Vertical) > 0.05f)
+    if (Vertical > 0.05f)
     {
         Thrust.Z += Vertical * MaxThrustN;
+        HorizBudgetN = 0.f;
+    }
+    else if (Vertical < -0.05f && Command.bPropellantAvailable && MaxThrustN > 0.f)
+    {
+        // Descend by reducing collective below weight. Rotors do not reverse into the ground.
+        Thrust.Z += WeightN * std::max(0.f, 1.f + Vertical);
         HorizBudgetN = 0.f;
     }
     else if (Command.bAltitudeHold && Command.bPropellantAvailable && MaxThrustN > 0.f)

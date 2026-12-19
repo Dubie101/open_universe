@@ -274,8 +274,9 @@ Source/open_universe/Logic/OUPartRegistry.h,128,namespace OUPartRegistry
 Source/open_universe/Logic/OUPhysics.cpp,47,namespace
 Source/open_universe/Logic/OUPhysics.cpp,227,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
 Source/open_universe/Logic/OUPhysics.cpp,228,not steal collective from altitude-hold.
-Source/open_universe/Logic/OUPhysics.cpp,242,Keep enough collective to cancel weight while translating.
-Source/open_universe/Logic/OUPhysics.cpp,321,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,242,Descend by reducing collective below weight. Rotors do not reverse into the ground.
+Source/open_universe/Logic/OUPhysics.cpp,248,Keep enough collective to cancel weight while translating.
+Source/open_universe/Logic/OUPhysics.cpp,327,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, and the survey probe all use inspectable SI values."
@@ -442,7 +443,7 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,262,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,263,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace
@@ -472,8 +473,8 @@ Source/open_universe/OUSurveyGameMode.h,118,* Spawn/dispatch an AI builder pawn 
 Source/open_universe/OUSurveyGameMode.h,137,* Write a community scan-detail pack under Saved/CommunityPacks.
 Source/open_universe/OUSurveyGameMode.h,141,* Stage the newest community pack under Saved/CommunityPacks for authorize-gated merge.
 Source/open_universe/OUSurveyGameMode.h,175,* Context-sensitive interaction prompt + optional feedback toast for the HUD.
-Source/open_universe/OUSurveyHUD.cpp,183,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
-Source/open_universe/OUSurveyHUD.cpp,184,SESSION status + ou.ShowSim still expose telemetry).
+Source/open_universe/OUSurveyHUD.cpp,188,SIM CORE panel only when it clears the bottom interaction strip (short viewports skip it;
+Source/open_universe/OUSurveyHUD.cpp,189,SESSION status + ou.ShowSim still expose telemetry).
 Source/open_universe/OUSurveyTypes.h,63,"* Context-sensitive interaction prompt for the survey HUD (record guidance, not a score)."
 Source/open_universe/OUSurveyTypes.h,100,"* Explorer field-vitals snapshot for the survey HUD (simulation readiness, not medical truth)."
 Source/open_universe/OUSurveyTypes.h,131,"* Survey-craft flight snapshot for the HUD (transit labels, not orbital mechanics)."

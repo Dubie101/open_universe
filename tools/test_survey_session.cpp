@@ -1394,6 +1394,20 @@ void TestSiPhysics()
     Expect(Fall.Body.VelocityMps.Z < -3.f, "unpowered craft falls under gravity");
     Expect(Fall.Body.PositionM.Z < 30.f, "unpowered craft loses altitude");
 
+    OUPhysics::CraftBody Descend = OUPhysics::MakeDefaultCraft();
+    Descend.Body.PositionM.Z = 25.f;
+    OUPhysics::CraftCommand Down;
+    Down.bAltitudeHold = false;
+    Down.bPropellantAvailable = true;
+    Down.Vertical = -1.f;
+    for (int I = 0; I < 30; ++I)
+    {
+        OUPhysics::StepCraft(Descend, Down, Descend.Body.PositionM.Z, Dt);
+    }
+    Expect(Descend.Body.VelocityMps.Z < -2.f, "full descend loses altitude");
+    Expect(Descend.Body.VelocityMps.Z > -8.f, "descend is collective reduction, not inverted 3 g thrust");
+    Expect(Descend.LastThrustNewtons < OUPhysics::CraftMassKg * 2.f, "full descend collective is near zero");
+
     Expect(OUPhysics::FormatHudLine(Sea, 0.f, false).find("PHYS") != std::string::npos, "physics HUD names PHYS");
     Expect(OUPhysics::FormatStatusText().find("SI PHYSICS KERNEL") != std::string::npos, "status names SI kernel");
     Expect(OUPhysics::ClaimLimit().find("not a physical experiment") != std::string::npos, "physics claim stays bounded");
