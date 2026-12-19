@@ -203,7 +203,13 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
     }
 
     const FVector Location = GetActorLocation();
-    if (DeltaSeconds > KINDA_SMALL_NUMBER)
+    if (bPiloted)
+    {
+        // 60 Hz skip frames do not move the actor. Report SI vertical speed so
+        // OUFlight Descent/Ascent does not flicker to ~0 above 60 FPS.
+        VerticalSpeedCmPerSec = VelocityMps.Z * 100.f;
+    }
+    else if (DeltaSeconds > KINDA_SMALL_NUMBER)
     {
         VerticalSpeedCmPerSec = (Location.Z - PreviousLocationCm.Z) / DeltaSeconds;
     }

@@ -485,10 +485,12 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,284,OUFlight::TickFlight still treats this as a stick command and applies its own
-Source/open_universe/OUSurveyCraft.cpp,285,"boost and density burn labels. Full descend is collective 0, so it must not"
-Source/open_universe/OUSurveyCraft.cpp,286,report a full-thrust command.
-Source/open_universe/OUSurveyCraft.cpp,298,"Hovering still burns: altitude-hold thrust is a real command, not idle."
+Source/open_universe/OUSurveyCraft.cpp,208,60 Hz skip frames do not move the actor. Report SI vertical speed so
+Source/open_universe/OUSurveyCraft.cpp,209,OUFlight Descent/Ascent does not flicker to ~0 above 60 FPS.
+Source/open_universe/OUSurveyCraft.cpp,290,OUFlight::TickFlight still treats this as a stick command and applies its own
+Source/open_universe/OUSurveyCraft.cpp,291,"boost and density burn labels. Full descend is collective 0, so it must not"
+Source/open_universe/OUSurveyCraft.cpp,292,report a full-thrust command.
+Source/open_universe/OUSurveyCraft.cpp,304,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace
