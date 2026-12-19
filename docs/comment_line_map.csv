@@ -449,8 +449,10 @@ Source/open_universe/OUSurveyBridge.cpp,20,namespace
 Source/open_universe/OUSurveyBridge.h,3,Included only from cpp files. UHT should not parse this header.
 Source/open_universe/OUSurveyConsole.cpp,527,namespace OUSurveyConsolePrivate
 Source/open_universe/OUSurveyCraft.cpp,33,SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
-Source/open_universe/OUSurveyCraft.cpp,265,"Propellant burn follows the SI rotor force from the last StepCraft, including"
-Source/open_universe/OUSurveyCraft.cpp,266,hover collective and a near-zero burn on full descend.
+Source/open_universe/OUSurveyCraft.cpp,269,OUFlight::TickFlight still treats this as a stick command and applies its own
+Source/open_universe/OUSurveyCraft.cpp,270,"boost and density burn labels. Full descend is collective 0, so it must not"
+Source/open_universe/OUSurveyCraft.cpp,271,report a full-thrust command.
+Source/open_universe/OUSurveyCraft.cpp,283,"Hovering still burns: altitude-hold thrust is a real command, not idle."
 Source/open_universe/OUSurveyCraft.h,15,Thin survey-craft vehicle for aerial / transit / survey-orbit skim. Playable field-transit slice — not orbital mechanics and not a space sim.
 Source/open_universe/OUSurveyCraft.h,40,* Atmosphere-scaled thrust effectiveness from OUFlight (1 = sea-level pad).
 Source/open_universe/OUSurveyGameMode.cpp,71,namespace

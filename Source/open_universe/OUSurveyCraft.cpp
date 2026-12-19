@@ -262,9 +262,28 @@ void AOUSurveyCraft::SetPadLocation(const FVector& WorldCm)
 
 float AOUSurveyCraft::GetThrustMagnitude() const
 {
-    // Propellant burn follows the SI rotor force from the last StepCraft, including
-    // hover collective and a near-zero burn on full descend.
-    return bPiloted ? FMath::Clamp(LastThrustCommand, 0.f, 1.f) : 0.f;
+    if (!bPiloted)
+    {
+        return 0.f;
+    }
+    // OUFlight::TickFlight still treats this as a stick command and applies its own
+    // boost and density burn labels. Full descend is collective 0, so it must not
+    // report a full-thrust command.
+    if (bDescend && !bAscend)
+    {
+        return 0.f;
+    }
+    float Mag = FMath::Abs(ForwardAxis) + FMath::Abs(RightAxis);
+    if (bAscend)
+    {
+        Mag += 1.f;
+    }
+    else if (bPropellantAvailable)
+    {
+        // Hovering still burns: altitude-hold thrust is a real command, not idle.
+        Mag += 0.45f;
+    }
+    return FMath::Clamp(Mag, 0.f, 1.f);
 }
 
 void AOUSurveyCraft::SetStatusLabel(const FString& InLabel)
