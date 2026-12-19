@@ -4,7 +4,7 @@ This is a single-player field survey on the existing voxel ingest and tile APIs.
 
 ## Play
 
-Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/Entry`). The game mode is `OUSurveyGameMode`. There is no project Content map; the survey is built at runtime from a 3 by 3 procedural grid.
+Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/Entry`). The game mode is `OUSurveyGameMode`. There is no project Content map; the survey is built at runtime from a 3 by 3 grid. If `Data/survey/elevation.asc` (or `.csv` / uncompressed `.tif`) is present, `OULocalIngest` reads that local file. Otherwise elevation stays the labeled `procedural://survey/elevation` fallback.
 
 | Input | Action |
 |---|---|
@@ -69,7 +69,7 @@ After the physics-probe decision, Iona may propose **ContributeScanDetail**: an 
 
 Share detail overlays as files: `ou.ExportCommunityPack` writes `Saved/CommunityPacks/pack_*.json` (`ou_community_pack_v1`). Another session can `ou.ImportCommunityPack` to stage the newest pack; Iona proposes **MergeCommunityPack**, and E authorize-merges overlays locally (existing local detail is not overwritten). This is file export/import only — not an online workshop, not multiplayer sync, and not GIS ground truth.
 
-After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle stub. Authorizing places a labeled staging-pad marker and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
+After the physics-probe decision, Iona may propose **EstablishFieldFacility**: a thin Prototype → Established lifecycle record. Authorizing places a labeled staging-pad marker from engine basic shapes and records the facility as Established in the session. That label is an authorized survey claim, not PartBuilder construction and not physical validation.
 
 After the facility decision, Iona may propose **FileResearchHypothesis** (interpretation linked to an observation fingerprint), then **CommitModularPart** (portable PartBuilder Prototype instrument mount), then **EstablishModularPart** (Prototype → Established), then **RecordReplicationNote** if the hypothesis was authorized, then **MountPartOnFacility** when both the facility and part were authorized Established, then **RunExperimentRecipe** (field instrument baseline → optional site consistency when that recipe unlocks). Press **J** for the field journal. Press **B** for the in-game PartBuilder: **N** begin a draft at the current tile, **M** cycle mesh presets, **O** add socket presets, **G** propose an authorize-gated commit, **U** clear the draft (`ou.ShowPartBuilder` dumps the same panel). Press **H** to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a Prototype draft (`part.agent_mount`), and queues CommitModularPart for your **E/X** authorization (`K` / `ou.ShowBuilderAgent` status; `ou.SpawnBuilder` same as H). The builder is a local rules FSM — not an LLM and never auto-authorizes. A ready player or AI-builder draft is what gets committed; otherwise CommitModularPart still uses the default instrument-mount draft. On start, the newest `Saved/Sessions/catalog_*.json` is restored when present (`ou.LoadSession` does the same). Successful catalog-changing executes also write `Saved/Sessions/catalog_<session>.json` and `Saved/Parts/*.json`. None of these are discoveries, tech unlocks, or independent lab replication. See `docs/phased_roadmap.md`.
 
@@ -100,32 +100,34 @@ Implemented:
 - Authorized Chaos physics probe deploy onto the surveyed twin mesh (`DeployPhysicsProbe`).
 - Portable base + detail scan layers (`OUScanLayers`) with authorize-gated `ContributeScanDetail` and `ou.ListScanLayers`.
 - Portable community scan-detail packs (`OUCommunityPack`) with `ou.ExportCommunityPack` / `ou.ImportCommunityPack` and authorize-gated `MergeCommunityPack`.
-- Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` stub (world marker + session record).
+- Portable Prototype vs Established facility lifecycle (`OULifecycle`) and authorize-gated `EstablishFieldFacility` (engine-shape marker + session record).
 - Portable research hypotheses (`OUResearch`) with authorize-gated `FileResearchHypothesis` and `RecordReplicationNote`.
 - Portable experiment recipes (`OUExperiment`) with authorize-gated `RunExperimentRecipe`, method capability labels, recipe chaining, and `ou.ListRecipes`.
 - Field journal HUD/console (`J` / `ou.ShowJournal`) summarizing facilities, hypotheses, parts, mounts, and recipes as records.
 - Portable PartBuilder registry (`OUPartRegistry`) with authorize-gated `CommitModularPart`, `EstablishModularPart`, and `MountPartOnFacility` (Prototype → Established + socket mount; world markers).
-- In-game PartBuilder assemble HUD (`OUPartBuilder` + **B** panel): mesh/socket presets, draft validation, propose → E/X authorize-gated commit; not CAD import and not cooked asset packs.
+- In-game PartBuilder assemble HUD (`OUPartBuilder` + **B** panel): mesh/socket presets, draft validation, propose → E/X authorize-gated commit; not cooked asset packs.
+- Compiled UObject PartBuilder (`Source/open_universe/Asset/`): STL/OBJ triangle import. Success requires parsed geometry. Not a cooked StaticMesh.
 - AI builder characters (`OUBuilderAgent` + `AOUBuilderPawn`): **H** dispatch / **K** status; walk → assemble → authorize-gated commit contribution; local FSM only.
 - Portable session catalog persistence (`OUSessionPersist`) with auto-write, start restore, `ou.SaveSession`, and `ou.LoadSession` (includes experiment runs + capabilities).
-- Volume load and rebuild calls into the existing voxel volume API.
+- Volume load and rebuild calls into the existing voxel volume API. Rebuild flushes extract and rebuilds the visible mesh from the heightfield extract.
+- Portable local ingest (`OULocalIngest`) for ASCII/CSV/uncompressed TIFF drop-ins under `Data/survey/`.
 
 Not implemented, and not claimed:
 
 - No medical simulation, combat system, or claim that field vitals equal physical health measurements.
 - No certified ISA atmosphere product, no ephemeris, and no claim that survey-orbit bands equal real spaceflight. Orbital speed, Moon/Sun tides, and the flown Sutton-Graves reentry path are kernel diagnostics. The 18 kg VTOL cannot fly those trajectories.
-- No laboratory soil cores, and no claim that Chaos contact equals a laboratory drop test. The 3-D continuum patch and the 1-D column use inspectable fixture moduli.
-- No validated sensor product, GRIB weather science, or laboratory soil-science model behind sampling / soft-ground labels.
+- No laboratory soil cores, and no claim that Chaos contact equals a laboratory drop test. The 3-D continuum patch and the 1-D column use inspectable fixture moduli unless a local soil CSV sample is present. A CSV sample is still not a laboratory core.
+- No validated sensor product, GRIB weather science, or laboratory soil-science model behind sampling / soft-ground labels. A local weather CSV sample can replace the procedural weather label; it is not GRIB.
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
-- No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.
+- No cooked socketed actors from imported geometry. STL/OBJ import stores triangles; it does not cook a StaticMesh.
 - No LLM-driven builders, BehaviorTree/AIModule navigation, or auto-authorize of establish/mount chains.
 - No full experiment recipe authoring UI. Catalog restore does not rewrite tile observations already walked this session.
 - No large language model, no network call, and no account or personal-data collection. The assistant does not ask for a callsign.
-- No validated sensor. Elevation and satellite tiles use the procedural ingest fallback. `VerticalScale` below 1 is clamped by that existing ingest path, so the 0.25 survey setting does not reduce amplitude below the clamp.
-- The visible terrain is a centimeter mesh shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
-- World-twin Chaos contact is a simulation against that procedural mesh. It is not GIS ground truth and not a lab measurement of gravity or materials.
-- `RequestRegion` asks sources to load. The current volume does not extract a rendered surface from that request.
-- `ForceRebuildAll` clears dirty chunks. It is a request record, not a completed mesh rebuild.
+- No validated sensor. Elevation and satellite tiles use local drop-in files when present, otherwise the labeled procedural ingest fallback. File ingest applies `VerticalScale`. The procedural path still clamps `VerticalScale` below 1, so the 0.25 survey setting does not reduce procedural amplitude below the clamp.
+- The visible terrain is a centimeter mesh of the heightfield extract, shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.
+- World-twin Chaos contact is a simulation against that surveyed mesh. It is not GIS ground truth and not a lab measurement of gravity or materials.
+- `RequestRegion` asks sources to load and then flushes extract into chunk meshes. The walk surface remains the heightfield extract of the surveyed elevation samples.
+- Rebuild flushes dirty-chunk extract and rebuilds the visible heightfield extract mesh. DualContouring is recorded when it produces triangles; it does not replace the walk mesh.
 - This repository does not contain a cooked or packaged game. A machine without Unreal Engine 5.4 can run the rules tests only.
 
 ## Checks without Unreal

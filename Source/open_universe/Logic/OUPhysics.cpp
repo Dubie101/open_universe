@@ -148,6 +148,33 @@ float SpeedOfSoundMps(float TemperatureK)
     return std::sqrt(AirGamma * DryAirGasConstantJPerKgK * T);
 }
 
+AtmosphereSample SampleSurveyAtmosphere(float AltitudeMeters, const LocalWeatherSample* FileSample)
+{
+    AtmosphereSample Out = SampleIsa(AltitudeMeters);
+    if (FileSample == nullptr || !FileSample->bValid)
+    {
+        return Out;
+    }
+    const AtmosphereSample SeaIsa = SampleIsa(0.f);
+    const float FileDensity = FileSample->DensityKgPerM3 > 0.f
+        ? FileSample->DensityKgPerM3
+        : FileSample->PressurePa / (DryAirGasConstantJPerKgK * std::max(1.f, FileSample->TemperatureK));
+    const float Scale = SeaIsa.DensityKgPerM3 > 1.0e-6f ? (Out.DensityKgPerM3 / SeaIsa.DensityKgPerM3) : 1.f;
+    Out.TemperatureK = FileSample->TemperatureK + (Out.TemperatureK - SeaIsa.TemperatureK);
+    Out.PressurePa = FileSample->PressurePa * (Out.PressurePa / std::max(1.f, SeaIsa.PressurePa));
+    Out.DensityKgPerM3 = FileDensity * Scale;
+    Out.DensityRatio = IsaSeaLevelDensityKgPerM3 > 1.0e-6f ? (Out.DensityKgPerM3 / IsaSeaLevelDensityKgPerM3) : 1.f;
+    Out.SpeedOfSoundMps = SpeedOfSoundMps(Out.TemperatureK);
+    return Out;
+}
+
+const char* AtmosphereSourceLabel(bool bHasFileSample)
+{
+    return bHasFileSample
+        ? "local weather CSV sample, not GRIB and not a certified ISA product"
+        : "ICAO ISA formula, not a certified ISA product";
+}
+
 AtmosphereSample SampleIsa(float AltitudeMeters)
 {
     AtmosphereSample Out;
@@ -349,6 +376,35 @@ SoilProfile SoilProfileFromLabels(float Moisture, float Compliance)
         return CompactedSoilProfile();
     }
     return SoftSoilProfile(Moisture, Compliance);
+}
+
+SoilProfile SoilProfileFromFileOrLabels(
+    bool bHasFileSample,
+    float YoungsPa,
+    float Poisson,
+    float BulkDensity,
+    float Moisture,
+    float LabelMoisture,
+    float LabelCompliance)
+{
+    if (!bHasFileSample || !(YoungsPa > 0.f) || !(BulkDensity > 0.f))
+    {
+        return SoilProfileFromLabels(LabelMoisture, LabelCompliance);
+    }
+    SoilProfile Out;
+    Out.YoungsModulusPa = YoungsPa;
+    Out.PoissonRatio = Clamp(Poisson, 0.05f, 0.49f);
+    Out.BulkDensityKgPerM3 = BulkDensity;
+    Out.Moisture = Clamp(Moisture, 0.f, 1.f);
+    Out.Compliance = Clamp(Moisture, 0.f, 1.f);
+    return Out;
+}
+
+const char* SoilSourceLabel(bool bHasFileSample)
+{
+    return bHasFileSample
+        ? "local soil CSV sample, not a laboratory core"
+        : "fixture moduli, not laboratory soil cores";
 }
 
 float ConstrainedModulusPa(float YoungsModulusPa, float PoissonRatio)
@@ -1051,14 +1107,14 @@ RigidBody MakeDefaultProbe(float HeightMeters)
     return Probe;
 }
 
-void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMeters, float DeltaSeconds)
+void StepCraft(CraftBody& Craft, const CraftCommand& Command, float AltitudeMeters, float DeltaSeconds, const LocalWeatherSample* FileWeather)
 {
     if (DeltaSeconds <= 0.f)
     {
         return;
     }
 
-    const AtmosphereSample Air = SampleIsa(AltitudeMeters);
+    const AtmosphereSample Air = SampleSurveyAtmosphere(AltitudeMeters, FileWeather);
     Craft.LastDensityRatio = Air.DensityRatio;
     const float LocalG = LocalGravityMps2(AltitudeMeters, Craft.Body.TerrainHeightM);
     Craft.LastLocalGravityMps2 = LocalG;

@@ -89,6 +89,63 @@ void UVoxelVolumeComponent::ForceRebuildAll()
     }
 }
 
+int32 UVoxelVolumeComponent::CountExtractedMeshes() const
+{
+    int32 Count = 0;
+    for (const TPair<FVoxelChunkKey, TObjectPtr<UVoxelChunk>>& Pair : LoadedChunks)
+    {
+        if (Pair.Value && Pair.Value->ExtractedMesh.HasTriangles())
+        {
+            ++Count;
+        }
+    }
+    return Count;
+}
+
+int32 UVoxelVolumeComponent::FlushExtractNow()
+{
+    for (int32 Index = PendingLoadFutures.Num() - 1; Index >= 0; --Index)
+    {
+        if (!PendingLoadFutures[Index].IsReady())
+        {
+            continue;
+        }
+        UVoxelDataPacket* Packet = PendingLoadFutures[Index].Get();
+        const FVoxelChunkKey Key = PendingLoadKeys[Index];
+        PendingLoadFutures.RemoveAt(Index);
+        PendingLoadKeys.RemoveAt(Index);
+        OnDataPacketReceived(Key, Packet);
+    }
+
+    EnsureRuntimeObjects();
+    TArray<FVoxelChunkKey> Keys = DirtyChunks.Array();
+    DirtyChunks.Reset();
+    for (const FVoxelChunkKey& Key : Keys)
+    {
+        UVoxelChunk* Chunk = FindChunk(Key);
+        if (!Chunk)
+        {
+            continue;
+        }
+
+        TArray<UVoxelDataPacket*> ToFuse;
+        ToFuse.Reserve(Chunk->SourcePackets.Num());
+        for (UVoxelDataPacket* Packet : Chunk->SourcePackets)
+        {
+            ToFuse.Add(Packet);
+        }
+        if (ToFuse.Num() > 0)
+        {
+            Chunk->LastPacket = FusionProcessor->FusePackets(ToFuse);
+        }
+        if (MeshGenerator && Chunk->LastPacket)
+        {
+            Chunk->ExtractedMesh = MeshGenerator->BuildMeshFromPacket(Chunk->LastPacket);
+        }
+    }
+    return CountExtractedMeshes();
+}
+
 float UVoxelVolumeComponent::GetVoxelSizeAtLOD(int32 LOD) const
 {
     return VoxelSize * FMath::Pow(2.0f, static_cast<float>(FMath::Max(0, LOD)));

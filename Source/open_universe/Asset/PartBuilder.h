@@ -1,5 +1,3 @@
-// Source/open_universe/Asset/PartBuilder.h
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -7,6 +5,11 @@
 #include "PartDefinition.h"
 #include "PartBuilder.generated.h"
 
+/**
+ * UObject PartBuilder compiled into the open_universe module.
+ * STL/OBJ import stores parsed triangles. It does not cook a StaticMesh.
+ * The playable HUD loop remains portable OUPartBuilder.
+ */
 UCLASS(BlueprintType, Blueprintable)
 class OPEN_UNIVERSE_API UPartBuilder : public UObject
 {
@@ -15,9 +18,6 @@ class OPEN_UNIVERSE_API UPartBuilder : public UObject
 public:
 	UPartBuilder();
 
-	// ---------------------------------------------------------------------
-	// Construction
-	// ---------------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	void BeginPart(FName PartId, const FString& DisplayName);
 
@@ -39,21 +39,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	void Clear();
 
-	// ---------------------------------------------------------------------
-	// Observation
-	// ---------------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	FPartValidationReport Validate() const;
 
 	UFUNCTION(BlueprintPure, Category = "Open Universe|PartBuilder")
-	const FPartDefinition& GetCurrentDefinition() const;
+	const FPartDefinition& GetCurrentDefinition() const { return Current; }
 
 	UFUNCTION(BlueprintPure, Category = "Open Universe|PartBuilder")
-	bool HasPendingCommit() const;
+	bool HasPendingCommit() const { return PendingToken.bValid; }
 
-	// ---------------------------------------------------------------------
-	// Authorization
-	// ---------------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	bool RequestCommit(const FString& Reason, FPartCommitToken& OutToken);
 
@@ -63,9 +57,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	void DenyCommit();
 
-	// ---------------------------------------------------------------------
-	// Registry
-	// ---------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "Open Universe|PartBuilder")
 	bool HasCommittedPart(FName PartId) const;
 
@@ -75,9 +66,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder")
 	void GetAllCommittedPartIds(TArray<FName>& OutIds) const;
 
-	// ---------------------------------------------------------------------
-	// CAD / Mesh Import
-	// ---------------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "Open Universe|PartBuilder|Import")
 	bool ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation);
 
@@ -85,11 +73,9 @@ public:
 	bool ImportFromFile(const FString& FilePath, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation);
 
 	UFUNCTION(BlueprintPure, Category = "Open Universe|PartBuilder|Import")
-	const FPartImportObservation& GetLastImportObservation() const;
+	const FPartImportObservation& GetLastImportObservation() const { return LastImport; }
 
 private:
-	// ========== All private members go here ==========
-
 	UPROPERTY()
 	FPartDefinition Current;
 
@@ -104,11 +90,5 @@ private:
 
 	int32 NextNonce = 1;
 
-	// Non-UFUNCTION helpers
 	FString ComputeFingerprint(const FPartDefinition& Def) const;
-
-	UStaticMesh* CreateTempStaticMeshFromTriangles(
-		const TArray<FVector>& Vertices,
-		const TArray<int32>& Indices,
-		const FString& MeshName) const;
 };

@@ -66,6 +66,35 @@ const char* ToString(Weather Value)
     return "Clear";
 }
 
+Weather ClassifyWeatherFromFile(float WindMps, bool bHasWind, const std::string& Label)
+{
+    std::string Lower = Label;
+    for (char& C : Lower)
+    {
+        if (C >= 'A' && C <= 'Z')
+        {
+            C = static_cast<char>(C - 'A' + 'a');
+        }
+    }
+    if (Lower.find("gust") != std::string::npos)
+    {
+        return Weather::Gusty;
+    }
+    if (Lower.find("overcast") != std::string::npos || Lower.find("cloud") != std::string::npos)
+    {
+        return Weather::Overcast;
+    }
+    if (Lower.find("clear") != std::string::npos)
+    {
+        return Weather::Clear;
+    }
+    if (bHasWind && WindMps >= 8.f)
+    {
+        return Weather::Gusty;
+    }
+    return Weather::Clear;
+}
+
 Weather ClassifyWeather(int TileX, int TileY, float SessionSeconds)
 {
     // Deterministic fixture: tile hash + slow session phase. Labeled procedural weather, not GRIB.
@@ -107,7 +136,7 @@ Quality Evaluate(const Context& Ctx)
 {
     Quality Out;
     Out.PlatformKind = Ctx.PlatformKind;
-    Out.WeatherKind = ClassifyWeather(Ctx.TileX, Ctx.TileY, Ctx.SessionSeconds);
+    Out.WeatherKind = Ctx.bHasFileWeather ? Ctx.FileWeather : ClassifyWeather(Ctx.TileX, Ctx.TileY, Ctx.SessionSeconds);
     // Visit count only — aerial mode bonus must not compound into stored PassCount.
     Out.PassCount = std::max(1, Ctx.PriorPassCount + 1);
     Out.bSoftGround = IsSoftGroundTile(Ctx.TileX, Ctx.TileY);
@@ -216,7 +245,7 @@ std::string FormatStatusText(const Quality& Item)
 std::string ClaimLimit()
 {
     return "Sampling quality is a labeled simulation model for field-survey fidelity. "
-           "Weather labels are procedural fixtures, not forecasts. "
+           "Weather labels are procedural fixtures unless a local weather CSV sample is present; neither is GRIB or a forecast. "
            "Uncertainty and confidence scales are not a validated sensor product "
            "and not a physical experiment.";
 }

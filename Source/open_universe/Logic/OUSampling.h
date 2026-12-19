@@ -53,6 +53,8 @@ struct Context
     int TileX = 0;
     int TileY = 0;
     float SessionSeconds = 0.f;
+    bool bHasFileWeather = false;
+    Weather FileWeather = Weather::Clear;
 };
 
 struct Quality
@@ -71,6 +73,8 @@ struct Quality
 
 // Deterministic procedural weather label from tile + session time. Not a forecast product.
 Weather ClassifyWeather(int TileX, int TileY, float SessionSeconds);
+// Map a local weather CSV sample onto the survey weather labels. Not GRIB.
+Weather ClassifyWeatherFromFile(float WindMps, bool bHasWind, const std::string& Label);
 
 // Ground walk when not piloting; aerial skim while piloting above the surface band.
 Platform ClassifyPlatform(bool bPiloting, float AltitudeMeters);

@@ -23,7 +23,29 @@ bool UElevationDataSource::CanProvideData(const FBox& WorldBounds) const
 
 UVoxelDataPacket* UElevationDataSource::LoadGeoTIFFRegion(const FBox& Bounds, float Resolution) const
 {
-    // TODO: Replace procedural fallback with GDAL open/read + reprojection pipeline.
+    // Reads local ESRI ASCII Grid, CSV raster, or uncompressed TIFF/GeoTIFF.
+    // Does not link GDAL and does not reproject. procedural:// keeps the labeled fallback.
+    if (UVoxelDataPacket* Local = TryBuildPacketFromLocalRaster(
+            DataPath,
+            Bounds,
+            Resolution,
+            SensorType,
+            FMath::Max(0.0f, VerticalScale),
+            false))
+    {
+        if (bFillNoData)
+        {
+            for (float& Value : Local->HeightData)
+            {
+                if (FMath::IsNearlyEqual(Value, NoDataValue, 0.001f))
+                {
+                    Value = 0.0f;
+                }
+            }
+        }
+        return Local;
+    }
+
     UVoxelDataPacket* Packet = BuildProceduralPacket(
         Bounds,
         Resolution,

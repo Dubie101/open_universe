@@ -1,8 +1,9 @@
-// Source/open_universe/Asset/PartBuilder.cpp
+#include "PartBuilder.h"
 
-#include "Asset/PartBuilder.h"
 #include "Engine/StaticMesh.h"
+#include "Logic/OUCadMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/Paths.h"
 
 UPartBuilder::UPartBuilder()
 {
@@ -34,7 +35,6 @@ void UPartBuilder::AddSocket(FName SocketName, const FTransform& RelativeTransfo
 
 void UPartBuilder::SetMaterialSlot(int32 SlotIndex, UMaterialInterface* Material)
 {
-	// Replace existing slot or append
 	for (FPartMaterialSlot& Slot : Current.MaterialSlots)
 	{
 		if (Slot.SlotIndex == SlotIndex)
@@ -65,6 +65,7 @@ void UPartBuilder::Clear()
 {
 	Current = FPartDefinition();
 	PendingToken = FPartCommitToken();
+	LastImport = FPartImportObservation();
 }
 
 FPartValidationReport UPartBuilder::Validate() const
@@ -87,16 +88,24 @@ FPartValidationReport UPartBuilder::Validate() const
 
 	const bool bHasMesh = !Current.BaseMesh.IsNull();
 	const bool bHasDensity = Current.DensityVolume.Num() > 0;
+	const bool bHasImported = Current.HasImportedTriangles();
 
-	if (!bHasMesh && !bHasDensity)
+	if (!bHasMesh && !bHasDensity && !bHasImported)
 	{
-		Report.Errors.Add(TEXT("No geometry. Provide either a BaseMesh or a DensityVolume."));
+		Report.Errors.Add(TEXT("No geometry. Provide a BaseMesh, a DensityVolume, or parsed STL/OBJ triangles."));
 	}
 	else
 	{
 		if (bHasMesh)
 		{
 			Report.Observations.Add(TEXT("BaseMesh soft reference is present."));
+		}
+		if (bHasImported)
+		{
+			Report.Observations.Add(FString::Printf(
+				TEXT("Imported triangles: %d verts, %d indices. Not a cooked StaticMesh."),
+				Current.ImportedVertices.Num(),
+				Current.ImportedIndices.Num()));
 		}
 		if (bHasDensity)
 		{
@@ -122,13 +131,6 @@ FPartValidationReport UPartBuilder::Validate() const
 		{
 			Report.Errors.Add(TEXT("A socket has a None name."));
 		}
-	}
-
-	Report.Observations.Add(FString::Printf(TEXT("Material slots: %d"), Current.MaterialSlots.Num()));
-
-	if (!Current.MeasurementNotes.IsEmpty())
-	{
-		Report.Observations.Add(FString::Printf(TEXT("Measurement notes recorded (%d chars)."), Current.MeasurementNotes.Len()));
 	}
 
 	Report.bIsValid = Report.Errors.Num() == 0;
@@ -166,11 +168,9 @@ bool UPartBuilder::AuthorizeAndCommit(const FPartCommitToken& Token, FPartDefini
 		Token.PartId != PendingToken.PartId ||
 		Token.PayloadFingerprint != PendingToken.PayloadFingerprint)
 	{
-		// Token does not match the pending work — refuse.
 		return false;
 	}
 
-	// Final observation check
 	if (!Validate().bIsValid)
 	{
 		return false;
@@ -178,10 +178,7 @@ bool UPartBuilder::AuthorizeAndCommit(const FPartCommitToken& Token, FPartDefini
 
 	Current.Fingerprint = Token.PayloadFingerprint;
 	CommittedParts.Add(Current.PartId, Current);
-
 	OutCommitted = Current;
-
-	// Clear pending state after successful write
 	PendingToken = FPartCommitToken();
 	return true;
 }
@@ -213,8 +210,6 @@ void UPartBuilder::GetAllCommittedPartIds(TArray<FName>& OutIds) const
 
 FString UPartBuilder::ComputeFingerprint(const FPartDefinition& Def) const
 {
-	// Simple deterministic fingerprint (FNV-1a style) of the canonical fields.
-	// Later this can be replaced by a proper hash of a serialized canonical form.
 	uint32 Hash = 2166136261u;
 
 	auto Mix = [&Hash](const FString& S)
@@ -232,16 +227,13 @@ FString UPartBuilder::ComputeFingerprint(const FPartDefinition& Def) const
 	Mix(Def.BaseMesh.ToSoftObjectPath().ToString());
 	Mix(FString::FromInt(Def.Sockets.Num()));
 	Mix(FString::FromInt(Def.DensityVolume.Num()));
+	Mix(FString::FromInt(Def.ImportedVertices.Num()));
+	Mix(FString::FromInt(Def.ImportedIndices.Num()));
 	Mix(Def.DensityResolution.ToString());
 	Mix(Def.MeasurementNotes);
 
 	return FString::Printf(TEXT("%08x"), Hash);
-
-#include "Asset/PartBuilder.h"
-#include "Engine/StaticMesh.h"
-#include "Misc/FileHelper.h"
-#include "HAL/PlatformFilemanager.h"
-// ... other includes as needed
+}
 
 bool UPartBuilder::ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation)
 {
@@ -257,7 +249,6 @@ bool UPartBuilder::ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const F
 	BeginPart(PartId, DisplayName.IsEmpty() ? Mesh->GetName() : DisplayName);
 	SetBaseMesh(Mesh);
 
-	// Observation only
 	OutObservation.SourceFormat = TEXT("StaticMesh");
 	OutObservation.SourcePath = Mesh->GetPathName();
 	if (Mesh->GetRenderData() && Mesh->GetRenderData()->LODResources.Num() > 0)
@@ -274,7 +265,7 @@ bool UPartBuilder::ImportFromStaticMesh(UStaticMesh* Mesh, FName PartId, const F
 		TEXT("Imported from StaticMesh %s | Verts %d | Tris %d"),
 		*Mesh->GetName(), OutObservation.VertexCount, OutObservation.TriangleCount));
 
-	return true;
+	return OutObservation.VertexCount > 0 || !Current.BaseMesh.IsNull();
 }
 
 bool UPartBuilder::ImportFromFile(const FString& FilePath, FName PartId, const FString& DisplayName, FPartImportObservation& OutObservation)
@@ -285,55 +276,48 @@ bool UPartBuilder::ImportFromFile(const FString& FilePath, FName PartId, const F
 	if (!FPaths::FileExists(FilePath))
 	{
 		OutObservation.Notes = FString::Printf(TEXT("File does not exist: %s"), *FilePath);
+		LastImport = OutObservation;
 		return false;
 	}
 
-	const FString Ext = FPaths::GetExtension(FilePath).ToLower();
+	OUCadMesh::Mesh Parsed;
+	std::string Error;
+	if (!OUCadMesh::LoadMeshFile(TCHAR_TO_UTF8(*FilePath), Parsed, Error) || !Parsed.bValid)
+	{
+		OutObservation.SourcePath = FilePath;
+		OutObservation.SourceFormat = FPaths::GetExtension(FilePath).ToUpper();
+		OutObservation.Notes = FString(UTF8_TO_TCHAR(Error.c_str()));
+		LastImport = OutObservation;
+		return false;
+	}
+
+	BeginPart(PartId, DisplayName.IsEmpty() ? FPaths::GetBaseFilename(FilePath) : DisplayName);
+	Current.ImportedVertices.Reset();
+	Current.ImportedIndices.Reset();
+	FBox Bounds(ForceInit);
+	for (const OUCadMesh::Vec3& Vertex : Parsed.Vertices)
+	{
+		const FVector Point(Vertex.X, Vertex.Y, Vertex.Z);
+		Current.ImportedVertices.Add(Point);
+		Bounds += Point;
+	}
+	for (const int Index : Parsed.Indices)
+	{
+		Current.ImportedIndices.Add(Index);
+	}
+
 	OutObservation.SourcePath = FilePath;
-	OutObservation.SourceFormat = Ext.ToUpper();
-
-	// --- STL path (most common CAD export) ---
-	if (Ext == TEXT("stl"))
-	{
-		// Minimal binary/ASCII STL loader (keep foundation dependency-free).
-		// Full production version can later call UnrealSTL or Assimp if you add the plugin.
-		TArray<uint8> FileData;
-		if (!FFileHelper::LoadFileToArray(FileData, *FilePath))
-		{
-			OutObservation.Notes = TEXT("Failed to read STL file.");
-			return false;
-		}
-
-		// TODO: implement robust STL parser here (binary preferred).
-		// For the foundation we record the observation and leave geometry population
-		// as a clear extension point so the authorization model stays pure.
-
-		OutObservation.Notes = TEXT("STL detected. Geometry parser extension point ready. "
-			"Convert complex CAD (STEP) to STL offline, then re-import, or implement full STL reader.");
-		LastImport = OutObservation;
-
-		// Still create a valid part shell so the rest of the pipeline can be tested
-		BeginPart(PartId, DisplayName.IsEmpty() ? FPaths::GetBaseFilename(FilePath) : DisplayName);
-		SetMeasurementNotes(OutObservation.Notes);
-		return true; // observation succeeded; geometry can be filled by next iteration
-	}
-
-	// --- OBJ path ---
-	if (Ext == TEXT("obj"))
-	{
-		OutObservation.Notes = TEXT("OBJ detected. Geometry parser extension point ready.");
-		LastImport = OutObservation;
-
-		BeginPart(PartId, DisplayName.IsEmpty() ? FPaths::GetBaseFilename(FilePath) : DisplayName);
-		SetMeasurementNotes(OutObservation.Notes);
-		return true;
-	}
-
-	OutObservation.Notes = FString::Printf(
-		TEXT("Unsupported format '%s'. Supported for foundation: STL, OBJ. "
-			 "For STEP/IGES use Datasmith or convert offline to STL/OBJ first."),
-		*Ext);
+	OutObservation.SourceFormat = FString(UTF8_TO_TCHAR(Parsed.Format.c_str()));
+	OutObservation.VertexCount = Current.ImportedVertices.Num();
+	OutObservation.TriangleCount = Current.ImportedIndices.Num() / 3;
+	OutObservation.Bounds = Bounds;
+	OutObservation.Notes = FString(UTF8_TO_TCHAR(Parsed.Notes.c_str()));
 	LastImport = OutObservation;
-	return false;
-}
+	SetMeasurementNotes(FString::Printf(
+		TEXT("Imported %s from %s | Verts %d | Tris %d. Not a cooked StaticMesh."),
+		*OutObservation.SourceFormat,
+		*FilePath,
+		OutObservation.VertexCount,
+		OutObservation.TriangleCount));
+	return Current.HasImportedTriangles();
 }

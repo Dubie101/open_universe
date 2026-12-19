@@ -227,7 +227,7 @@ TwinStatus Summarize(const std::vector<Heightfield>& Fields, float DisplayLiftMe
         + std::to_string(Status.TileCount) + " tiles. Observed range "
         + FormatFixed(Status.MinObservedMeters, 2) + " to " + FormatFixed(Status.MaxObservedMeters, 2)
         + " m. Display lift " + FormatFixed(DisplayLiftMeters, 2) + " m aligns the walkable mesh.";
-    Status.LimitText = "Chaos collision and gravity here are a simulated twin, not a physical experiment. Claims stay proportional to the procedural survey mesh.";
+    Status.LimitText = "Chaos collision and gravity here are a simulated twin, not a physical experiment. Claims stay proportional to the surveyed heightfield extract.";
     return Status;
 }
 

@@ -139,7 +139,7 @@ void AOUSurveyGameMode::StartPlay()
 {
     EnsureSession();
     EnqueueSpeech(ToSpeech(SessionState->Session.Start()), false);
-    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from the procedural ingest fallback, not a validated sensor. The visible mesh is shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
+    EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Map note: the far corner tile is a labeled calibration spike. It is a harness artifact, not a field measurement and not a discovery. Terrain samples come from local drop-in files when present, otherwise the procedural ingest fallback. Neither is a validated sensor. The visible mesh is the heightfield extract, shifted so the lowest sample sits near the ground. Spoken heights stay in the original sample meters.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("World twin note: the surveyed heightfield cooks complex collision for walking and for an authorized Chaos physics probe. Measured tiles also record a coarse base-layer map; Iona may later propose a higher-quality scan detail overlay that does not delete the base. Observed samples stay separate from simulated contact predictions. Unreal Chaos here is game physics, not a physical experiment.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Research note: after a facility decision, Iona may propose filing a research hypothesis, committing a Prototype modular part, establishing that part, recording a replication note, mounting the part on the facility, and running experiment recipes. Hypotheses and recipe runs are interpretations/method records linked to observations. They are not discoveries, tech unlocks, or independent lab replication. Press J for the field journal. Catalog persistence writes under Saved/Sessions and Saved/Parts.")), false);
     EnqueueSpeech(ToSpeech(SessionState->Session.NoteSystem("Builder note: press H to dispatch an AI-controlled Field Tech pawn that walks to the current tile, assembles a PartBuilder Prototype draft, and queues CommitModularPart for your E/X authorization. Press K for the builder status panel. The agent is a local rules FSM, not an LLM, and never auto-authorizes.")), false);
@@ -472,7 +472,7 @@ void AOUSurveyGameMode::TickMeshBudgetWork()
     }
     DeferredMeshJobs = Deferred;
     LastMeshBudgetNote = FString::Printf(
-        TEXT("Mesh budget labels: DualContouring=%d SurfaceNets=%d Deferred=%d (Background). Not a completed extract."),
+        TEXT("Mesh budget labels: DualContouring=%d SurfaceNets=%d Deferred=%d (Background). Visible walk mesh is the heightfield extract; DualContouring is recorded when it produces triangles."),
         NearJobs,
         MidJobs,
         Deferred);
@@ -618,6 +618,14 @@ void AOUSurveyGameMode::NotifyExplorerMoved(const FVector& WorldCm)
     SampleCtx.TileX = X;
     SampleCtx.TileY = Y;
     SampleCtx.SessionSeconds = SimTime;
+    if (SurveyWorld && SurveyWorld->HasWeatherFileSample())
+    {
+        SampleCtx.bHasFileWeather = true;
+        SampleCtx.FileWeather = OUSampling::ClassifyWeatherFromFile(
+            SurveyWorld->WeatherWindMps(),
+            SurveyWorld->WeatherWindMps() > 0.f,
+            TCHAR_TO_UTF8(*SurveyWorld->WeatherLabel()));
+    }
     OUFieldModel::EnrichSamplingContext(SampleCtx, FieldSnap);
     const OUSampling::Quality SampleQuality = OUSampling::Evaluate(SampleCtx);
     LastSampleQuality = SampleQuality;
@@ -1113,7 +1121,7 @@ void AOUSurveyGameMode::AuthorizePending()
         }
         case OULogic::ProposalKind::RebuildVolume:
             Outcome = SurveyWorld->RebuildVolume();
-            bSucceeded = Outcome.StartsWith(TEXT("ForceRebuildAll was called."));
+            bSucceeded = Outcome.StartsWith(TEXT("Rebuilt visible survey mesh from heightfield extract."));
             break;
         case OULogic::ProposalKind::FileFieldReport:
         {
@@ -2052,8 +2060,24 @@ FString AOUSurveyGameMode::GetPhysicsHudLine() const
         // On foot the SI PHYSICS rho line is the explorer's ISA sample, not the parked pad craft.
         AltitudeM = GetCraftAltitudeMeters(Explorer->GetActorLocation());
     }
-    const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(AltitudeM);
+    OUPhysics::LocalWeatherSample FileWeather;
+    const bool bFileWeather = FillLocalWeatherSample(FileWeather);
+    const OUPhysics::AtmosphereSample Air = OUPhysics::SampleSurveyAtmosphere(AltitudeM, bFileWeather ? &FileWeather : nullptr);
     return Utf8ToFString(OUPhysics::FormatHudLine(Air, CraftSpeed, bPiloting));
+}
+
+bool AOUSurveyGameMode::FillLocalWeatherSample(OUPhysics::LocalWeatherSample& OutSample) const
+{
+    OutSample = OUPhysics::LocalWeatherSample{};
+    if (!SurveyWorld || !SurveyWorld->HasWeatherFileSample())
+    {
+        return false;
+    }
+    OutSample.bValid = true;
+    OutSample.TemperatureK = SurveyWorld->WeatherTemperatureK();
+    OutSample.PressurePa = SurveyWorld->WeatherPressurePa();
+    OutSample.DensityKgPerM3 = SurveyWorld->WeatherDensityKgPerM3();
+    return true;
 }
 
 FString AOUSurveyGameMode::GetPhysicsStatusText() const
@@ -2061,6 +2085,15 @@ FString AOUSurveyGameMode::GetPhysicsStatusText() const
     FString Text = Utf8ToFString(OUPhysics::FormatStatusText());
     Text += TEXT("\n");
     Text += GetPhysicsHudLine();
+    if (SurveyWorld)
+    {
+        Text += TEXT("\n");
+        Text += SurveyWorld->GetIngestStatusText();
+        Text += TEXT("\nSoil: ");
+        Text += UTF8_TO_TCHAR(OUPhysics::SoilSourceLabel(SurveyWorld->HasSoilFileSample()));
+        Text += TEXT("\nAtmosphere: ");
+        Text += UTF8_TO_TCHAR(OUPhysics::AtmosphereSourceLabel(SurveyWorld->HasWeatherFileSample()));
+    }
     return Text;
 }
 
