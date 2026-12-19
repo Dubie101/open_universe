@@ -144,7 +144,8 @@ ContactPrediction PredictContact(
     float XMeters,
     float YMeters,
     float ProbeRadiusMeters,
-    float SoftGroundSettleMeters)
+    float SoftGroundSettleMeters,
+    float SoilFeSettleMeters)
 {
     ContactPrediction Result;
     Result.QueryXMeters = XMeters;
@@ -161,10 +162,11 @@ ContactPrediction PredictContact(
     Result.ObservedSurfaceMeters = Height;
     Result.SlopeDegrees = Slope;
     Result.SoftGroundSettleMeters = std::max(0.f, SoftGroundSettleMeters);
+    Result.SoilFeSettleMeters = std::max(0.f, SoilFeSettleMeters);
     // Simulated contact places the probe center above the lifted mesh by the probe radius.
-    // Soft-ground settle lowers contact Z as a labeled twin adjustment (not soil science).
+    // Soft-ground settle stays a sampling label. FE soil settlement is the mechanical sink.
     Result.SimulatedContactZMeters = Height + Field.DisplayLiftMeters + std::max(0.f, ProbeRadiusMeters)
-        - Result.SoftGroundSettleMeters;
+        - Result.SoftGroundSettleMeters - Result.SoilFeSettleMeters;
     Result.SimulatedContactZCm = Result.SimulatedContactZMeters * 100.f;
 
     Result.ObservationText = "Observed surface height at query is " + FormatFixed(Height, 2)
@@ -177,9 +179,13 @@ ContactPrediction PredictContact(
     {
         Result.SimulationText += " and soft-ground settle " + FormatFixed(Result.SoftGroundSettleMeters, 2) + " m";
     }
+    if (Result.SoilFeSettleMeters > 0.f)
+    {
+        Result.SimulationText += " and FE soil settle " + FormatFixed(Result.SoilFeSettleMeters, 5) + " m";
+    }
     Result.SimulationText += ". Standard gravity " + FormatFixed(SimulatedGravityMetersPerSecond2, 5)
         + " m/s^2. This is Unreal Chaos simulation physics, not a physical experiment.";
-    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. Soft-ground settle is a labeled twin adjustment, not soil science. It is not an independently validated sensor product.";
+    Result.LimitText = "Twin contact is a prediction from the surveyed heightfield mesh. Soft-ground settle is a sampling label. FE soil settle is a 1-D column model with inspectable fixture moduli, not laboratory soil cores. It is not an independently validated sensor product.";
     return Result;
 }
 

@@ -173,7 +173,8 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
             if (Hit.Normal.Z > 0.40f)
             {
                 OUPhysics::Vec3 Vel{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
-                OUPhysics::ApplyKineticFriction(Vel, DeltaSeconds, OUPhysics::CompactedSoilKineticFriction);
+                const OUPhysics::SoilProfile Soil = OUPhysics::CompactedSoilProfile();
+                OUPhysics::ApplyKineticFriction(Vel, DeltaSeconds, Soil.KineticFriction);
                 VelocityMps = FVector(Vel.X, Vel.Y, Vel.Z);
             }
         }

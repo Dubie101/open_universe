@@ -38,7 +38,7 @@ Open the project in Unreal Engine 5.4 and play the default map (`/Engine/Maps/En
 | Console `ou.ToggleFlight` | Same as L — board or disembark the survey craft |
 | Console `ou.ShowSampling` | Print survey sampling fidelity (platform / weather / uncertainty) |
 | Console `ou.ShowSim` | Print portable sim-core status (fixed step / cadence / fingerprint) |
-| Console `ou.ShowPhysics` | Print SI physics kernel status (gravity / ISA / locomotion / probe / craft) |
+| Console `ou.ShowPhysics` | Print SI physics kernel status (gravity / ISA / soil / orbit / inertia / probe / craft) |
 | Console `ou.ShowJournal` | Print the field journal to the log |
 | Console `ou.ListParts` | List committed modular parts and socket mounts |
 | Console `ou.ListRecipes` | List experiment recipes, runs, and method capabilities |
@@ -57,7 +57,7 @@ On foot the explorer walks at a preferred gait of **1.40 m/s**, jogs at **3.20 m
 
 A **survey craft** parks near the start pad. Press **L** (or `ou.ToggleFlight`) when nearby to board. While piloting: WASD thrust, Space/Ctrl vertical, Shift boost. The craft is an **18 kg** survey VTOL with Earth gravity, quadratic drag, ISA air density, and altitude-hold hover while propellant remains. Climb through Ascent → Transit → SurveyOrbit altitude bands for an aerial pass over the grid; tile observe still runs from craft position. Descend near the surface band and press **L** again to disembark. ISA **atmosphere** density reduces rotor thrust and raises propellant burn at altitude (HUD ATM %). Bands and propellant stay survey labels — not orbital mechanics, not a certified ISA product, not chemistry, and not a space sim.
 
-The portable **OUPhysics** kernel publishes standard gravity **9.80665 m/s²**, ISA troposphere/stratosphere density, quadratic drag, Coulomb contact, and the probe/craft SI values. Chaos `DefaultGravityZ` is **−980.665 cm/s²**. The authorized probe is a **2.50 kg**, **0.10 m** radius sphere with sphere drag and compacted-soil restitution/friction. HUD **SI PHYSICS** and `ou.ShowPhysics` print the inspectable numbers. This is labeled simulation physics, not a laboratory measurement.
+The portable **OUPhysics** kernel publishes standard gravity **9.80665 m/s²**, inverse-square local g, ISA layers through 86 km, quadratic drag, Coulomb contact, a 1-D finite-element soil column, orbital diagnostics, Sutton-Graves reentry heating, and probe/craft inertia tensors. Chaos `DefaultGravityZ` is **−980.665 cm/s²**. The authorized probe is a **2.50 kg**, **0.10 m** radius aluminium shell with sphere drag, compacted-soil restitution/friction, and a thick-shell inertia tensor. Twin contact reports FE soil settlement under the probe load; the **0.18 m** soft-ground value stays a sampling label. Survey-orbit bands remain altitude labels — circular speed near Earth is about **7.9 km/s**, and the 18 kg VTOL does not reach it. HUD **SI PHYSICS** and `ou.ShowPhysics` print the inspectable numbers. This is labeled simulation physics, not a laboratory measurement.
 
 Each tile observe runs a **sampling fidelity** model (`OUSampling`): ground walk vs aerial skim, procedural weather labels (Clear / Overcast / Gusty), slope/relief noise, multi-pass uncertainty reduction, and optional detail-layer bonus. Estimated uncertainty and a confidence scale attach to the observation; interpretations use that scale. Basin / low-relief tiles also get a soft-ground settle label on twin contact. The HUD **SURVEY SAMPLING** line and `ou.ShowSampling` show the last quality. This is a labeled simulation model — not a validated sensor and not weather science.
 
@@ -113,9 +113,9 @@ Implemented:
 Not implemented, and not claimed:
 
 - No medical simulation, combat system, or claim that field vitals equal physical health measurements.
-- No orbital mechanics, atmospheric reentry model, multi-body gravity, certified ISA atmosphere product, or claim that survey-orbit bands equal real spaceflight.
-- No finite-element soil, no measured local gravity anomaly, and no claim that Chaos contact equals a laboratory drop test.
-- No validated sensor product, GRIB weather science, or soil-science model behind sampling / soft-ground labels.
+- No multi-body gravity, certified ISA atmosphere product, flown reentry, or claim that survey-orbit bands equal real spaceflight. Orbital speed and Sutton-Graves heating are kernel diagnostics.
+- No 3-D continuum soil FE, no laboratory soil cores, and no claim that Chaos contact equals a laboratory drop test. The 1-D column uses inspectable fixture moduli.
+- No validated sensor product, GRIB weather science, or laboratory soil-science model behind sampling / soft-ground labels.
 - No tech tree, no silent unlock flags, and no claim that in-engine recipe runs or replication notes equal independent physical replication.
 - No full UObject CAD/mesh PartBuilder under `Asset/`, no cooked socketed actors from imported geometry.
 - No LLM-driven builders, BehaviorTree/AIModule navigation, or auto-authorize of establish/mount chains.

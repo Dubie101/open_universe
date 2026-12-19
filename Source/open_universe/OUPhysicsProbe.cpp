@@ -7,6 +7,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsEngine/BodyInstance.h"
 
 AOUPhysicsProbe::AOUPhysicsProbe()
 {
@@ -48,11 +49,21 @@ void AOUPhysicsProbe::Configure(const FVector& DropLocationCm, float RadiusCm, f
     Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     Body->SetSimulatePhysics(true);
     Body->SetEnableGravity(true);
+    const OUPhysics::SoilProfile Soil = OUPhysics::CompactedSoilProfile();
     if (UPhysicalMaterial* Contact = NewObject<UPhysicalMaterial>(this))
     {
-        Contact->Friction = OUPhysics::CompactedSoilStaticFriction;
+        Contact->Friction = Soil.StaticFriction;
         Contact->Restitution = OUPhysics::ProbeRestitution;
         Body->SetPhysMaterialOverride(Contact);
+    }
+    // Chaos sphere inertia is 2/5 m r^2. Scale it to the aluminium thick-shell tensor.
+    const float SolidI = 0.4f * FMath::Max(0.1f, MassKg) * FMath::Square(RadiusCm * 0.01f);
+    const OUPhysics::InertiaTensor ShellI = OUPhysics::ProbeInertia();
+    if (SolidI > KINDA_SMALL_NUMBER)
+    {
+        const float ScaleI = ShellI.Ixx / SolidI;
+        Body->BodyInstance.InertiaTensorScale = FVector(ScaleI);
+        Body->BodyInstance.UpdateMassProperties();
     }
     Body->WakeRigidBody();
     bArmed = true;
@@ -107,6 +118,11 @@ void AOUPhysicsProbe::Tick(float DeltaSeconds)
             OUPhysics::SphereReferenceAreaM2(OUPhysics::ProbeRadiusM));
         // Unreal force units are kg*cm/s^2, so 1 N = 100 UU.
         Body->AddForce(FVector(DragN.X, DragN.Y, DragN.Z) * 100.f);
+        // Chaos applies standard g. Add the inverse-square / Bouguer residual.
+        const float LocalG = OUPhysics::LocalGravityMps2(AltitudeM, 0.f);
+        const float ResidualG = LocalG - OUPhysics::StandardGravityMetersPerSecond2;
+        const float ProbeMassKg = FMath::Max(0.1f, Body->GetMass());
+        Body->AddForce(FVector(0.f, 0.f, -ProbeMassKg * ResidualG * 100.f));
         Velocity = Body->GetPhysicsLinearVelocity();
     }
     if (Velocity.Size() <= SettleSpeedCm)
