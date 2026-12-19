@@ -177,10 +177,8 @@ bool TickFlight(
         const float Burn = ThrustBurnPerSecond * EffectiveThrust * (1.f / DensityBurnDivisor) * DeltaSeconds;
         State.Propellant = std::max(0.f, State.Propellant - Burn);
     }
-    else if (State.AltitudeBand == Band::Surface && State.ThrustInput < MinThrustForBurn)
-    {
-        State.Propellant = std::min(State.MaxPropellant, State.Propellant + CoastRegenPerSecond * DeltaSeconds);
-    }
+    // Piloted flameout stays empty until the craft docks. Surface coast regen
+    // would re-enable hover and chatter the tank.
     ClampPropellant(State);
 
     if (State.AltitudeBand == Band::SurveyOrbit && PreviousBand != Band::SurveyOrbit)

@@ -851,6 +851,9 @@ void TestSurveyFlight()
     Expect(!OUFlight::Disembark(State, Message), "disembark refuses while high");
     Expect(Message.find("Too high") != std::string::npos, "high disembark explains altitude");
     Expect(OUFlight::TickFlight(State, 0.2f, 20.f, 0.f, false, -8.f, Message), "descent toward surface reports");
+    State.Propellant = 0.f;
+    OUFlight::TickFlight(State, 1.f, 20.f, 0.f, false, -2.f, Message);
+    Expect(State.Propellant <= 0.f, "piloted flameout does not coast-regen on the surface band");
     Expect(OUFlight::Disembark(State, Message), "disembark succeeds near surface");
     Expect(!State.bPiloting, "disembark clears piloting");
     Expect(State.CurrentMode == OUFlight::Mode::Docked, "disembark returns Docked");

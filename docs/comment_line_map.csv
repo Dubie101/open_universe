@@ -137,7 +137,9 @@ Source/open_universe/Logic/OUFieldModel.h,97,Portable harness fixtures for check
 Source/open_universe/Logic/OUFieldModel.h,111,namespace OUFieldModel
 Source/open_universe/Logic/OUFlight.cpp,24,namespace
 Source/open_universe/Logic/OUFlight.cpp,172,Atmospheric VTOL-style label: thin air reduces thrust effectiveness and raises burn cost for the same command.
-Source/open_universe/Logic/OUFlight.cpp,318,namespace OUFlight
+Source/open_universe/Logic/OUFlight.cpp,180,Piloted flameout stays empty until the craft docks. Surface coast regen
+Source/open_universe/Logic/OUFlight.cpp,181,would re-enable hover and chatter the tank.
+Source/open_universe/Logic/OUFlight.cpp,316,namespace OUFlight
 Source/open_universe/Logic/OUFlight.h,3,Portable survey-craft flight state for a thin spaceflight slice.
 Source/open_universe/Logic/OUFlight.h,4,Modes are altitude-band labels for field-survey transit (ascent / transit /
 Source/open_universe/Logic/OUFlight.h,5,"survey-orbit skim), not orbital mechanics. Propellant is a playable budget,"
