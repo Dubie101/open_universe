@@ -278,16 +278,18 @@ Source/open_universe/Logic/OUPhysics.cpp,118,namespace
 Source/open_universe/Logic/OUPhysics.cpp,161,Above 86 km the ICAO ISA ends. A labeled exponential uses the 86 km state
 Source/open_universe/Logic/OUPhysics.cpp,162,and a 6.0 km scale height. Not a certified US76 product.
 Source/open_universe/Logic/OUPhysics.cpp,221,Bound and within 5% of circular speed counts as a closed orbit. Survey VTOL speeds do not qualify.
-Source/open_universe/Logic/OUPhysics.cpp,232,Sutton-Graves Earth constant 1.7415e-4 yields W/cm^2; multiply by 1e4 for W/m^2.
-Source/open_universe/Logic/OUPhysics.cpp,373,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
-Source/open_universe/Logic/OUPhysics.cpp,374,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
-Source/open_universe/Logic/OUPhysics.cpp,594,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
-Source/open_universe/Logic/OUPhysics.cpp,595,not steal collective from altitude-hold.
-Source/open_universe/Logic/OUPhysics.cpp,609,Descend by reducing collective below weight. Rotors do not reverse into the ground.
-Source/open_universe/Logic/OUPhysics.cpp,615,Cancel weight and damp vertical speed so hands-off flight holds altitude.
-Source/open_universe/Logic/OUPhysics.cpp,616,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
-Source/open_universe/Logic/OUPhysics.cpp,642,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
-Source/open_universe/Logic/OUPhysics.cpp,757,namespace OUPhysics
+Source/open_universe/Logic/OUPhysics.cpp,232,Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
+Source/open_universe/Logic/OUPhysics.cpp,374,"1-D linear elements, depth-stiffened E(z). Bottom node is fixed."
+Source/open_universe/Logic/OUPhysics.cpp,375,Free nodes 0..N-1; Thomas algorithm solves K u = F with F only on the surface node.
+Source/open_universe/Logic/OUPhysics.cpp,504,Impulse contact on the FE-settled plane. Do not also inject a Winkler
+Source/open_universe/Logic/OUPhysics.cpp,505,spring Δv from rigid-plane penetration; that double-counts the bounce.
+Source/open_universe/Logic/OUPhysics.cpp,585,Survey VTOL translates in the yaw plane. Camera pitch is look-only and must
+Source/open_universe/Logic/OUPhysics.cpp,586,not steal collective from altitude-hold.
+Source/open_universe/Logic/OUPhysics.cpp,600,Descend by reducing collective below weight. Rotors do not reverse into the ground.
+Source/open_universe/Logic/OUPhysics.cpp,606,Cancel weight and damp vertical speed so hands-off flight holds altitude.
+Source/open_universe/Logic/OUPhysics.cpp,607,Hover reserve (CraftHoverThrustToWeight) caps recovery if the craft is sinking.
+Source/open_universe/Logic/OUPhysics.cpp,633,"Inverse-square g uses survey altitude, not the pawn's display-lift Z."
+Source/open_universe/Logic/OUPhysics.cpp,748,namespace OUPhysics
 Source/open_universe/Logic/OUPhysics.h,3,Portable SI physics kernel for the survey field.
 Source/open_universe/Logic/OUPhysics.h,4,"Gravity, ISA atmosphere, quadratic drag, contact impulse, human locomotion,"
 Source/open_universe/Logic/OUPhysics.h,5,"craft hover/thrust, 1-D finite-element soil contact, inverse-square local"

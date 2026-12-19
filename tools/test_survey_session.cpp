@@ -1449,9 +1449,13 @@ void TestSiPhysics()
     Expect(Strat.TemperatureK > 216.65f, "ISA temperature rises above 20 km");
     const OUPhysics::ReentrySample SurveyRe = OUPhysics::SampleReentry(1500.f, 20.f, OUPhysics::ProbeRadiusM);
     Expect(!SurveyRe.bInCorridor, "survey altitudes are outside the reentry corridor");
+    const float NasaQw = OUPhysics::SuttonGravesHeatFluxWPerM2(3.1459e-4f, 3535.f, 1.f);
+    Expect(std::fabs(NasaQw - 136447.f) / 136447.f < 0.01f,
+           "Sutton-Graves SI constant matches the NASA TFAWS shuttle example");
     const OUPhysics::ReentrySample Hot = OUPhysics::SampleReentry(80000.f, 7500.f, OUPhysics::ProbeRadiusM);
     Expect(Hot.bInCorridor, "80 km at 7.5 km/s is inside the labeled reentry corridor");
-    Expect(Hot.HeatFluxWPerM2 > 1.0e5f, "Sutton-Graves heating at reentry speed is large");
+    Expect(Hot.HeatFluxWPerM2 > 1.0e3f && Hot.HeatFluxWPerM2 < 1.0e7f,
+           "Sutton-Graves heating at reentry speed is in a physical W/m^2 band");
     Expect(Hot.Mach > 5.f, "reentry diagnostic is hypersonic");
 
     const OUPhysics::InertiaTensor ProbeI = OUPhysics::ProbeInertia();
@@ -1486,6 +1490,9 @@ void TestSiPhysics()
     Expect(OUPhysics::ResolveSoilContact(SoilHit, 0.f, OUPhysics::CompactedSoilProfile(), 1.f / 60.f),
            "FE soil contact resolves on the column");
     Expect(SoilHit.PositionM.Z < OUPhysics::ProbeRadiusM, "FE settle places the probe slightly below the rigid radius");
+    Expect(SoilHit.VelocityMps.Z > 0.f, "soil restitution reverses downward speed");
+    Expect(SoilHit.VelocityMps.Z < 3.f * OUPhysics::ProbeRestitution + 0.05f,
+           "soil rebound follows restitution, not a spring impulse");
 }
 
 void TestWorldTwinContact()

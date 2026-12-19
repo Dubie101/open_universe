@@ -229,8 +229,9 @@ float SuttonGravesHeatFluxWPerM2(float DensityKgPerM3, float SpeedMps, float Nos
     const float Rho = std::max(0.f, DensityKgPerM3);
     const float Rn = std::max(0.01f, NoseRadiusM);
     const float V = std::max(0.f, SpeedMps);
-    // Sutton-Graves Earth constant 1.7415e-4 yields W/cm^2; multiply by 1e4 for W/m^2.
-    return 1.7415f * std::sqrt(Rho / Rn) * V * V * V;
+    // Sutton-Graves Earth k = 1.7415e-4 with SI inputs yields W/m^2 (NASA TFAWS).
+    constexpr float SuttonGravesEarthK = 1.7415e-4f;
+    return SuttonGravesEarthK * std::sqrt(Rho / Rn) * V * V * V;
 }
 
 ReentrySample SampleReentry(float AltitudeMeters, float SpeedMps, float NoseRadiusM)
@@ -495,23 +496,14 @@ bool ResolveSoilContact(RigidBody& Body, float SurfaceZMeters, const SoilProfile
     const float WeightN = Body.MassKg * LocalGravityMps2(std::max(0.f, Body.PositionM.Z), Body.TerrainHeightM);
     const SoilFeResult Fe = SolveSoilColumn(Soil, WeightN, Area);
     const float ContactZ = SurfaceZMeters + Radius - Fe.SettlementM;
-    if (Body.PositionM.Z > ContactZ + 1.0e-5f && Body.VelocityMps.Z > 0.f)
-    {
-        return false;
-    }
-    if (Body.PositionM.Z > SurfaceZMeters + Radius)
+    if (Body.PositionM.Z > ContactZ)
     {
         return false;
     }
 
-    const float Penetration = std::max(0.f, (SurfaceZMeters + Radius) - Body.PositionM.Z);
-    Body.PositionM.Z = std::min(Body.PositionM.Z, SurfaceZMeters + Radius);
-    if (Penetration > 0.f && Fe.EquivalentStiffnessNPerM > 0.f && DeltaSeconds > 0.f)
-    {
-        const float SpringN = Fe.EquivalentStiffnessNPerM * Penetration;
-        const float Accel = SpringN / std::max(0.001f, Body.MassKg);
-        Body.VelocityMps.Z += Accel * DeltaSeconds;
-    }
+    // Impulse contact on the FE-settled plane. Do not also inject a Winkler
+    // spring Δv from rigid-plane penetration; that double-counts the bounce.
+    Body.PositionM.Z = ContactZ;
     if (Body.VelocityMps.Z < 0.f)
     {
         const float Restitution = Clamp(Soil.Restitution, 0.f, 1.f);
@@ -521,7 +513,6 @@ bool ResolveSoilContact(RigidBody& Body, float SurfaceZMeters, const SoilProfile
             Body.VelocityMps.Z = 0.f;
         }
     }
-    Body.PositionM.Z = std::max(Body.PositionM.Z, ContactZ);
     ApplyKineticFriction(Body.VelocityMps, std::max(DeltaSeconds, 1.f / 60.f), Soil.KineticFriction);
     return true;
 }
