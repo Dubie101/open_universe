@@ -373,6 +373,22 @@ void ShowSimCommand()
     }
 }
 
+void ShowPhysicsCommand()
+{
+    AOUSurveyGameMode* Mode = FindSurveyMode();
+    if (!Mode)
+    {
+        UE_LOG(LogOUSurvey, Warning, TEXT("ou.ShowPhysics needs a running survey game."));
+        return;
+    }
+    const FString Text = Mode->GetPhysicsStatusText();
+    UE_LOG(LogOUSurvey, Display, TEXT("%s"), *Text);
+    if (GEngine)
+    {
+        GEngine->AddOnScreenDebugMessage(-1, 12.f, FColor(210, 190, 140), Text.Left(240));
+    }
+}
+
 void ShowSimPerfCommand()
 {
     AOUSurveyGameMode* Mode = FindSurveyMode();
@@ -475,6 +491,10 @@ void RegisterSurveyConsole()
         TEXT("ou.ShowSim"),
         TEXT("Print portable sim-core status (fixed step / cadence / fingerprint / packaged telemetry). Not a finished sim game."),
         FConsoleCommandDelegate::CreateStatic(&ShowSimCommand));
+    static FAutoConsoleCommand ShowPhysicsConsoleCommand(
+        TEXT("ou.ShowPhysics"),
+        TEXT("Print SI physics kernel status (standard gravity, ISA density, locomotion, probe, craft). Simulation parameters, not a laboratory measurement."),
+        FConsoleCommandDelegate::CreateStatic(&ShowPhysicsCommand));
     static FAutoConsoleCommand ShowSimPerfConsoleCommand(
         TEXT("ou.ShowSimPerf"),
         TEXT("Print STEP 6 stress envelopes (3×3 / 5×5 / 7×7 under soft budget). Portable labels, not a platform benchmark."),
@@ -500,6 +520,7 @@ void RegisterSurveyConsole()
     (void)ToggleFlightConsoleCommand;
     (void)ShowSamplingConsoleCommand;
     (void)ShowSimConsoleCommand;
+    (void)ShowPhysicsConsoleCommand;
     (void)ShowSimPerfConsoleCommand;
 }
 

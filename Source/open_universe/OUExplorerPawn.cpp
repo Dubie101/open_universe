@@ -1,5 +1,6 @@
 #include "OUExplorerPawn.h"
 
+#include "Logic/OUPhysics.h"
 #include "OUSurveyGameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -66,14 +67,15 @@ AOUExplorerPawn::AOUExplorerPawn()
     {
         Move->bOrientRotationToMovement = true;
         Move->RotationRate = FRotator(0.f, 540.f, 0.f);
-        Move->JumpZVelocity = 560.f;
-        Move->AirControl = 0.85f;
-        Move->MaxWalkSpeed = 700.f;
-        Move->MaxFlySpeed = 3800.f;
-        Move->MaxAcceleration = 4096.f;
-        Move->BrakingDecelerationFlying = 2400.f;
-        Move->BrakingDecelerationWalking = 1800.f;
+        Move->JumpZVelocity = OUPhysics::MetersToCm(OUPhysics::JumpTakeoffSpeedMps());
+        Move->AirControl = OUPhysics::WalkAirControl;
+        Move->MaxWalkSpeed = OUPhysics::MetersToCm(OUPhysics::PreferredWalkSpeedMps);
+        Move->MaxFlySpeed = OUPhysics::MetersToCm(OUPhysics::PreferredWalkSpeedMps);
+        Move->MaxAcceleration = OUPhysics::MetersToCm(OUPhysics::WalkAccelMps2);
+        Move->BrakingDecelerationFlying = OUPhysics::MetersToCm(OUPhysics::WalkBrakeMps2);
+        Move->BrakingDecelerationWalking = OUPhysics::MetersToCm(OUPhysics::WalkBrakeMps2);
         Move->GravityScale = 1.f;
+        Move->GroundFriction = OUPhysics::CompactedSoilStaticFriction * 8.f;
         Move->NavAgentProps.bCanJump = true;
     }
 }
@@ -109,25 +111,10 @@ void AOUExplorerPawn::BeginPlay()
 void AOUExplorerPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (bSurveyBoost && GetCharacterMovement() && GetCharacterMovement()->MovementMode != MOVE_Flying)
+    if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
-        GetCharacterMovement()->SetMovementMode(MOVE_Flying);
-    }
-    if (bSurveyBoost)
-    {
-        float Vertical = 0.f;
-        if (bAscend)
-        {
-            Vertical += 1.f;
-        }
-        if (bDescend)
-        {
-            Vertical -= 1.f;
-        }
-        if (!FMath::IsNearlyZero(Vertical))
-        {
-            AddMovementInput(FVector::UpVector, Vertical);
-        }
+        Move->MaxWalkSpeed = OUPhysics::MetersToCm(
+            bSurveyBoost ? OUPhysics::RecreationalJogSpeedMps : OUPhysics::PreferredWalkSpeedMps);
     }
 
     AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr;
@@ -168,7 +155,7 @@ void AOUExplorerPawn::MoveForward(float Value)
         return;
     }
     const FRotator Control = GetControlRotation();
-    const FVector Direction = bSurveyBoost ? Control.Vector() : FRotationMatrix(FRotator(0.f, Control.Yaw, 0.f)).GetUnitAxis(EAxis::X);
+    const FVector Direction = FRotationMatrix(FRotator(0.f, Control.Yaw, 0.f)).GetUnitAxis(EAxis::X);
     AddMovementInput(Direction, Value);
 }
 
@@ -195,32 +182,25 @@ void AOUExplorerPawn::LookUp(float Value)
 void AOUExplorerPawn::StartBoost()
 {
     bSurveyBoost = true;
-    bUseControllerRotationYaw = true;
     if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
-        Move->bOrientRotationToMovement = false;
-        Move->SetMovementMode(MOVE_Flying);
+        Move->MaxWalkSpeed = OUPhysics::MetersToCm(OUPhysics::RecreationalJogSpeedMps);
     }
 }
 
 void AOUExplorerPawn::StopBoost()
 {
     bSurveyBoost = false;
-    bUseControllerRotationYaw = false;
     if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
-        Move->bOrientRotationToMovement = true;
-        Move->SetMovementMode(MOVE_Falling);
+        Move->MaxWalkSpeed = OUPhysics::MetersToCm(OUPhysics::PreferredWalkSpeedMps);
     }
 }
 
 void AOUExplorerPawn::AscendPressed()
 {
     bAscend = true;
-    if (!bSurveyBoost)
-    {
-        Jump();
-    }
+    Jump();
 }
 
 void AOUExplorerPawn::AscendReleased()

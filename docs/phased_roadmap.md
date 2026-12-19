@@ -124,15 +124,15 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 **Implemented**
 
 - Portable `OUFlight` craft state: Docked / Ascent / Transit / SurveyOrbit / Descent mode labels driven by altitude bands + vertical velocity.
-- Playable `AOUSurveyCraft` vehicle (engine primitives + floating movement): board/disembark with **L**, WASD thrust, Space/Ctrl vertical, Shift boost.
-- Propellant budget burns with thrust and regenerates when docked / idling on the surface band.
-- Simple exponential **atmosphere density** label: higher altitude lowers thrust effectiveness and raises burn cost; HUD shows ATM %.
+- Playable `AOUSurveyCraft` vehicle: board/disembark with **L**, WASD thrust, Space/Ctrl vertical, Shift boost. Motion uses SI mass, gravity, quadratic drag, and ISA rotor thrust.
+- Propellant budget burns with thrust (including hover) and regenerates when docked.
+- ISA **atmosphere density**: higher altitude lowers rotor thrust and raises burn cost; HUD shows ATM %.
 - HUD **SURVEY FLIGHT** panel (mode, band, altitude, propellant bar); interaction prompts for board/disembark; `ou.ShowFlight` / `ou.ToggleFlight`.
 - Tile observe continues while piloting so aerial passes still feed the survey record.
 
 **Not claimed**
 
-- Not orbital mechanics, not a Kerbal-style space sim, not propellant chemistry, not an ISA atmosphere product, not weather science, not a physical experiment.
+- Not orbital mechanics, not a Kerbal-style space sim, not propellant chemistry, not a certified ISA atmosphere product, not weather science, not a physical experiment.
 
 ## Phase 5d — Survey sampling fidelity
 
@@ -220,6 +220,18 @@ This roadmap distinguishes **proposed** work from **implemented** work. A simula
 **Not claimed**
 
 - Not a platform benchmark guarantee, not a finished product, not a physical experiment.
+
+## Phase 8 — SI physics kernel (first slice)
+
+**Implemented (slice)**
+
+- Portable `OUPhysics`: standard gravity 9.80665 m/s², ISA density, quadratic drag, contact impulse, human walk/jog/jump, 2.50 kg probe, 18 kg survey VTOL.
+- Chaos `DefaultGravityZ=-980.665`. Explorer Shift is jog, not unassisted fly.
+- HUD **SI PHYSICS**; `ou.ShowPhysics`.
+
+**Not claimed**
+
+- Not a laboratory measurement, not a certified ISA product, not finite-element soil, not orbital mechanics, not a physical experiment.
 
 ## Phase 6 — Continuous authorize-before-act
 

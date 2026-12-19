@@ -1,6 +1,7 @@
 #include "OUSurveyWorld.h"
 
 #include "ElevationDataSource.h"
+#include "Logic/OUPhysics.h"
 #include "Logic/OUSampling.h"
 #include "Logic/OUWorldTwin.h"
 #include "OUPhysicsProbe.h"
@@ -756,7 +757,8 @@ bool AOUSurveyWorld::GetTwinContactPrediction(int32 X, int32 Y, float& OutSimula
     const float QueryY = (static_cast<float>(Y) + 0.5f) * TileMeters;
     // Soft-ground settle on basin / low-relief contaminant-candidate tiles (twin label, not soil science).
     const float SoftSettle = OUSampling::SoftGroundSettleForTile(X, Y);
-    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(*Field, QueryX, QueryY, 0.25f, SoftSettle);
+    const OUWorldTwin::ContactPrediction Contact = OUWorldTwin::PredictContact(
+        *Field, QueryX, QueryY, OUPhysics::ProbeRadiusM, SoftSettle);
     OutObservation = Utf8Field(Contact.ObservationText);
     OutSimulation = Utf8Field(Contact.SimulationText);
     OutLimit = Utf8Field(Contact.LimitText);
@@ -989,7 +991,10 @@ bool AOUSurveyWorld::DeployPhysicsProbe(int32 X, int32 Y, FString& OutResult)
         OutResult = TEXT("Failed to spawn the Chaos physics probe actor.");
         return false;
     }
-    ActiveProbe->Configure(DropLocationCm, 25.f, 12.f);
+    ActiveProbe->Configure(
+        DropLocationCm,
+        OUPhysics::MetersToCm(OUPhysics::ProbeRadiusM),
+        OUPhysics::ProbeMassKg);
 
     OutResult = FString::Printf(
         TEXT("Deployed a Chaos physics probe above tile %d,%d. %s %s %s Terrain uses complex-as-simple collision cooked from the same surveyed mesh triangles. This is Unreal Chaos game physics on a procedural twin, not a physical experiment."),

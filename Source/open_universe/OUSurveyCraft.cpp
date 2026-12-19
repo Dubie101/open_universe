@@ -1,5 +1,6 @@
 #include "OUSurveyCraft.h"
 
+#include "Logic/OUPhysics.h"
 #include "OUSurveyGameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
@@ -29,9 +30,12 @@ AOUSurveyCraft::AOUSurveyCraft()
 
     Movement = CreateDefaultSubobject<UFloatingPawnMovement>(TEXT("Movement"));
     Movement->UpdatedComponent = Collision;
-    Movement->MaxSpeed = 3200.f;
-    Movement->Acceleration = 4200.f;
-    Movement->Deceleration = 2800.f;
+    // SI craft integration owns motion; FloatingPawnMovement stays as the sweep helper.
+    Movement->PrimaryComponentTick.bCanEverTick = false;
+    Movement->MaxSpeed = OUPhysics::MetersToCm(18.f);
+    Movement->Acceleration = OUPhysics::MetersToCm(
+        OUPhysics::StandardGravityMetersPerSecond2 * OUPhysics::CraftMaxThrustToWeight);
+    Movement->Deceleration = OUPhysics::MetersToCm(OUPhysics::WalkBrakeMps2);
 
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(Collision);
@@ -81,7 +85,7 @@ AOUSurveyCraft::AOUSurveyCraft()
     Label->SetVerticalAlignment(EVRTA_TextCenter);
     Label->SetWorldSize(24.f);
     Label->SetTextRenderColor(FColor(170, 210, 230));
-    Label->SetText(FText::FromString(TEXT("Survey craft\nField transit\nNot a space sim")));
+    Label->SetText(FText::FromString(TEXT("Survey craft\nSI VTOL transit\nNot a space sim")));
 }
 
 void AOUSurveyCraft::BeginPlay()
@@ -121,6 +125,69 @@ void AOUSurveyCraft::ApplyCraftMaterials()
 void AOUSurveyCraft::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+
+    if (bPiloted && Movement && DeltaSeconds > KINDA_SMALL_NUMBER)
+    {
+        if (AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr)
+        {
+            FOUFlightSnapshot Flight;
+            Mode->GetFlightSnapshot(Flight);
+            bPropellantAvailable = Flight.Propellant > 0.f;
+        }
+
+        OUPhysics::CraftBody Craft = OUPhysics::MakeDefaultCraft();
+        const FVector LocationM = GetActorLocation() * 0.01f;
+        Craft.Body.PositionM = OUPhysics::Vec3{LocationM.X, LocationM.Y, LocationM.Z};
+        Craft.Body.VelocityMps = OUPhysics::Vec3{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
+
+        OUPhysics::CraftCommand Command;
+        Command.Forward = ForwardAxis;
+        Command.Right = RightAxis;
+        Command.Vertical = (bAscend ? 1.f : 0.f) + (bDescend ? -1.f : 0.f);
+        Command.bBoost = bBoost;
+        Command.bAltitudeHold = FMath::Abs(Command.Vertical) <= 0.05f;
+        Command.bPropellantAvailable = bPropellantAvailable;
+        Command.YawDegrees = GetControlRotation().Yaw;
+        Command.PitchDegrees = GetControlRotation().Pitch;
+
+        const float AltitudeM = FMath::Max(0.f, (GetActorLocation().Z - PadLocationCm.Z) * 0.01f);
+        OUPhysics::StepCraft(Craft, Command, AltitudeM, DeltaSeconds);
+        LastThrustCommand = OUPhysics::CraftBurnFraction(Craft, Command);
+
+        const FVector TargetCm(
+            OUPhysics::MetersToCm(Craft.Body.PositionM.X),
+            OUPhysics::MetersToCm(Craft.Body.PositionM.Y),
+            OUPhysics::MetersToCm(Craft.Body.PositionM.Z));
+        const FVector DeltaCm = TargetCm - GetActorLocation();
+        FHitResult Hit;
+        Movement->SafeMoveUpdatedComponent(DeltaCm, GetActorRotation(), true, Hit);
+        VelocityMps = FVector(Craft.Body.VelocityMps.X, Craft.Body.VelocityMps.Y, Craft.Body.VelocityMps.Z);
+        if (Hit.bBlockingHit)
+        {
+            Movement->SlideAlongSurface(DeltaCm, 1.f - Hit.Time, Hit.Normal, Hit, true);
+            const float IntoSurface = FVector::DotProduct(VelocityMps, Hit.Normal);
+            if (IntoSurface < 0.f)
+            {
+                VelocityMps -= Hit.Normal * IntoSurface;
+            }
+            if (Hit.Normal.Z > 0.40f)
+            {
+                OUPhysics::Vec3 Vel{VelocityMps.X, VelocityMps.Y, VelocityMps.Z};
+                OUPhysics::ApplyKineticFriction(Vel, DeltaSeconds, OUPhysics::CompactedSoilKineticFriction);
+                VelocityMps = FVector(Vel.X, Vel.Y, Vel.Z);
+            }
+        }
+        SpeedMetersPerSecond = VelocityMps.Size();
+        Movement->Velocity = VelocityMps * 100.f;
+        ThrustEffectiveness = Craft.LastDensityRatio;
+    }
+    else if (!bPiloted)
+    {
+        VelocityMps = FVector::ZeroVector;
+        SpeedMetersPerSecond = 0.f;
+        LastThrustCommand = 0.f;
+    }
+
     const FVector Location = GetActorLocation();
     if (DeltaSeconds > KINDA_SMALL_NUMBER)
     {
@@ -128,34 +195,13 @@ void AOUSurveyCraft::Tick(float DeltaSeconds)
     }
     PreviousLocationCm = Location;
 
-    if (bPiloted)
-    {
-        const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
-        float Vertical = 0.f;
-        if (bAscend)
-        {
-            Vertical += 1.f;
-        }
-        if (bDescend)
-        {
-            Vertical -= 1.f;
-        }
-        if (!FMath::IsNearlyZero(Vertical))
-        {
-            AddMovementInput(FVector::UpVector, Vertical * (bBoost ? 1.35f : 1.f) * Atmos);
-        }
-        if (Movement)
-        {
-            Movement->MaxSpeed = (bBoost ? 5200.f : 3200.f) * Atmos;
-        }
-    }
-
     if (AOUSurveyGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AOUSurveyGameMode>() : nullptr)
     {
         Mode->NotifyCraftMoved(this, Location);
         if (Location.Z < -2000.f)
         {
             SetActorLocation(Mode->GetRescueLocation() + FVector(0.f, 0.f, 220.f));
+            VelocityMps = FVector::ZeroVector;
             if (Movement)
             {
                 Movement->StopMovementImmediately();
@@ -200,10 +246,12 @@ void AOUSurveyCraft::UnPossessed()
     bDescend = false;
     ForwardAxis = 0.f;
     RightAxis = 0.f;
+    VelocityMps = FVector::ZeroVector;
+    SpeedMetersPerSecond = 0.f;
+    LastThrustCommand = 0.f;
     if (Movement)
     {
         Movement->StopMovementImmediately();
-        Movement->MaxSpeed = 3200.f;
     }
 }
 
@@ -214,10 +262,26 @@ void AOUSurveyCraft::SetPadLocation(const FVector& WorldCm)
 
 float AOUSurveyCraft::GetThrustMagnitude() const
 {
+    if (!bPiloted)
+    {
+        return 0.f;
+    }
+    // OUFlight::TickFlight still treats this as a stick command and applies its own
+    // boost and density burn labels. Full descend is collective 0, so it must not
+    // report a full-thrust command.
+    if (bDescend && !bAscend)
+    {
+        return 0.f;
+    }
     float Mag = FMath::Abs(ForwardAxis) + FMath::Abs(RightAxis);
-    if (bAscend || bDescend)
+    if (bAscend)
     {
         Mag += 1.f;
+    }
+    else if (bPropellantAvailable)
+    {
+        // Hovering still burns: altitude-hold thrust is a real command, not idle.
+        Mag += 0.45f;
     }
     return FMath::Clamp(Mag, 0.f, 1.f);
 }
@@ -232,7 +296,7 @@ void AOUSurveyCraft::SetStatusLabel(const FString& InLabel)
 
 void AOUSurveyCraft::SetThrustEffectiveness(float InEffectiveness)
 {
-    ThrustEffectiveness = FMath::Clamp(InEffectiveness, 0.35f, 1.f);
+    ThrustEffectiveness = FMath::Clamp(InEffectiveness, 0.05f, 1.f);
 }
 
 void AOUSurveyCraft::MoveForward(float Value)
@@ -242,9 +306,7 @@ void AOUSurveyCraft::MoveForward(float Value)
     {
         return;
     }
-    const FRotator Control = GetControlRotation();
-    const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
-    AddMovementInput(Control.Vector(), Value * (bBoost ? 1.25f : 1.f) * Atmos);
+    (void)Value;
 }
 
 void AOUSurveyCraft::MoveRight(float Value)
@@ -254,9 +316,7 @@ void AOUSurveyCraft::MoveRight(float Value)
     {
         return;
     }
-    const FRotator YawOnly(0.f, GetControlRotation().Yaw, 0.f);
-    const float Atmos = FMath::Clamp(ThrustEffectiveness, 0.35f, 1.f);
-    AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value * (bBoost ? 1.15f : 1.f) * Atmos);
+    (void)Value;
 }
 
 void AOUSurveyCraft::Turn(float Value)

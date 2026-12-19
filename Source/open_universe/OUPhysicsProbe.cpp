@@ -1,10 +1,12 @@
 #include "OUPhysicsProbe.h"
 
+#include "Logic/OUPhysics.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 
 AOUPhysicsProbe::AOUPhysicsProbe()
 {
@@ -18,8 +20,9 @@ AOUPhysicsProbe::AOUPhysicsProbe()
     Body->SetNotifyRigidBodyCollision(true);
     Body->SetSimulatePhysics(false);
     Body->SetEnableGravity(true);
-    Body->SetLinearDamping(0.15f);
-    Body->SetAngularDamping(0.4f);
+    // Quadratic drag is applied in Tick; Chaos linear damping stays near zero.
+    Body->SetLinearDamping(0.02f);
+    Body->SetAngularDamping(0.08f);
     Body->SetMobility(EComponentMobility::Movable);
 
     Label = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Label"));
@@ -45,6 +48,12 @@ void AOUPhysicsProbe::Configure(const FVector& DropLocationCm, float RadiusCm, f
     Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     Body->SetSimulatePhysics(true);
     Body->SetEnableGravity(true);
+    if (UPhysicalMaterial* Contact = NewObject<UPhysicalMaterial>(this))
+    {
+        Contact->Friction = OUPhysics::CompactedSoilStaticFriction;
+        Contact->Restitution = OUPhysics::ProbeRestitution;
+        Body->SetPhysMaterialOverride(Contact);
+    }
     Body->WakeRigidBody();
     bArmed = true;
     bSettled = false;
@@ -82,7 +91,24 @@ void AOUPhysicsProbe::Tick(float DeltaSeconds)
     {
         return;
     }
-    const FVector Velocity = Body->GetPhysicsLinearVelocity();
+    FVector Velocity = Body->GetPhysicsLinearVelocity();
+    if (Body->IsSimulatingPhysics() && DeltaSeconds > KINDA_SMALL_NUMBER)
+    {
+        const OUPhysics::Vec3 VelMps{
+            OUPhysics::CmToMeters(Velocity.X),
+            OUPhysics::CmToMeters(Velocity.Y),
+            OUPhysics::CmToMeters(Velocity.Z)};
+        const float AltitudeM = FMath::Max(0.f, OUPhysics::CmToMeters(GetActorLocation().Z));
+        const OUPhysics::AtmosphereSample Air = OUPhysics::SampleIsa(AltitudeM);
+        const OUPhysics::Vec3 DragN = OUPhysics::QuadraticDragForce(
+            VelMps,
+            Air.DensityKgPerM3,
+            OUPhysics::ProbeDragCoefficient,
+            OUPhysics::SphereReferenceAreaM2(OUPhysics::ProbeRadiusM));
+        // Unreal force units are kg*cm/s^2, so 1 N = 100 UU.
+        Body->AddForce(FVector(DragN.X, DragN.Y, DragN.Z) * 100.f);
+        Velocity = Body->GetPhysicsLinearVelocity();
+    }
     if (Velocity.Size() <= SettleSpeedCm)
     {
         SettledTimer += DeltaSeconds;
